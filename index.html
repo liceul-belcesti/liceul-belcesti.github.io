@@ -861,6 +861,48 @@
     #pontaj table.foaie-t td.zi.depasit { background:#fde2e2 !important; }
     #pontaj table.foaie-t td.zi.ajust { color:#c2410c; font-weight:800; }
     #structura .ang-rand { border-left:5px solid var(--line); }
+    #structura .pr-vedere { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 8px; }
+    #structura .pr-vedere button { width:auto; min-height:38px; margin:0; padding:4px 14px; font-size:.875rem; font-weight:700; background:var(--card); color:var(--text); border:1.5px solid var(--line); border-radius:12px; }
+    #structura .pr-vedere button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+    #structura .pr-tipar { width:auto; min-height:36px; margin:0 0 8px; padding:4px 14px; font-size:.85rem; background:var(--card); color:var(--accent); border:1.5px solid var(--accent); border-radius:12px; }
+    #structura .pr-leg { margin:0 0 8px; }
+    #structura .pr-scroll { overflow:auto; border:1px solid var(--line); border-radius:12px; background:var(--card); max-height:70vh; }
+    .pr-tab, .pr-mat { border-collapse:collapse; width:100%; font-size:.86rem; }
+    .pr-tab th, .pr-tab td, .pr-mat th, .pr-mat td { border-bottom:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+    .pr-tab thead th, .pr-mat thead th { position:sticky; top:0; background:var(--card); z-index:2; border-bottom:2px solid var(--line); font-size:.78rem; }
+    .pr-tab tr.pr-luna td { background:var(--bg); font-weight:800; text-transform:capitalize; padding:7px 9px; }
+    .pr-tab tr.pr-on td { background:color-mix(in srgb, var(--accent) 12%, var(--card)); }
+    .pr-tab tr.pr-vac td { color:var(--muted); background:repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 12%, transparent) 6px 8px); }
+    .pr-tab .pr-nr { width:44px; font-weight:800; color:var(--muted); } .pr-tab .pr-per { white-space:nowrap; font-weight:700; width:1%; }
+    .pr-chip { display:inline-block; margin:2px 6px 2px 0; padding:2px 9px; border:1.5px solid var(--accent); border-radius:10px; font-weight:800; background:var(--card); }
+    .pr-chip small { font-weight:600; color:var(--muted); } .pr-alt { display:inline-block; margin:2px 8px 2px 0; padding:2px 9px; border-radius:10px; background:var(--bg); color:var(--muted); font-weight:700; } .pr-gol { color:var(--muted); }
+    .pr-tab .pr-pf { color:var(--muted); font-size:.82rem; }
+    .pr-mat th.pr-cl-th { position:sticky; left:0; background:var(--card); z-index:1; white-space:nowrap; font-size:.86rem; } .pr-mat thead th.pr-cl-th { z-index:3; }
+    .pr-mat th.pr-cl-th small { display:block; font-weight:500; color:var(--muted); font-size:.72rem; max-width:150px; overflow:hidden; text-overflow:ellipsis; }
+    .pr-mat td, .pr-mat th.pr-zi-th, .pr-mat th.pr-luna-th { padding:0; min-width:22px; width:22px; height:26px; text-align:center; border:1px solid var(--line-soft, var(--line)); font-size:.7rem; font-weight:700; }
+    .pr-mat th.pr-luna-th { border-left:2px solid var(--line); text-transform:capitalize; }
+    .pr-mat td, .pr-mat th { vertical-align:middle; }
+    .pr-mat td.pr-on { background:var(--accent); color:#fff; } .pr-mat td.pr-on.pr-part { background:color-mix(in srgb, var(--accent) 45%, var(--card)); color:var(--text); }
+    .pr-mat .pr-vac { background:repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--muted) 25%, transparent) 4px 6px); }
+    .pr-mat td.pr-altc { background:color-mix(in srgb, var(--muted) 14%, var(--card)); }
+    .pr-mat .pr-tot-th, .pr-mat td.pr-tot { min-width:42px; width:auto; padding:0 8px; font-weight:800; background:var(--card); }
+    #tipar-practica { display:none; }
+    @media print {
+      body.tipar-practica > *:not(#tipar-practica) { display:none !important; }
+      body.tipar-practica #tipar-practica { display:block !important; color:#000; font:11px/1.3 sans-serif; }
+      #tipar-practica h2 { margin:0 0 2px; font-size:15px; } #tipar-practica p { margin:0 0 8px; }
+      #tipar-practica table { width:100%; border-collapse:collapse; font-size:10px; }
+      #tipar-practica th, #tipar-practica td { border:1px solid #444; padding:2px 4px; text-align:left; background:none; color:#000; position:static; }
+      #tipar-practica .pr-luna td { background:#ddd !important; font-weight:700; }
+      #tipar-practica tr.pr-on td { background:#eee !important; }
+      #tipar-practica .pr-vac td, #tipar-practica td.pr-vac, #tipar-practica th.pr-vac { background:repeating-linear-gradient(135deg, #fff 0 3px, #ccc 3px 4px) !important; }
+      #tipar-practica .pr-chip { border:1px solid #000; padding:0 4px; margin:1px 3px 1px 0; font-weight:700; } #tipar-practica .pr-alt { border:1px dashed #000; padding:0 4px; }
+      #tipar-practica .pr-mat td, #tipar-practica .pr-mat th { padding:0; min-width:0; width:auto; text-align:center; font-size:8px; height:16px; }
+      #tipar-practica .pr-mat th.pr-cl-th { text-align:left; padding:1px 4px; white-space:nowrap; font-size:9px; } #tipar-practica .pr-mat th.pr-cl-th small { display:none; }
+      #tipar-practica .pr-mat td.pr-on { background:#222 !important; color:#fff !important; } #tipar-practica .pr-mat td.pr-part { background:#999 !important; color:#000 !important; }
+      #tipar-practica .pr-mat td.pr-altc { background:#e4e4e4 !important; }
+      #tipar-practica .pr-mat .pr-tot, #tipar-practica .pr-mat .pr-tot-th { padding:0 4px; font-weight:700; }
+    }
     #structura .grup-clasa { margin:14px 0 4px; padding:6px 10px; background:var(--bg); border-radius:8px; }
     /* Orar pe ecran: aspect curat, o singură culoare de accent, ora curentă evidențiată */
     /* Cereri de învoire */
@@ -6351,27 +6393,40 @@
     }
     async function incarcaPracticaClase(a, poate) {
       const lista = $("str-lista"); lista.replaceChildren();
-      let rows, ang;
+      let rows, ang, structAn = [], libereAn = [];
       try {
-        [rows, ang] = await Promise.all([
+        [rows, ang, structAn, libereAn] = await Promise.all([
           toate(() => db.from("practica_clase").select("id, clasa, angajat_id, de_la, pana_la").eq("an_id", a.id).is("sters_la", null).order("clasa").order("de_la").order("id")),
-          angajatiAn(a)
+          angajatiAn(a),
+          toate(() => db.from("structura_an").select("tip, denumire, de_la, pana_la").eq("an_id", a.id).is("sters_la", null).order("de_la")).catch(() => []),
+          toate(() => db.from("zile_libere").select("data, motiv").order("data")).catch(() => [])
         ]);
       } catch (e) { return mesajStr("Practica comasată nu a putut fi încărcată."); }
+      let vedere = "lista";
       const nume = new Map(ang.map((x) => [x.id, x.nume]));
       const ordClasa = (c) => { const m = /^(\d+)(.*)$/.exec(c); return m ? [Number(m[1]), m[2]] : [99, c]; };
       const clase = [...new Set(rows.map((r) => r.clasa))].sort((x, y) => { const p = ordClasa(x), q = ordClasa(y); return p[0] - q[0] || p[1].localeCompare(q[1]); });
       const filtru = document.createElement("select"); filtru.setAttribute("aria-label", "Clasa");
       filtru.add(new Option("Toate clasele", "")); clase.forEach((c) => filtru.add(new Option("Clasa " + c, c)));
       const bara = el("div", "ang-filtre"); bara.appendChild(filtru); lista.appendChild(bara);
+      const ved = el("div", "pr-vedere"); ved.setAttribute("role", "group"); ved.setAttribute("aria-label", "Cum vezi practica");
+      [["lista", "Listă"], ["sapt", "Calendar pe săptămâni"], ["clase", "Pe clase, tot anul"]].forEach(([k, t]) => {
+        const bt = el("button", "", t); bt.type = "button"; bt.dataset.v = k; bt.setAttribute("aria-pressed", String(k === vedere));
+        bt.addEventListener("click", () => { vedere = k; ved.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === vedere))); deseneaza(); });
+        ved.appendChild(bt);
+      });
+      lista.appendChild(ved);
+      let butonAdauga = null;
       if (poate) {
-        const b = el("button", "", "+ Adaugă perioadă de practică comasată"); b.type = "button";
+        const b = el("button", "", "+ Adaugă perioadă de practică comasată"); b.type = "button"; butonAdauga = b;
         b.addEventListener("click", () => formPractica(a, null, rows, ang, () => incarcaPracticaClase(a, poate)));
         lista.appendChild(b);
       }
       const zona = el("div", ""); lista.appendChild(zona);
       const deseneaza = () => {
         zona.replaceChildren();
+        if (butonAdauga) butonAdauga.style.display = vedere === "lista" ? "" : "none";
+        if (vedere !== "lista") return deseneazaCalendarPractica(zona, a, rows.filter((r) => !filtru.value || r.clasa === filtru.value), nume, structAn, libereAn, vedere);
         const sel = rows.filter((r) => !filtru.value || r.clasa === filtru.value).sort((x, y) => { const p = ordClasa(x.clasa), q = ordClasa(y.clasa); return p[0] - q[0] || p[1].localeCompare(q[1]) || (x.de_la < y.de_la ? -1 : 1); });
         $("str-numar").textContent = sel.length + (sel.length === 1 ? " perioadă" : " perioade") + " · " + clase.length + " clase · " + a.denumire + (a.inchis ? " · an închis, doar consultare" : "");
         if (!sel.length) zona.appendChild(el("p", "who", "Nu ai introdus încă nicio perioadă de practică comasată."));
@@ -6401,6 +6456,109 @@
         });
       };
       filtru.addEventListener("change", deseneaza); deseneaza();
+    }
+
+    // ---------- Practica comasată pe tot anul școlar: calendar pe săptămâni și tabel pe clase ----------
+    const LUNI_SCURT = ["ian.", "feb.", "mar.", "apr.", "mai", "iun.", "iul.", "aug.", "sept.", "oct.", "nov.", "dec."], ZI_SCURT = ["lu", "ma", "mi", "jo", "vi"];
+    const ordClasaPr = (c) => { const m = /^(\d+)(.*)$/.exec(c); return m ? [Number(m[1]), m[2]] : [99, c]; };
+    const cmpClasaPr = (x, y) => { const p = ordClasaPr(x), q = ordClasaPr(y); return p[0] - q[0] || p[1].localeCompare(q[1], "ro", { numeric: true }); };
+    function saptamaniPractica(structAn, libereAn, rows, nume) {
+      const ZI = 86400000, U = (t) => Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10));
+      const dinU = (u) => { const d = new Date(u); return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate()); };
+      const capete = [...structAn.flatMap((x) => [x.de_la, x.pana_la]), ...rows.flatMap((r) => [r.de_la, r.pana_la])].filter(Boolean).sort();
+      if (!capete.length) return [];
+      const luniU = (u) => u - ((new Date(u).getUTCDay() + 6) % 7) * ZI;
+      const sapt = []; let nr = 0;
+      for (let u = luniU(U(capete[0])); u <= U(capete[capete.length - 1]); u += 7 * ZI) {
+        const zile = [0, 1, 2, 3, 4].map((k) => dinU(u + k * ZI));
+        const st = zile.map((z) => {
+          const lib = libereAn.find((l) => l.data === z); if (lib) return { t: "liber", n: lib.motiv || "Zi liberă" };
+          const vac = structAn.find((x) => /vacanta/.test(x.tip) && x.de_la <= z && z <= x.pana_la); if (vac) return { t: "vacanta", n: vac.denumire };
+          const alt = structAn.find((x) => (x.tip === "scoala_altfel" || x.tip === "saptamana_verde") && x.de_la <= z && z <= x.pana_la); if (alt) return { t: "alt", n: alt.denumire };
+          if (!structAn.some((x) => x.de_la <= z && z <= x.pana_la)) return { t: "afara", n: "" };
+          return { t: "zi", n: "" };
+        });
+        const lucr = [0, 1, 2, 3, 4].filter((k) => !["liber", "vacanta", "afara"].includes(st[k].t));
+        const motivFara = (st.find((x) => x.t === "vacanta") || st.find((x) => x.t === "liber") || { n: "" }).n;
+        const alt = (st.find((x) => x.t === "alt") || {}).n || "";
+        const pe = new Map();
+        rows.forEach((r) => {
+          const zl = lucr.filter((k) => r.de_la <= zile[k] && zile[k] <= r.pana_la); if (!zl.length) return;
+          const c = pe.get(r.clasa) || { clasa: r.clasa, zile: new Set(), prof: new Set() }; zl.forEach((k) => c.zile.add(k)); const n = nume.get(r.angajat_id); if (n) c.prof.add(n); pe.set(r.clasa, c);
+        });
+        const dt = new Date(U(zile[3]));
+        sapt.push({ de: zile[0], pana: zile[4], zile, lucr, nr: lucr.length ? ++nr : 0, fara: lucr.length ? "" : motivFara, alt, an: dt.getUTCFullYear(), luna: dt.getUTCMonth(), pr: [...pe.values()].map((c) => ({ clasa: c.clasa, zile: [...c.zile].sort(), prof: [...c.prof] })).sort((x, y) => cmpClasaPr(x.clasa, y.clasa)) });
+      }
+      return sapt;
+    }
+    const intervalSapt = (w) => { const d1 = Number(w.de.slice(8, 10)), d2 = Number(w.pana.slice(8, 10)), m1 = Number(w.de.slice(5, 7)) - 1, m2 = Number(w.pana.slice(5, 7)) - 1; return m1 === m2 ? d1 + "–" + d2 + " " + LUNI_SCURT[m1] : d1 + " " + LUNI_SCURT[m1] + "–" + d2 + " " + LUNI_SCURT[m2]; };
+    const zileScrise = (zl) => zl.length === 1 ? ZI_SCURT[zl[0]] : zl.every((k, i) => !i || k === zl[i - 1] + 1) ? ZI_SCURT[zl[0]] + "–" + ZI_SCURT[zl[zl.length - 1]] : zl.map((k) => ZI_SCURT[k]).join(", ");
+    function tabelSaptPractica(sapt) {
+      const t = el("table", "pr-tab"); const th = el("tr");
+      ["Săpt.", "Perioada", "Clase la practică", "Profesori de practică"].forEach((x) => th.appendChild(el("th", "", x)));
+      t.appendChild(el("thead")).appendChild(th);
+      const tb = el("tbody"); let ultima = "";
+      sapt.forEach((w) => {
+        const luna = LUNI_RO[w.luna] + " " + w.an;
+        if (luna !== ultima) { ultima = luna; const r = el("tr", "pr-luna"), c = el("td", "", luna); c.colSpan = 4; r.appendChild(c); tb.appendChild(r); }
+        const r = el("tr", w.fara ? "pr-vac" : w.pr.length ? "pr-on" : "");
+        r.appendChild(el("td", "pr-nr", w.nr ? String(w.nr) : "–")); r.appendChild(el("td", "pr-per", intervalSapt(w)));
+        if (!w.lucr.length) { const c = el("td", "pr-fara", (w.fara || "Fără cursuri")); c.colSpan = 2; r.appendChild(c); }
+        else {
+          const cl = el("td", "pr-cl");
+          if (w.alt) cl.appendChild(el("span", "pr-alt", w.alt));
+          w.pr.forEach((c) => { const ch = el("span", "pr-chip", c.clasa); if (c.zile.length < w.lucr.length) ch.appendChild(el("small", "", " " + zileScrise(c.zile))); cl.appendChild(ch); });
+          if (!w.pr.length && !w.alt) cl.appendChild(el("span", "pr-gol", "—"));
+          r.appendChild(cl);
+          const pf = [...new Set(w.pr.flatMap((c) => c.prof))]; r.appendChild(el("td", "pr-pf", pf.join(", ")));
+        }
+        tb.appendChild(r);
+      });
+      t.appendChild(tb); return t;
+    }
+    function tabelClasePractica(sapt, rows, nume) {
+      const clase = [...new Set(rows.map((r) => r.clasa))].sort(cmpClasaPr);
+      const t = el("table", "pr-mat"); const h1 = el("tr"), h2 = el("tr");
+      h1.appendChild(el("th", "pr-cl-th", "")); h2.appendChild(el("th", "pr-cl-th", "Clasa"));
+      let i = 0;
+      while (i < sapt.length) { let j = i; while (j < sapt.length && sapt[j].luna === sapt[i].luna && sapt[j].an === sapt[i].an) j++; const c = el("th", "pr-luna-th", LUNI_SCURT[sapt[i].luna]); c.colSpan = j - i; c.title = LUNI_RO[sapt[i].luna] + " " + sapt[i].an; h1.appendChild(c); i = j; }
+      sapt.forEach((w) => { const c = el("th", "pr-zi-th" + (w.fara ? " pr-vac" : ""), String(Number(w.de.slice(8, 10)))); c.title = intervalSapt(w); h2.appendChild(c); });
+      h1.appendChild(el("th", "pr-tot-th", "")); h2.appendChild(el("th", "pr-tot-th", "Zile"));
+      const th = el("thead"); th.append(h1, h2); t.appendChild(th);
+      const tb = el("tbody");
+      clase.forEach((cl) => {
+        const r = el("tr"); const prof = [...new Set(rows.filter((x) => x.clasa === cl).map((x) => nume.get(x.angajat_id)).filter(Boolean))];
+        const c0 = el("th", "pr-cl-th"); c0.appendChild(el("b", "", cl)); if (prof.length) c0.appendChild(el("small", "", prof.join(", "))); r.appendChild(c0);
+        let total = 0;
+        sapt.forEach((w) => {
+          const e = w.pr.find((x) => x.clasa === cl), td = el("td", w.fara ? "pr-vac" : e ? "pr-on" + (e.zile.length < w.lucr.length ? " pr-part" : "") : w.alt ? "pr-altc" : "");
+          if (e) { total += e.zile.length; td.title = cl + " · " + intervalSapt(w) + " · " + e.zile.length + (e.zile.length === 1 ? " zi" : " zile") + (e.zile.length < w.lucr.length ? " (" + zileScrise(e.zile) + ")" : ""); if (e.zile.length < w.lucr.length) td.textContent = String(e.zile.length); }
+          r.appendChild(td);
+        });
+        r.appendChild(el("td", "pr-tot", String(total))); tb.appendChild(r);
+      });
+      t.appendChild(tb); return t;
+    }
+    function deseneazaCalendarPractica(zona, a, rows, nume, structAn, libereAn, mod) {
+      const sapt = saptamaniPractica(structAn, libereAn, rows, nume), clase = new Set(rows.map((r) => r.clasa));
+      const cuPr = sapt.filter((w) => w.pr.length).length;
+      $("str-numar").textContent = cuPr + (cuPr === 1 ? " săptămână" : " săptămâni") + " cu practică · " + clase.size + " clase · " + a.denumire + (a.inchis ? " · an închis, doar consultare" : "");
+      if (!rows.length || !sapt.length) { zona.appendChild(el("p", "who", "Nu ai introdus încă nicio perioadă de practică comasată.")); return; }
+      const titlu = "Practică comasată · anul școlar " + a.denumire;
+      const tip = el("button", "pr-tipar", "🖨 Tipărește"); tip.type = "button";
+      tip.addEventListener("click", () => tiparestePractica(titlu, mod === "sapt" ? tabelSaptPractica(sapt) : tabelClasePractica(sapt, rows, nume), mod));
+      zona.appendChild(tip);
+      const leg = el("p", "who pr-leg", mod === "sapt" ? "Fiecare rând este o săptămână (luni–vineri). Dacă o clasă are practică doar câteva zile din săptămână, sunt scrise zilele." : "Fiecare coloană este o săptămână (ziua de luni). Căsuța plină înseamnă practică toată săptămâna, cifra înseamnă numărul de zile când practica nu ține toată săptămâna. Pe telefon derulezi în lateral.");
+      zona.appendChild(leg);
+      const sc = el("div", "pr-scroll"); sc.appendChild(mod === "sapt" ? tabelSaptPractica(sapt) : tabelClasePractica(sapt, rows, nume)); zona.appendChild(sc);
+    }
+    function tiparestePractica(titlu, tabel, mod) {
+      const vechi = $("tipar-practica"); if (vechi) vechi.remove();
+      const st = document.createElement("style"); st.id = "tipar-practica-stil"; st.textContent = "@page { size: A4 landscape; margin: 10mm; }"; document.head.appendChild(st);
+      const c = el("div", ""); c.id = "tipar-practica"; c.appendChild(el("h2", "", titlu)); c.appendChild(el("p", "", "Liceul Tehnologic „Victor Mihăilescu Craiu” Belcești")); c.appendChild(tabel);
+      document.body.appendChild(c); document.body.classList.add("tipar-practica"); if (mod) document.body.dataset.prMod = mod;
+      const curata = () => { document.body.classList.remove("tipar-practica"); const x = $("tipar-practica"); if (x) x.remove(); const y = $("tipar-practica-stil"); if (y) y.remove(); window.removeEventListener("afterprint", curata); };
+      window.addEventListener("afterprint", curata); window.print(); setTimeout(() => { if (!window.matchMedia("print").matches) curata(); }, 1500);
     }
 
     function formPractica(a, p, rows, ang, dupa) {
