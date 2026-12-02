@@ -1,12 +1,13 @@
 // Cadrul aplicației: bară laterală (laptop), bară de jos (telefon), rute, meniul contului, clopoțel.
-import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261125c";
-import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261125c";
-import { temaAleasa, aplicaTema } from "./tema.js?v=20261125c";
+import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261202a";
+import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261202a";
+import { temaAleasa, aplicaTema } from "./tema.js?v=20261202a";
 
 // Modulele rescrise în aspectul nou. Celelalte se deschid, deocamdată, în versiunea veche (aceeași autentificare).
 const RESCRISE = {
-  calendar: () => import("./module/calendar.js?v=20261125c"),
-  orarmeu: () => import("./module/orarmeu.js?v=20261125c")
+  calendar: () => import("./module/calendar.js?v=20261202a"),
+  orarmeu: () => import("./module/orarmeu.js?v=20261202a"),
+  anunturi: () => import("./module/anunturi.js?v=20261202a")
 };
 let curat = null, versiune = 0;
 
@@ -66,7 +67,7 @@ async function ruteaza() {
   umple(zona); window.scrollTo(0, 0);
   document.title = (id ? titluModul(id, rolurileVazute()) + " · " : "") + "Spațiul digital al școlii";
   try {
-    if (!id) { const m = await import("./acasa.js?v=20261125c"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
+    if (!id) { const m = await import("./acasa.js?v=20261202a"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else if (RESCRISE[id]) { const m = await RESCRISE[id](); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else zona.append(modulVechi(id));
   } catch (e) {

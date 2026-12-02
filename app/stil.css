@@ -366,3 +366,44 @@ a { color:var(--accent-text); }
 .om-sv-card .om-sv-rand.azi .tx { color:var(--text); }
 .om-chip-rand { display:flex; flex-wrap:wrap; gap:6px; }
 @media (prefers-color-scheme: dark) { :root:not([data-tema="luminos"]) .om-comut button[aria-pressed="true"], :root:not([data-tema="luminos"]) .om-zi[aria-pressed="true"] { background:var(--accent); color:#0b0b0c; } }
+
+/* Anunțuri */
+.an-filtre { margin:0 0 14px; max-width:460px; }
+.an-filtre button { display:flex; align-items:center; justify-content:center; gap:6px; }
+.an-nr { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--accent-soft); color:var(--accent-text); font-size:.72rem; font-weight:800; }
+.an-lista { display:grid; gap:12px; }
+.an-lista > .card + .card { margin-top:0; }
+.an-card { padding:0; overflow:hidden; }
+.an-card.imp { box-shadow:inset 4px 0 0 var(--warn), var(--card-sh); }
+.an-card.exp { opacity:.7; }
+.an-cap { display:flex; align-items:center; gap:12px; width:100%; padding:16px 20px; background:transparent; border:0; text-align:left; color:inherit; font:inherit; cursor:pointer; }
+.an-punct { flex:none; width:10px; height:10px; border-radius:5px; background:var(--line); }
+.an-punct.nou { background:var(--accent); box-shadow:0 0 0 4px var(--accent-soft); }
+.an-t { flex:1; min-width:0; display:block; }
+.an-titlu { display:block; font-weight:800; font-size:1.02rem; overflow-wrap:anywhere; }
+.an-card.nou .an-titlu { color:var(--text); }
+.an-meta { display:block; margin-top:2px; color:var(--muted); font-size:.82rem; }
+.an-stare { flex:none; font-size:.78rem; font-weight:700; color:var(--muted); }
+.an-card.nou .an-stare { color:var(--accent-text); }
+.an-sag { flex:none; color:var(--muted); display:inline-flex; transition:transform .15s; }
+.an-card.deschis .an-sag { transform:rotate(90deg); }
+.an-corp { display:none; padding:0 20px 18px 42px; }
+.an-card.deschis .an-corp { display:block; }
+.an-text { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.97rem; line-height:1.55; }
+.an-fis { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.an-jos { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line-soft); }
+.an-spatiu { flex:1; }
+.an-cititori { margin-top:10px; padding:12px 14px; border-radius:var(--r-ctl); background:var(--bg); font-size:.88rem; }
+.an-cititori[hidden] { display:none; }
+.an-cititori-cap { font-weight:800; margin-bottom:6px; }
+.an-cititori .nu { color:var(--muted); }
+.an-gol { display:flex; flex-direction:column; align-items:center; gap:6px; padding:34px 20px; color:var(--muted); text-align:center; }
+.an-gol p { margin:0; }
+.an-pentru { display:flex; flex-wrap:wrap; gap:8px 16px; }
+.an-bifa { display:flex; align-items:center; gap:10px; margin:0 0 10px; font-size:.95rem; font-weight:600; }
+.an-bifa input { width:20px; height:20px; min-height:0; flex:none; accent-color:var(--accent); }
+@media (max-width:640px) {
+  .an-cap { padding:14px 16px; flex-wrap:wrap; }
+  .an-corp { padding:0 16px 16px; }
+  .an-stare { display:none; }
+}

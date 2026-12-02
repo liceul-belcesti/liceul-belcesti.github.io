@@ -1,5 +1,5 @@
 // Componente comune: pictograme, ferestre, mesaje, antet de pagină.
-import { h } from "./core.js?v=20261125c";
+import { h } from "./core.js?v=20261202a";
 
 const P = {
   acasa: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
@@ -31,6 +31,7 @@ const P = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   inchide: '<path d="M6 6l12 12M18 6L6 18"/>',
   pin: '<path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  setari: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   reimprospateaza: '<path d="M20 12a8 8 0 11-2.3-5.6M20 4v5h-5"/>'
 };
 export function icon(nume, marime) {

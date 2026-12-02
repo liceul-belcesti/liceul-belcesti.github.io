@@ -40,10 +40,10 @@ export const ETICHETE_ROL = {
   profesor: "Profesor", parinte: "Părinte", elev: "Elev"
 };
 const PE_ROL = {
-  director: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi"],
-  director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi"],
-  secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar"],
-  contabilitate: ["pontaj", "structura", "anunturi", "calendar"],
+  director: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar", "administrare"],
+  contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
   profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "altfel", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
@@ -65,9 +65,10 @@ export const MODULE = {
   orar: { titlu: "Orar", desc: "Orarul profesorilor și al claselor", k: "#0e9aa0", ico: "orar2" },
   ecrane: { titlu: "Ecrane pentru cancelarie", desc: "Linkuri pentru televizoare", k: "#3d4446", ico: "ecran" },
   registru: { titlu: "Registratură", desc: "Registrul documentelor", k: "#ea6a0a", ico: "carte" },
-  wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" }
+  wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" },
+  administrare: { titlu: "Administrare", desc: "Anii școlari, angajații și normele", k: "#3d4446", ico: "setari" }
 };
-export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi"];
+export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
 
 export function moduleleMele(roluri) {
   const set = new Set();

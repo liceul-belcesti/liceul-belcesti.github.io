@@ -403,7 +403,7 @@
     .tile[data-m="altfel"] { --k:#c93a55; }
     .tile[data-m="documente"], .tile[data-m="registru"] { --k:#b45f06; }
     .tile[data-m="utilizatori"], .tile[data-m="structura"] { --k:#4d6fd0; }
-    .tile[data-m="pontaj"], .tile[data-m="wifi"], .tile[data-m="serviciu"], .tile[data-m="ecrane"] { --k:#5b7a82; }
+    .tile[data-m="pontaj"], .tile[data-m="administrare"], .tile[data-m="wifi"], .tile[data-m="serviciu"], .tile[data-m="ecrane"] { --k:#5b7a82; }
     /* ---------- Cardurile „Azi”, bara laterală (laptop) ---------- */
     :root { --erou-bg:#10262a; --erou-text:#ffffff; --erou-mut:#b9d3d6; --erou-seg:#2c4a4f; }
     .azi-grila { display:none; }
@@ -625,6 +625,12 @@
     #pontaj table.foaie-t td.nm.inl { white-space:normal; line-height:1.15; font-size:.78rem; }
     #pontaj button.stergeinloc { width:100%; height:100%; min-height:30px; margin:0; padding:0; border:0; background:transparent; color:var(--err); font-size:1rem; font-weight:800; cursor:pointer; }
     #pontaj .stare-bara { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0 4px; }
+    #pontaj .tiparit-info { margin:2px 0 6px; font-size:.88rem; color:var(--muted); }
+    #pontaj .tiparit-info:empty { display:none; }
+    #pontaj .tiparit-info b { color:var(--text); }
+    #pontaj .tiparit-info details { margin-top:4px; }
+    #pontaj .tiparit-info summary { cursor:pointer; }
+    #pontaj .tiparit-info .t-rand { padding:2px 0; }
     #pontaj .stare-bara button { width:auto; min-height:36px; margin:0; padding:4px 14px; font-size:.86rem; }
     #pontaj .stare-eticheta { font-weight:800; font-size:.86rem; padding:5px 12px; border-radius:999px; border:2px solid #8a959b; background:var(--card); color:var(--text); }
     #pontaj .stare-eticheta.st-predat { border-color:#b7791f; }
@@ -669,6 +675,7 @@
     .bar #bar-pontaj.hidden { display:none; }
     .bar #btn-admin { width:auto; min-height:38px; margin:0; padding:6px 14px; font-size:.9rem; background:#fff; color:var(--accent); border:0; font-weight:800; }
     .bar #btn-admin.hidden { display:none; }
+    #acasa header.bar #btn-admin { display:none !important; }
     .sv-card { margin:0 0 14px; padding:12px 14px; background:var(--card); border:1.5px solid var(--line); border-left:6px solid var(--accent); border-radius:12px; }
     .sv-card h3 { margin:0 0 6px; font-size:1.02rem; }
     .sv-rand { display:flex; flex-wrap:wrap; gap:2px 12px; padding:6px 8px; border-radius:8px; align-items:baseline; }
@@ -702,7 +709,7 @@
     #pontaj #rand-an-luna .luna-bara { flex:1 1 280px; margin:0; }
     #pontaj:has(#pont-principal.hidden) #rand-an-luna .luna-bara, #pontaj:has(#pont-principal.hidden) #rand-an-luna .inreg-bara { display:none; }
     #pontaj.mod-propriu .inreg-bara, #pontaj.mod-propriu #bara-foaie { display:none !important; }
-    #pontaj.mod-propriu details.legenda, #pontaj.mod-propriu #luna-stare, #pontaj.mod-propriu #luna-info, #pontaj.mod-propriu #foaie-numar, #pontaj.mod-propriu #foaie-libere, #pontaj.mod-propriu #foaie-vacante { display:none !important; }
+    #pontaj.mod-propriu details.legenda, #pontaj.mod-propriu #luna-stare, #pontaj.mod-propriu #luna-tiparit, #pontaj.mod-propriu #luna-info, #pontaj.mod-propriu #foaie-numar, #pontaj.mod-propriu #foaie-libere, #pontaj.mod-propriu #foaie-vacante { display:none !important; }
     #info-profesor { background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:10px 14px; font-size:.9rem; line-height:1.5; margin:6px 0 10px; }
     #info-profesor.hidden { display:none; }
     #pontaj .inreg-bara { display:flex; align-items:center; gap:8px; flex:0 1 auto; }
@@ -715,8 +722,6 @@
     #pontaj .stare-bara button.b-rosu { background:#c62828; color:#fff; border:2px solid #c62828; font-weight:800; }
     #pontaj .stare-bara button.b-portocaliu { background:#e67700; color:#fff; border:2px solid #e67700; font-weight:800; }
     @media print {
-      body.fara-tipar #foaie, body.fara-tipar #pont-principal > * { display:none !important; }
-      body.fara-tipar #pont-principal::after { content:"Foaia poate fi tipărită doar după închiderea lunii."; display:block; font:16px sans-serif; padding:20px; }
       * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
       body { background:#fff !important; }
       #acasa > header, #acasa > main:not(#pontaj), #pontaj > :not(#pont-principal), #pont-principal > :not(#foaie) { display:none !important; }
@@ -1988,6 +1993,7 @@
       <div id="pont-principal">
         <p id="luna-info" class="who"></p>
         <div id="luna-stare" class="stare-bara"></div>
+        <div id="luna-tiparit" class="tiparit-info"></div>
         <p id="info-profesor" class="who hidden">Pontajul tău apare aici după ce secretariatul închide luna. O cifră dintr-o căsuță înseamnă orele lucrate în ziua respectivă. Dacă în loc de cifră apare un cod: <b>CO</b> concediu de odihnă · <b>CM</b> concediu medical · <b>BP</b> boală profesională · <b>AM</b> accident de muncă · <b>M</b> maternitate · <b>CCC</b> concediu pentru creșterea copilului · <b>PRM</b> program redus maternitate · <b>PRB</b> program redus boală · <b>I</b> învoire sau concediu fără plată · <b>O</b> obligații cetățenești · <b>N</b> absență nemotivată · <b>L</b> zi liberă stabilită de minister. În dreapta foii sunt totalurile tale (ore lucrate, zile lucrate și, la plata cu ora, DT și PIP). Dacă ceva nu este corect, anunță secretariatul.</p>
         <details class="legenda"><summary>Explicații pentru coduri și calcul</summary>
           <p>O cifră înseamnă ore lucrate (număr întreg). În celule apar codurile: <b>CO</b> concediu de odihnă · <b>CM</b> concediu medical · <b>BP</b> boală profesională · <b>AM</b> accident de muncă · <b>M</b> maternitate · <b>CCC</b> concediu pentru creșterea copilului · <b>PRM</b> program redus maternitate · <b>PRB</b> program redus boală · <b>I</b> învoiri sau concediu fără plată · <b>O</b> obligații cetățenești · <b>N</b> absențe nemotivate · <b>L</b> liber stabilit de minister · <b>PCO</b> plata cu ora.</p>
@@ -2281,15 +2287,16 @@
       serviciu: { ico: "🛎️", t: "Serviciu pe școală", d: "Zone, clase și scutiri pentru serviciul din pauze", sub: ["Zone și clase", "Scutiri"], activ: true },
       ecrane:   { ico: "📺", t: "Ecrane pentru cancelarie", d: "Linkuri pentru televizoarele din cancelarii", sub: ["Un ecran pe cancelarie"], activ: true },
       registru: { ico: "📁", t: "Registratură", d: "Registrul documentelor", sub: ["Registrul documentelor", "Numere de înregistrare automate"], activ: true },
+      administrare: { ico: "⚙️", t: "Administrare", d: "Anii școlari, angajații și normele", sub: ["Ani școlari, angajați, norme"], activ: true },
       catalog:  { ico: "📘", t: "Situație școlară", d: "Note și absențe", sub: ["Note", "Absențe"] }
     };
     // Ce module vede fiecare rol. Un cont poate avea mai multe roluri; vede reuniunea lor.
     // Administratorul vede toate modulele. (Protecția reală a datelor este în baza de date.)
     const PE_ROL = {
-      director:      ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi"],
-      director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi"],
-      secretariat:   ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar"],
-      contabilitate: ["pontaj", "structura", "anunturi", "calendar"],
+      director:      ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+      director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+      secretariat:   ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar", "administrare"],
+      contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
       profesor:      ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "altfel", "anunturi", "wifi"],
       parinte:       ["anunturi", "orar", "catalog"],
       elev:          ["anunturi", "orar", "catalog"]
@@ -2523,9 +2530,10 @@
       ecrane: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
       registru: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',
       calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+      administrare: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
       catalog: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>'
     };
-    const ORDINE_ACASA = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "catalog"];
+    const ORDINE_ACASA = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare", "catalog"];
     const ordineAcasa = (k) => { const i = ORDINE_ACASA.indexOf(k); return i < 0 ? 99 : i; };
     const svgIcon = (k) => '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONITE[k] + "</svg>";
     const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
@@ -2613,7 +2621,7 @@
     const IC_BIFA = '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>';
     const ID_ECRAN = { utilizatori: "panou" };
     function moduluCurent() {
-      for (const t of document.querySelectorAll("#module .tile.on")) { const k = t.dataset.m, p = $(ID_ECRAN[k] || k); if (p && !p.classList.contains("hidden")) return k; }
+      for (const t of document.querySelectorAll("#module .tile.on")) { const k = t.dataset.m; if (k === "administrare") continue; const p = $(ID_ECRAN[k] || k); if (p && !p.classList.contains("hidden")) return k === "pontaj" && modAdmin ? "administrare" : k; }
       return "";
     }
     function actualizeazaBaraLaterala() {
@@ -2781,7 +2789,7 @@
     setInterval(() => reimprospateazaAzi(), 300000);
 
     // ---------- Panou utilizatori (administrator și director; regulile din baza de date decid efectiv) ----------
-    let euId = null;
+    let euId = null, euNume = "";
 
     function mesajPanou(text, ok) {
       $("panou-msg").textContent = text || "";
@@ -2815,6 +2823,7 @@
     $("alerta-copie").addEventListener("click", () => deschideModul("utilizatori", "copie"));
 
     function deschideModul(cheie, vedereIni) {
+      if (cheie === "administrare") return deschideAdministrare();
       if (cheie !== "pontaj" && cheie !== "utilizatori" && cheie !== "structura" && cheie !== "anunturi" && cheie !== "orarmeu" && cheie !== "orar" && cheie !== "azi" && cheie !== "cereri" && cheie !== "evaluare" && cheie !== "altfel" && cheie !== "serviciu" && cheie !== "ecrane" && cheie !== "wifi" && cheie !== "calendar" && cheie !== "registru" && cheie !== "documente") return;
       if (cheie === "registru") return deschideRegistru();
       if (cheie === "documente") return deschideDocumente();
@@ -3869,18 +3878,22 @@
             if (p.mod === "inlocuitor" && p.inlocuitor) { o.status = "acoperita"; o.de = p.inlocuitor; }
             else if (p.mod === "vine" || p.mod === "pleaca") { o.status = "clasa"; o.de = p.mod === "vine" ? "clasa vine de la ora " + p.de_la_ora : "clasa pleacă acasă de la ora " + p.de_la_ora; }
           });
-          ore.filter((o) => o.status === "acoperita").forEach((o) => { if (!supl.has(o.de)) supl.set(o.de, []); supl.get(o.de).push({ ora: o.ora, clasa: o.clasa, pentru: b.nume.get(id) || "?" }); });
-          rez.push({ id, nume: b.nume.get(id) || "?", motive: [...r.motive], ore });
+          // Concediul pentru creșterea copilului ține până la sfârșitul anului: nu este absență de zi (nu apare la „Lipsesc” și nu se socotește ca suplinire zilnică)
+          const doarCcc = r.motive.size > 0 && [...r.motive].every((m) => m === "CCC");
+          if (!doarCcc) ore.filter((o) => o.status === "acoperita").forEach((o) => { if (!supl.has(o.de)) supl.set(o.de, []); supl.get(o.de).push({ ora: o.ora, clasa: o.clasa, pentru: b.nume.get(id) || "?" }); });
+          rez.push({ id, nume: b.nume.get(id) || "?", motive: [...r.motive], ore, ccc: doarCcc });
         });
         rez.sort((x, y) => x.nume.localeCompare(y.nume, "ro"));
-        const profCuOre = new Set(b.orar.filter((o) => Number(o.zi) === w).map((o) => o.angajat_id)).size;
+        const cccIds = new Set(rez.filter((r) => r.ccc).map((r) => r.id));
+        const zilnici = rez.filter((r) => !r.ccc);
+        const profCuOre = new Set(b.orar.filter((o) => Number(o.zi) === w && !cccIds.has(o.angajat_id)).map((o) => o.angajat_id)).size;
         const neacop = rez.flatMap((r) => r.ore.filter((o) => o.status === "neacoperita").map((o) => ({ ...o, nume: r.nume }))).sort((x, y) => x.ora - y.ora || ordClasaOrar(x.clasa, y.clasa));
         // Statistici ale zilei: ore și serviciul pe școală
         const oreOrar = b.orar.filter((o) => Number(o.zi) === w).length;
-        const oreAbsenti = rez.reduce((t, r) => t + r.ore.length, 0);
+        const oreAbsenti = zilnici.reduce((t, r) => t + r.ore.length, 0);
         const oreAcop = [...supl.values()].reduce((t, l) => t + l.length, 0);
-        const prezenti = profCuOre - rez.filter((r) => r.ore.length).length;
-        const motive = new Map(); rez.forEach((r) => r.motive.forEach((m) => motive.set(m, (motive.get(m) || 0) + 1)));
+        const prezenti = profCuOre - zilnici.filter((r) => r.ore.length).length;
+        const motive = new Map(); zilnici.forEach((r) => r.motive.forEach((m) => motive.set(m, (motive.get(m) || 0) + 1)));
         const svZ = new Map(b.svZone.map((z) => [z.id, z]));
         // serviciul celor învoiți: pauzele trec la înlocuitor; fără înlocuitor, locul rămâne neacoperit
         const svPr = new Map((dn.svPr || []).map((x) => [x.zona_id + "|" + x.pauza + "|" + x.de_angajat, x.preia_angajat]));
@@ -3894,8 +3907,8 @@
         const svLipsa = svRanduri.filter((g) => g.neacoperit || lipsesc.has(g.angajat_id));
         const sv = { exista: b.svGrafic.length > 0, zone: svZ, randuri: svRanduri, persoane: new Set(svRanduri.map((g) => g.angajat_id)).size, lipsesc: new Set(svLipsa.map((g) => g.angajat_id)).size, locuriFara: svLipsa.length, absId: lipsesc };
         const oreProf = new Map(); b.orar.filter((o) => Number(o.zi) === w).forEach((o) => oreProf.set(o.angajat_id, (oreProf.get(o.angajat_id) || 0) + 1));
-        const absOre = new Set(rez.filter((r) => r.ore.length).map((r) => r.id));
-        return { orarZi: b.orar.filter((o) => Number(o.zi) === w), oreProf, absOre, numeSv: b.nume, oreOrar, oreAbsenti, oreAcop, prezenti, motive, sv, absenti: rez, neacop, supl, profCuOre, practica: dn.pract.map((p) => ({ clasa: p.clasa, coord: b.nume.get(p.angajat_id) || "" })).sort((x, y) => ordClasaOrar(x.clasa, y.clasa)) };
+        const absOre = new Set(zilnici.filter((r) => r.ore.length).map((r) => r.id));
+        return { orarZi: b.orar.filter((o) => Number(o.zi) === w), oreProf, absOre, cccIds, absToate: rez, numeSv: b.nume, oreOrar, oreAbsenti, oreAcop, prezenti, motive, sv, absenti: zilnici, neacop, supl, profCuOre, practica: dn.pract.map((p) => ({ clasa: p.clasa, coord: b.nume.get(p.angajat_id) || "" })).sort((x, y) => ordClasaOrar(x.clasa, y.clasa)) };
       };
       let dataSel = aziD(), rezultat = null, sD = "", cheieDeschisa = "", vedere = "azi";
       const incarca = async () => {
@@ -4028,7 +4041,7 @@
             return m >= (arePr ? 830 : 720) && m < (arePr ? (8 + Math.max(z.pauza_max || 6, 6)) * 60 : 960);
           };
           const practicaSet = new Set(c.practica.map((p) => p.clasa));
-          const absOra = new Map(); c.absenti.forEach((r) => r.ore.forEach((o) => absOra.set(r.id + "|" + o.ora + "|" + o.clasa, { r, o })));
+          const absOra = new Map(); c.absToate.forEach((r) => r.ore.forEach((o) => absOra.set(r.id + "|" + o.ora + "|" + o.clasa, { r, o })));
           const dateOra = (h) => {
             const rd = c.orarZi.filter((o) => Number(o.ora) === h).sort((x, y) => ordClasaOrar(x.clasa, y.clasa) || String(x.angajat_id).localeCompare(String(y.angajat_id)));
             let acop = 0, neacop = 0, prac = 0;
@@ -4088,9 +4101,9 @@
         // ---- Orele zilei
         zona.appendChild(el("h3", "az-h", "Orele zilei"));
         const g2 = grup();
-        const prez = [...c.oreProf].filter(([id]) => !c.absOre.has(id)).map(([id, n]) => [c.numeSv.get(id) || "?", n]).sort((x, y) => x[0].localeCompare(y[0], "ro"));
+        const prez = [...c.oreProf].filter(([id]) => !c.absOre.has(id) && !c.cccIds.has(id)).map(([id, n]) => [c.numeSv.get(id) || "?", n]).sort((x, y) => x[0].localeCompare(y[0], "ro"));
         tile(g2, "prezenti", c.prezenti, "Profesori prezenți", "", () => card("Profesori prezenți", nPers(prez.length), prez.map(([nm, n]) => linie(nm, oraS(n)))));
-        tile(g2, "oreorar", c.oreOrar, "Ore în orar", "", () => card("Ore în orar, pe profesori", oraS(c.oreOrar), [...c.oreProf].map(([id, n]) => [c.numeSv.get(id) || "?", n, id]).sort((x, y) => x[0].localeCompare(y[0], "ro")).map(([nm, n, id]) => linie(nm, oraS(n), c.absOre.has(id) ? el("span", "az-tag rau", "lipsește") : null))));
+        tile(g2, "oreorar", c.oreOrar, "Ore în orar", "", () => card("Ore în orar, pe profesori", oraS(c.oreOrar), [...c.oreProf].map(([id, n]) => [c.numeSv.get(id) || "?", n, id]).sort((x, y) => x[0].localeCompare(y[0], "ro")).map(([nm, n, id]) => linie(nm, oraS(n), c.absOre.has(id) ? el("span", "az-tag rau", "lipsește") : c.cccIds.has(id) ? el("span", "az-tag pr", "creșterea copilului") : null))));
         tile(g2, "oreabs", c.oreAbsenti, "Ore ale celor care lipsesc", c.oreAbsenti ? "att" : "", () => card("Ore ale celor care lipsesc", oraS(c.oreAbsenti), c.absenti.flatMap((r) => r.ore.map((o) => rdOra(o, el("span", "az-disc", (o.disc ? o.disc + " · " : "") + "ora " + o.ora + " · " + r.nume), o.status === "acoperita" ? el("span", "az-tag ok", "suplinește " + o.de) : o.status === "practica" ? el("span", "az-tag pr", "clasa este la practică") : o.status === "clasa" ? el("span", "az-tag pr", o.de) : el("span", "az-tag rau", "neacoperită"))))));
         tile(g2, "oreacop", c.oreAcop, "Ore acoperite prin suplinire", c.oreAcop ? "bun" : "", () => card("Ore acoperite prin suplinire", oraS(c.oreAcop), [...c.supl].flatMap(([nm, l]) => l.map((o) => ({ ...o, nm }))).sort((x, y) => x.ora - y.ora || ordClasaOrar(x.clasa, y.clasa)).map((o) => rdOra(o, el("span", "az-disc", "în locul lui " + o.pentru), el("span", "az-tag ok", "suplinește " + o.nm)))));
         zona.append(g2.st);
@@ -5767,7 +5780,7 @@
       aniScolari = [...ani.values()].sort((a, b) => b.denumire.localeCompare(a.denumire));
       const sel = $("an-select"); sel.replaceChildren();
       if (!aniScolari.length) {
-        anId = null; foaie = null; $("luna-select").replaceChildren(); $("luna-info").textContent = ""; $("luna-stare").replaceChildren(); $("foaie-numar").textContent = "";
+        anId = null; foaie = null; $("luna-select").replaceChildren(); $("luna-info").textContent = ""; $("luna-stare").replaceChildren(); $("luna-tiparit").replaceChildren(); $("foaie-numar").textContent = "";
         $("foaie").replaceChildren(el("p", "who", "Nu există încă pontaje închise.")); return;
       }
       anId = (aniScolari.find((x) => x.id === (alege || anId)) || aniScolari[0]).id;
@@ -6714,7 +6727,11 @@
       const { error } = await db.from("pontaj_luni").upsert(rand, { onConflict: "an_id,luna" });
       if (error) { mesajPontaj("Starea lunii nu a putut fi schimbată.", false); return false; }
       mesajPontaj("Luna este acum: " + ETICHETA_STARE[stare].toLowerCase() + ".", true);
-      incarcaFoaie(); return true;
+      await incarcaFoaie(); return true;
+    }
+    // Foaia așa cum arată în momentul închiderii (se salvează în pontaj_luni.instantaneu)
+    function instantaneuFoaie() {
+      return { versiune: 1, fp: [...foaie.fp].map((k) => ({ norma_id: k.split("|")[0], zi: k.split("|")[1] })), ang: foaie.ang, manual: [...foaie.manual].map(([k, v]) => ({ norma_id: k.split("|")[0], zi: k.split("|")[1], valoare: v, ore_n: foaie.oreN.get(k) || null })), libere: [...foaie.libere.values()], inloc: foaie.inloc, pco: [...foaie.pco.values()], faraPco: foaie.faraPco, orar: foaie.orar, pract: foaie.pract, vac: foaie.vacRanduri, ccc: foaie.ccc, salvat_la: new Date().toISOString() };
     }
     function confirmaStare(stare) {
       const zona = $("cel-editor"); zona.replaceChildren();
@@ -6731,8 +6748,7 @@
       zona.addEventListener("click", (e) => { if (e.target === zona) zona.classList.add("hidden"); }, { once: true });
       ok.addEventListener("click", async () => {
         ok.disabled = true;
-        let inst = null;
-        if (inchide) inst = { versiune: 1, fp: [...foaie.fp].map((k) => ({ norma_id: k.split("|")[0], zi: k.split("|")[1] })), ang: foaie.ang, manual: [...foaie.manual].map(([k, v]) => ({ norma_id: k.split("|")[0], zi: k.split("|")[1], valoare: v, ore_n: foaie.oreN.get(k) || null })), libere: [...foaie.libere.values()], inloc: foaie.inloc, pco: [...foaie.pco.values()], faraPco: foaie.faraPco, orar: foaie.orar, pract: foaie.pract, vac: foaie.vacRanduri, ccc: foaie.ccc, salvat_la: new Date().toISOString() };
+        const inst = inchide ? instantaneuFoaie() : null;
         const bun = await seteazaStare(stare, inst);
         if (bun) zona.classList.add("hidden"); else ok.disabled = false;
       });
@@ -6993,7 +7009,7 @@
       $("foaie-libere").textContent = textLibere();
       $("foaie-vacante").textContent = textVacante();
       $("inloc-btns").classList.toggle("hidden", !(edit && poateModificaAng()));
-      deseneazaStare(); aplicaBlocareTipar();
+      deseneazaStare(); arataTipariri();
       $("foaie-numar").textContent = nrRanduri + (nrRanduri === 1 ? " rând" : " rânduri") + (foaie.stare === "inchis" ? " · luna este închisă" : "") + (foaie.faraPco ? " · nu există tabel de plata cu ora valabil în această lună" : "") + (!edit && foaie.stare !== "inchis" && poatePontaj() ? " · anul școlar este închis" : "");
       [...cont.querySelectorAll(".foaie-scroll")].forEach((x, i) => { if (poz[i]) { x.scrollLeft = poz[i][0]; x.scrollTop = poz[i][1]; } });
     }
@@ -7488,7 +7504,7 @@
     let antetVal = { nr: "", data: "" };
     function cereAntet(dupa) {
       antetVal = { nr: $("inreg-nr").value.trim(), data: $("inreg-data").value };
-      const mergi = () => { if (dupa === "pdf") tipareste(); else exportaExcel(); };
+      const mergi = async () => { if (!await inainteDeTiparire(dupa === "pdf" ? "pdf" : "excel")) return; if (dupa === "pdf") tipareste(); else exportaExcel(); };
       if (antetVal.nr) return mergi();
       const zona = $("cel-editor"); zona.replaceChildren();
       const cutie = el("div", "cutie");
@@ -7512,27 +7528,64 @@
     }
     $("inreg-nr").addEventListener("change", salveazaInregistrare);
     $("inreg-data").addEventListener("change", salveazaInregistrare);
-    // Secretariatul și contabilitatea (fără rol de administrator sau director) poate tipări și exporta doar după închiderea lunii.
-    const tiparBlocat = () => !!foaie && (euRoluri.includes("secretariat") || euRoluri.includes("contabilitate")) && !euRoluri.includes("administrator") && !(euRoluri.includes("director") || euRoluri.includes("director_adjunct")) && foaie.stare !== "inchis";
-    function aplicaBlocareTipar() {
-      const b = tiparBlocat();
-      document.body.classList.toggle("fara-tipar", b);
-      const msg = "Tipărirea și exportul sunt posibile doar după închiderea lunii.";
-      ["btn-pdf", "btn-xls"].forEach((i) => { $(i).disabled = b; $(i).title = b ? msg : ""; });
-      if (b) $("luna-stare").appendChild(el("span", "who", msg));
+    // Secretariatul și contabilitatea (fără rol de administrator sau director) pot tipări și exporta oricând, dar tipărirea închide luna.
+    // Fiecare tipărire sau export (de oricine are acces la pontaj) se înregistrează: cine și când.
+    const inchidePrinTiparire = () => !!foaie && (euRoluri.includes("secretariat") || euRoluri.includes("contabilitate")) && !euRoluri.includes("administrator") && !(euRoluri.includes("director") || euRoluri.includes("director_adjunct")) && foaie.stare !== "inchis" && !(anCurent() && anCurent().inchis);
+    const dataOra = (t) => { const d = new Date(t); return p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+    async function arataTipariri() {
+      const z = $("luna-tiparit"); if (!z) return;
+      const an = anId, luna = lunaSel; if (!an || !luna || modAdmin) { z.replaceChildren(); return; }
+      const { data, error } = await db.from("pontaj_tipariri").select("tip, nume, creat_la, inchisa_prin_tiparire").eq("an_id", an).eq("luna", luna).order("creat_la", { ascending: false }).limit(30);
+      if (an !== anId || luna !== lunaSel) return;
+      z.replaceChildren();
+      if (error || !data || !data.length) return;
+      const txt = (r) => (r.tip === "excel" ? "Exportat în Excel" : "Tipărit") + " de " + (r.nume || "cont necunoscut") + " · " + dataOra(r.creat_la) + (r.inchisa_prin_tiparire ? " · a închis luna" : "");
+      const rand = el("div", "t-rand"); const b = el("b", "", "🖨 " + txt(data[0])); rand.appendChild(b); z.appendChild(rand);
+      if (data.length > 1) {
+        const det = document.createElement("details"); det.appendChild(el("summary", "", "Toate tipăririle acestei luni (" + data.length + ")"));
+        data.forEach((r) => det.appendChild(el("div", "t-rand", txt(r)))); z.appendChild(det);
+      }
+    }
+    function confirmaTiparireInchide(tip) {
+      return new Promise((rezolva) => {
+        const zona = $("cel-editor"); zona.replaceChildren();
+        const cutie = el("div", "cutie");
+        cutie.appendChild(el("h3", "", (tip === "pdf" ? "Tipărești" : "Exporți") + " foaia pentru " + numeLuna(foaie.start) + "?"));
+        cutie.appendChild(el("div", "who", "După " + (tip === "pdf" ? "tipărire" : "export") + " luna se închide: foaia se salvează așa cum arată acum și nu se mai poate modifica. Doar administratorul sau directorul poate redeschide luna. Se înregistrează cine a tipărit și când."));
+        const ctl = el("div", "ctl");
+        const ok = el("button", "", tip === "pdf" ? "Tipărește și închide luna" : "Exportă și închide luna"); ok.type = "button";
+        const nu = el("button", "secondary", "Renunț"); nu.type = "button";
+        const gata = (v) => { zona.classList.add("hidden"); rezolva(v); };
+        nu.addEventListener("click", () => gata(false)); ok.addEventListener("click", () => gata(true));
+        zona.addEventListener("click", (e) => { if (e.target === zona) gata(false); }, { once: true });
+        ctl.append(ok, nu); cutie.appendChild(ctl); zona.appendChild(cutie); zona.classList.remove("hidden"); ok.focus();
+      });
+    }
+    // Pasul dinaintea oricărei tipăriri sau export: eventual închide luna, apoi înregistrează tipărirea.
+    async function inainteDeTiparire(tip) {
+      if (!foaie) return false;
+      let inchisa = false;
+      if (inchidePrinTiparire()) {
+        if (!await confirmaTiparireInchide(tip)) return false;
+        if (!await seteazaStare("inchis", instantaneuFoaie())) return false;
+        inchisa = true;
+      }
+      if (!foaie) return false;
+      const { error } = await db.from("pontaj_tipariri").insert({ an_id: anId, luna: lunaSel, tip, nume: euNume, inchisa_prin_tiparire: inchisa });
+      if (error) mesajPontaj("Tipărirea nu a putut fi înregistrată în evidență.", false);
+      arataTipariri();
+      return true;
     }
     function tipareste() {
-      if (tiparBlocat()) return;
       const dataTxt = antetVal.data ? antetVal.data.slice(8, 10) + "/" + antetVal.data.slice(5, 7) + "/" + antetVal.data.slice(0, 4) : "……………";
       document.querySelectorAll("#foaie .ant-nr").forEach((x) => { x.textContent = antetVal.nr || "…………"; });
       document.querySelectorAll("#foaie .ant-data").forEach((x) => { x.textContent = dataTxt; });
       const t0 = document.title; document.title = numeFisierLuna();
       window.print(); setTimeout(() => { document.title = t0; }, 1000);
     }
-    $("btn-pdf").addEventListener("click", () => { if (foaie && !tiparBlocat()) cereAntet("pdf"); });
-    $("btn-xls").addEventListener("click", () => { if (foaie && !tiparBlocat()) cereAntet("xls"); });
+    $("btn-pdf").addEventListener("click", () => { if (foaie) cereAntet("pdf"); });
+    $("btn-xls").addEventListener("click", () => { if (foaie) cereAntet("xls"); });
     async function exportaExcel() {
-      if (tiparBlocat()) return;
 
       if (!foaie) return;
       const buton = $("btn-xls"); buton.disabled = true;
@@ -11412,6 +11465,7 @@
       arataPrincipal(true);
       $("login").classList.add("hidden");
       $("acasa").classList.remove("hidden");
+      euNume = (data.nume || "").trim();
       $("prenume").textContent = (data.nume || "").trim(); actualizeazaAntet();
       $("cine").textContent = data.nume + " · " + sesiune.user.email;
       $("rol").textContent = euRoluri.map((r) => ETICHETE[r] || r).join(" · ");
