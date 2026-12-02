@@ -6650,9 +6650,62 @@
       $("tab-str").querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b ? "true" : "false"));
       mesajStr(""); desenezStructura();
     });
+    let vedereStr = "lista";
+    function vedereStructura(sec, a, poate, cfg) {
+      const ved = el("div", "pr-vedere"); ved.setAttribute("role", "group"); ved.setAttribute("aria-label", "Cum vezi structura anului");
+      [["lista", "Listă"], ["sapt", "Calendar pe săptămâni"]].forEach(([k, t]) => {
+        const bt = el("button", "", t); bt.type = "button"; bt.setAttribute("aria-pressed", String(k === vedereStr));
+        bt.addEventListener("click", () => { if (vedereStr === k) return; vedereStr = k; incarcaStructura(sec, a, poate, cfg); });
+        ved.appendChild(bt);
+      });
+      return ved;
+    }
+    function tabelStructuraAn(sapt, structAn, libereAn) {
+      const t = el("table", "pr-tab"); const th = el("tr");
+      ["Săptămâna", "De la", "Până la", "Perioada", "Ce are săptămâna", "Zile de școală"].forEach((x) => th.appendChild(el("th", "", x)));
+      t.appendChild(el("thead")).appendChild(th);
+      const tb = el("tbody");
+      sapt.forEach((w) => {
+        const acopera = (x) => w.zile.map((z, k) => (x.de_la <= z && z <= x.pana_la ? k : -1)).filter((k) => k >= 0);
+        const arataZile = (ks) => ks.length === 5 ? "" : " (" + zileScrise(ks) + ")";
+        const perioade = [...new Set(structAn.filter((x) => (x.tip === "cursuri" || x.tip === "alta") && acopera(x).length).map((x) => x.denumire))];
+        const evenim = [];
+        structAn.filter((x) => ["vacanta", "vacanta_mobila", "scoala_altfel", "saptamana_verde", "zi_fara_cursuri"].includes(x.tip)).forEach((x) => { const ks = acopera(x); if (ks.length) evenim.push(x.denumire + arataZile(ks)); });
+        const lib = new Map(); libereAn.forEach((l) => { const k = w.zile.indexOf(l.data); if (k >= 0) { const m = l.motiv || "Zi liberă"; lib.set(m, [...(lib.get(m) || []), k]); } });
+        lib.forEach((ks, m) => evenim.push(m + " (" + zileScrise(ks) + ")"));
+        const special = !!w.alt;
+        const r = el("tr", !w.lucr.length ? "pr-vac" : special ? "pr-on" : "");
+        r.appendChild(el("td", "pr-nr", w.nr ? "S" + w.nr : "–")); r.appendChild(el("td", "pr-per", dataZLA(w.de))); r.appendChild(el("td", "pr-per", dataZLA(w.pana)));
+        r.appendChild(el("td", "", perioade.join(", ") || "—"));
+        const ce = el("td", "pr-cl"); if (evenim.length) evenim.forEach((x) => ce.appendChild(el("span", "pr-alt", x))); else ce.appendChild(el("span", "pr-gol", w.lucr.length ? "—" : "Nu e în nicio perioadă introdusă")); r.appendChild(ce);
+        r.appendChild(el("td", "pr-per", String(w.lucr.length)));
+        tb.appendChild(r);
+      });
+      t.appendChild(tb); return t;
+    }
     async function incarcaStructura(sec, a, poate, cfg) {
       cfg = cfg || {};
       sec.replaceChildren();
+      if (!cfg.filtru && vedereStr === "sapt") {
+        let sa = [], li = [];
+        try {
+          [sa, li] = await Promise.all([
+            toate(() => db.from("structura_an").select("tip, denumire, de_la, pana_la").eq("an_id", a.id).is("sters_la", null).order("de_la")),
+            toate(() => db.from("zile_libere").select("data, motiv").order("data")).catch(() => [])
+          ]);
+        } catch (e) { sec.appendChild(el("p", "who", "Structura anului școlar nu a putut fi încărcată.")); return; }
+        sec.appendChild(vedereStructura(sec, a, poate, cfg));
+        const sapt = saptamaniPractica(sa, li, [], new Map());
+        $("str-numar").textContent = sapt.filter((w) => w.nr).length + " săptămâni de școală · " + a.denumire + (a.inchis ? " · an închis, doar consultare" : "");
+        if (!sapt.length) { sec.appendChild(el("p", "who", "Nu ai introdus încă nicio perioadă pentru acest an școlar.")); return; }
+        const tip = el("button", "pr-tipar", "🖨 Tipărește"); tip.type = "button";
+        tip.addEventListener("click", () => tiparestePractica("Structura anului școlar " + a.denumire, tabelStructuraAn(sapt, sa, li), "sapt"));
+        sec.appendChild(tip);
+        sec.appendChild(el("p", "who pr-leg", "S1, S2, S3… sunt săptămânile de școală (luni–vineri), cu data de început și de sfârșit. Vacanțele nu primesc număr."));
+        const sc = el("div", "pr-scroll"); sc.appendChild(tabelStructuraAn(sapt, sa, li)); sec.appendChild(sc);
+        return;
+      }
+      if (!cfg.filtru) sec.appendChild(vedereStructura(sec, a, poate, cfg));
       let { data, error } = await db.from("structura_an").select("id, tip, denumire, de_la, pana_la, practica_comasata")
         .eq("an_id", a.id).is("sters_la", null).order("de_la");
       if (error) { sec.appendChild(el("p", "who", "Structura anului școlar nu a putut fi încărcată.")); return; }
