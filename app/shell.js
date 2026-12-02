@@ -1,14 +1,23 @@
 // Cadrul aplicației: bară laterală (laptop), bară de jos (telefon), rute, meniul contului, clopoțel.
-import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261202a";
-import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261202a";
-import { temaAleasa, aplicaTema } from "./tema.js?v=20261202a";
+import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261202c";
+import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261202c";
+import { temaAleasa, aplicaTema } from "./tema.js?v=20261202c";
 
 // Modulele rescrise în aspectul nou. Celelalte se deschid, deocamdată, în versiunea veche (aceeași autentificare).
 const RESCRISE = {
-  calendar: () => import("./module/calendar.js?v=20261202a"),
-  orarmeu: () => import("./module/orarmeu.js?v=20261202a"),
-  anunturi: () => import("./module/anunturi.js?v=20261202a")
+  calendar: () => import("./module/calendar.js?v=20261202c"),
+  orarmeu: () => import("./module/orarmeu.js?v=20261202c"),
+  anunturi: () => import("./module/anunturi.js?v=20261202c")
 };
+// Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
+const GRUPE_MENIU = [
+  ["Zilnic", ["azi", "orarmeu", "calendar", "anunturi"]],
+  ["Personal", ["cereri", "pontaj"]],
+  ["Școala", ["orar", "structura", "altfel", "serviciu", "evaluare"]],
+  ["Documente", ["registru", "documente"]],
+  ["Platformă", ["ecrane", "utilizatori", "wifi", "administrare"]]
+];
+const grupeInchise = () => { try { return new Set(JSON.parse(localStorage.getItem("meniuInchise") || "[]")); } catch (_) { return new Set(); } };
 let curat = null, versiune = 0;
 
 export function pornesteCadru(radacina) {
@@ -43,11 +52,22 @@ export const naviga = (id) => { location.hash = id ? "#/m/" + id : "#/"; };
 function deseneazaNavigarea() {
   const nav = $("bl-nav"); if (!nav) return;
   const roluri = rolurileVazute(), module = moduleleMele(roluri), curent = ruta();
-  const nr = (id) => ({ anunturi: stare.notif.anunturi, cereri: stare.notif.cereri, documente: stare.notif.documente, utilizatori: stare.notif.utilizatori })[id] || 0;
-  umple(nav, 
-    h("button", { class: "bl-item", type: "button", "data-k": "", "aria-current": curent === "" ? "page" : null, onclick: () => naviga("") }, svgIcon("acasa"), h("span", { class: "t", text: "Acasă" })),
-    ...module.map((id) => h("button", { class: "bl-item", type: "button", "data-k": id, "aria-current": curent === id ? "page" : null, onclick: () => naviga(id) },
-      svgIcon(MODULE[id].ico), h("span", { class: "t", text: titluModul(id, roluri) }), nr(id) > 0 ? h("span", { class: "badge", "aria-label": nr(id) + " noi", text: String(nr(id)) }) : null)));
+  const nr0 = (id) => ({ anunturi: stare.notif.anunturi, cereri: stare.notif.cereri, documente: stare.notif.documente, utilizatori: stare.notif.utilizatori })[id] || 0;
+  const item = (id, ico, text, nrNotif) => h("button", { class: "bl-item", type: "button", "data-k": id, "aria-current": curent === id ? "page" : null, onclick: () => naviga(id) },
+    svgIcon(ico), h("span", { class: "t", text }), nrNotif > 0 ? h("span", { class: "badge", "aria-label": nrNotif + " noi", text: String(nrNotif) }) : null);
+  const inchise = grupeInchise();
+  const grupuri = GRUPE_MENIU.map(([titlu, chei]) => [titlu, chei.filter((id) => module.includes(id))]);
+  grupuri[2][1].push(...module.filter((id) => !GRUPE_MENIU.some((g) => g[1].includes(id)))); // module necunoscute: la „Școala”
+  umple(nav, item("", "acasa", "Acasă", 0), grupuri.filter(([, chei]) => chei.length).map(([titlu, chei]) => {
+    const are = chei.includes(curent), stra = inchise.has(titlu) && !are, nr = chei.reduce((t, id) => t + nr0(id), 0);
+    const g = h("div", { class: "bl-grup" + (stra ? " inchis" : ""), "data-g": titlu });
+    const t = h("button", { class: "bl-grup-t", type: "button", "aria-expanded": String(!stra), onclick: () => {
+      const inch = g.classList.toggle("inchis"); t.setAttribute("aria-expanded", String(!inch));
+      try { localStorage.setItem("meniuInchise", JSON.stringify([...nav.querySelectorAll(".bl-grup.inchis")].map((x) => x.dataset.g))); } catch (_) { /* fără memorare */ }
+    } }, h("span", { class: "bl-grup-s", text: titlu }), nr ? h("span", { class: "bl-grup-n", text: String(nr) }) : null, svgIcon("jos", 14));
+    g.append(t, h("div", { class: "bl-grup-c" }, chei.map((id) => item(id, MODULE[id].ico, titluModul(id, roluri), nr0(id)))));
+    return g;
+  }));
   // bara de jos (telefon): Acasă, Orar, Calendar, Cont
   const jos = $("nav-jos"); if (!jos) return;
   const orar = module.includes("orarmeu") ? "orarmeu" : module.includes("orar") ? "orar" : "";
@@ -67,7 +87,7 @@ async function ruteaza() {
   umple(zona); window.scrollTo(0, 0);
   document.title = (id ? titluModul(id, rolurileVazute()) + " · " : "") + "Spațiul digital al școlii";
   try {
-    if (!id) { const m = await import("./acasa.js?v=20261202a"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
+    if (!id) { const m = await import("./acasa.js?v=20261202c"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else if (RESCRISE[id]) { const m = await RESCRISE[id](); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else zona.append(modulVechi(id));
   } catch (e) {

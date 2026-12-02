@@ -465,6 +465,16 @@
       .bl-item[aria-current="page"] { background:color-mix(in srgb, var(--accent) 16%, var(--card)); color:var(--accent); font-weight:800; }
       .bl-item[aria-current="page"] svg { color:var(--accent); }
       .bl-n { padding:2px 9px; border-radius:11px; background:#c2410c; color:#fff; font-size:.75rem; font-weight:700; }
+      .bl-grup { margin-top:10px; }
+      .bl-grup-t { display:flex; align-items:center; gap:8px; width:100%; min-height:0; margin:0; padding:6px 12px 4px; text-align:left; background:transparent; color:var(--muted); border:0; border-radius:10px; font-size:.7rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; cursor:pointer; }
+      .bl-grup-t:hover { color:var(--text); }
+      .bl-grup-s { flex:1; }
+      .bl-grup-t svg { flex:none; transition:transform .15s; }
+      .bl-grup.inchis .bl-grup-t svg { transform:rotate(-90deg); }
+      .bl-grup-n { padding:1px 7px; border-radius:10px; background:#c2410c; color:#fff; font-size:.68rem; letter-spacing:0; }
+      .bl-grup-c { display:flex; flex-direction:column; gap:4px; margin-top:2px; }
+      .bl-grup.inchis .bl-grup-c { display:none; }
+      .bl-grup:not(.inchis) .bl-grup-n { display:none; }
       .bl-user { margin-top:auto; padding-top:14px; border-top:1px solid var(--line); display:flex; align-items:center; gap:10px; }
       .bl-avatar { width:40px; min-height:40px; height:40px; margin:0; padding:0; border-radius:50%; background:var(--nav-act); color:var(--nav-act-ink); border:0; font-weight:800; flex:none; }
       .bl-date { flex:1; min-width:0; }
@@ -2630,23 +2640,53 @@
       $("bl-avatar").textContent = n ? n.charAt(0).toUpperCase() : "•";
       const k = $("acasa").classList.contains("pe-principal") ? "acasa" : moduluCurent();
       document.querySelectorAll("#bl-nav .bl-item").forEach((b) => { if (b.dataset.k === k) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+      const cur = document.querySelector('#bl-nav .bl-item[aria-current="page"]'), gc = cur && cur.closest(".bl-grup");
+      if (gc && gc.classList.contains("inchis")) { gc.classList.remove("inchis"); gc.querySelector(".bl-grup-t").setAttribute("aria-expanded", "true"); }
     }
+    // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
+    const GRUPE_MENIU = [
+      ["Zilnic", ["azi", "orarmeu", "calendar", "anunturi"]],
+      ["Personal", ["cereri", "pontaj"]],
+      ["Școala", ["orar", "structura", "altfel", "serviciu", "evaluare", "catalog"]],
+      ["Documente", ["registru", "documente"]],
+      ["Platformă", ["ecrane", "utilizatori", "wifi", "administrare"]]
+    ];
+    const grupeInchise = () => { try { return new Set(JSON.parse(localStorage.getItem("meniuInchise") || "[]")); } catch (e) { return new Set(); } };
     function deseneazaBaraLaterala() {
       const nav = $("bl-nav"); nav.replaceChildren();
-      const adauga = (k, text, ico, nr) => {
+      const item = (k, text, ico, nr) => {
         const b = el("button", "bl-item"); b.type = "button"; b.dataset.k = k; b.insertAdjacentHTML("afterbegin", ico);
         b.appendChild(el("span", "bl-t", text));
         if (nr) { const s = el("span", "bl-n", nr); s.setAttribute("aria-hidden", "true"); b.appendChild(s); }
-        nav.appendChild(b);
+        return b;
       };
-      adauga("acasa", "Acasă", SVG_FIN(IC_ACASA));
-      document.querySelectorAll("#module .tile.on").forEach((t) => {
-        const k = t.dataset.m, ic = t.querySelector(".ico"), cnt = t.querySelector(".cnt");
-        adauga(k, t.querySelector(".t").textContent, ic ? ic.innerHTML : "", cnt ? cnt.textContent : "");
+      nav.appendChild(item("acasa", "Acasă", SVG_FIN(IC_ACASA)));
+      const tiles = new Map([...document.querySelectorAll("#module .tile.on")].map((t) => [t.dataset.m, t]));
+      const inchise = grupeInchise();
+      const itemT = (k) => { const t = tiles.get(k), ic = t.querySelector(".ico"), cnt = t.querySelector(".cnt"); return item(k, t.querySelector(".t").textContent, ic ? ic.innerHTML : "", cnt ? cnt.textContent : ""); };
+      const grupuri = GRUPE_MENIU.map(([t, chei]) => [t, chei.filter((k) => tiles.has(k))]);
+      grupuri[2][1].push(...[...tiles.keys()].filter((k) => !GRUPE_MENIU.some((g) => g[1].includes(k)))); // module necunoscute: la „Școala”
+      grupuri.forEach(([titlu, chei]) => {
+        if (!chei.length) return;
+        const stra = inchise.has(titlu), g = el("div", "bl-grup" + (stra ? " inchis" : "")); g.dataset.g = titlu;
+        const iteme = chei.map(itemT);
+        const nr = iteme.reduce((t, b) => { const n = b.querySelector(".bl-n"); return t + (n ? Number(n.textContent) || 0 : 0); }, 0);
+        const t = el("button", "bl-grup-t"); t.type = "button"; t.setAttribute("aria-expanded", String(!stra));
+        t.appendChild(el("span", "bl-grup-s", titlu));
+        if (nr) t.appendChild(el("span", "bl-grup-n", String(nr)));
+        t.insertAdjacentHTML("beforeend", SVG_FIN('<path d="M6 9l6 6 6-6"/>', 14));
+        const c = el("div", "bl-grup-c"); iteme.forEach((b) => c.appendChild(b));
+        g.append(t, c); nav.appendChild(g);
       });
       actualizeazaBaraLaterala();
     }
     $("bl-nav").addEventListener("click", async (ev) => {
+      const gt = ev.target.closest(".bl-grup-t");
+      if (gt) {
+        const g = gt.parentElement, inch = g.classList.toggle("inchis"); gt.setAttribute("aria-expanded", String(!inch));
+        try { localStorage.setItem("meniuInchise", JSON.stringify([...$("bl-nav").querySelectorAll(".bl-grup.inchis")].map((x) => x.dataset.g))); } catch (e) {}
+        return;
+      }
       const b = ev.target.closest(".bl-item"); if (!b) return;
       const acasa = $("acasa");
       if (b.dataset.k === "acasa") {

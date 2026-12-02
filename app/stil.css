@@ -73,6 +73,16 @@ a { color:var(--accent-text); }
 .bl-item[aria-current="page"] { background:var(--accent-soft); color:var(--accent-text); font-weight:800; }
 .bl-item[aria-current="page"] svg { color:var(--accent-text); }
 .bl-item .nr { min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--warn); color:var(--on-warn); font-size:.75rem; font-weight:800; display:flex; align-items:center; justify-content:center; }
+.bl-grup { margin-top:10px; }
+.bl-grup-t { display:flex; align-items:center; gap:8px; width:100%; margin:0; padding:6px 12px 4px; text-align:left; background:transparent; color:var(--muted); border:0; border-radius:10px; font-size:.7rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; cursor:pointer; }
+.bl-grup-t:hover { color:var(--text); }
+.bl-grup-s { flex:1; }
+.bl-grup-t svg { flex:none; transition:transform .15s; }
+.bl-grup.inchis .bl-grup-t svg { transform:rotate(-90deg); }
+.bl-grup-n { padding:1px 7px; border-radius:10px; background:var(--warn); color:var(--on-warn); font-size:.68rem; letter-spacing:0; }
+.bl-grup-c { display:flex; flex-direction:column; gap:4px; margin-top:2px; }
+.bl-grup.inchis .bl-grup-c { display:none; }
+.bl-grup:not(.inchis) .bl-grup-n { display:none; }
 .bl-user { margin-top:auto; padding:10px; border-radius:18px; background:var(--bg); display:flex; align-items:center; gap:10px; }
 .avatar { width:40px; height:40px; border-radius:50%; background:var(--warn); color:var(--on-warn); border:0; font-weight:800; flex:none; padding:0; }
 .bl-user .nume { flex:1; min-width:0; text-align:left; background:transparent; border:0; padding:0; }

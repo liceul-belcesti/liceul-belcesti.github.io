@@ -1,5 +1,5 @@
 // Componente comune: pictograme, ferestre, mesaje, antet de pagină.
-import { h } from "./core.js?v=20261202a";
+import { h } from "./core.js?v=20261202c";
 
 const P = {
   acasa: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
@@ -25,6 +25,7 @@ const P = {
   luna: '<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>',
   soare: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
   iesire: '<path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/>',
+  jos: '<path d="M6 9l6 6 6-6"/>',
   inapoi: '<path d="M15 5l-7 7 7 7"/>',
   stanga: '<path d="M15 5l-7 7 7 7"/>',
   dreapta: '<path d="M9 5l7 7-7 7"/>',
