@@ -8,7 +8,8 @@ const RESCRISE = {
   calendar: () => import("./module/calendar.js?v=20261202c"),
   orarmeu: () => import("./module/orarmeu.js?v=20261202c"),
   anunturi: () => import("./module/anunturi.js?v=20261202c"),
-  cereri: () => import("./module/cereri.js?v=20261203a")
+  cereri: () => import("./module/cereri.js?v=20261203a"),
+  evaluare: () => import("./module/evaluare.js?v=20261203a")
 };
 // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
 const GRUPE_MENIU = [

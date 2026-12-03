@@ -75,7 +75,7 @@ export function confirma(titlu, text, buton, pericol) {
       h("p", { class: "mic", text }),
       h("div", { class: "rand-btn" },
         h("button", { class: "btn" + (pericol ? " pericol" : ""), type: "button", onclick: () => inchide(true), text: buton || "Da" }),
-        h("button", { class: "btn neutru", type: "button", onclick: () => inchide(false), text: "Renunț" })));
+        h("button", { class: "btn neutru", type: "button", onclick: () => inchide(false), text: "Renunță" })));
     const f = fereastra(titlu, corp);
     f.addEventListener("click", (ev) => { if (ev.target === f) rezolva(false); });
   });
