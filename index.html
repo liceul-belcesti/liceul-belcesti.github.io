@@ -1794,6 +1794,15 @@
       body.tipar-serv #tipar-serviciu-fond .gr-t.sc tr { break-inside:avoid; }
       body.tipar-serv #tipar-serviciu-fond .gr-t.sc td.nu { background:#eee !important; }
     }
+    #serviciu .ts-meniu { margin:6px 0 10px; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+    #serviciu .ts-meniu > summary { cursor:pointer; padding:9px 12px; font-weight:800; font-size:.9rem; }
+    #serviciu .ts-meniu-corp { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px 12px; align-items:end; padding:2px 12px 12px; }
+    #serviciu .ts-sel { display:flex; flex-direction:column; gap:3px; margin:0; font-size:.78rem; font-weight:700; }
+    #serviciu .ts-sel select { min-height:40px; font-size:.875rem; }
+    #serviciu .ts-meniu-corp > button { width:auto; min-height:40px; margin:0; padding:6px 14px; }
+    #serviciu .ts-msg { grid-column:1 / -1; margin:0; }
+    #tipar-serviciu-fond .ts-nr { align-self:center; font-size:.85rem; font-weight:700; color:var(--muted); }
+    @media print { body.tipar-serv #tipar-serviciu-fond .ts-pag + .ts-pag { break-before:page; page-break-before:always; } }
     #serviciu .rap-sumar { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:6px 0 10px; }
     #serviciu .rap-sumar div { border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card); }
     #serviciu .rap-sumar b { display:block; font-size:1.25rem; }
@@ -10673,29 +10682,40 @@
     // Fereastra de previzualizare și tipărire (orarul unui corp sau serviciul unei persoane).
     function inchideTiparServ() { const f = $("tipar-serviciu-fond"); if (f) f.remove(); document.body.classList.remove("tipar-serv", "ts-deschis"); document.removeEventListener("keydown", escTiparServ); }
     const escTiparServ = (ev) => { if (ev.key === "Escape") inchideTiparServ(); };
-    function deschideTiparServ(c, titlu, sub, noduri) {
+    // Una sau mai multe pagini (fiecare cu antet): p = { titlu, sub, noduri }
+    function deschideTiparServPagini(c, titluDoc, pagini) {
       inchideTiparServ();
-      const fond = el("div", ""); fond.id = "tipar-serviciu-fond"; fond.setAttribute("role", "dialog"); fond.setAttribute("aria-modal", "true"); fond.setAttribute("aria-label", titlu);
+      const fond = el("div", ""); fond.id = "tipar-serviciu-fond"; fond.setAttribute("role", "dialog"); fond.setAttribute("aria-modal", "true"); fond.setAttribute("aria-label", titluDoc);
       fond.addEventListener("click", (ev) => { if (ev.target === fond) inchideTiparServ(); });
       const bara = el("div", "ts-bara"); const bP = el("button", "", "🖨 Tipărește"); bP.type = "button"; const bX = el("button", "secondary", "✕ Închide"); bX.type = "button";
-      bara.append(bP, bX); fond.appendChild(bara);
-      const pag = el("section", "ts-pag");
-      const cp = el("div", "po-cap"); const lg = el("img", "po-logo"); lg.src = "logo-sigla.png"; lg.alt = "";
-      const sc = el("p", "po-scoala"); sc.append(el("span", "l1", "LICEUL TEHNOLOGIC"), el("span", "l2", "VICTOR MIHĂILESCU CRAIU"), el("span", "l3", "BELCEȘTI"));
-      cp.append(lg, sc); pag.appendChild(cp);
-      pag.appendChild(el("p", "po-titlu", "PROGRAM DE SERVICIU PE ȘCOALĂ"));
-      pag.appendChild(el("p", "po-nume", titlu));
-      pag.appendChild(el("p", "po-sub", sub + (sub ? " · " : "") + "anul școlar " + c.a.denumire));
-      noduri.forEach((n) => pag.appendChild(n));
-      fond.appendChild(pag); document.body.appendChild(fond); document.body.classList.add("ts-deschis");
+      bara.append(bP, bX); if (pagini.length > 1) bara.appendChild(el("span", "ts-nr", pagini.length + " pagini")); fond.appendChild(bara);
+      pagini.forEach((p) => {
+        const pag = el("section", "ts-pag");
+        const cp = el("div", "po-cap"); const lg = el("img", "po-logo"); lg.src = "logo-sigla.png"; lg.alt = "";
+        const sc = el("p", "po-scoala"); sc.append(el("span", "l1", "LICEUL TEHNOLOGIC"), el("span", "l2", "VICTOR MIHĂILESCU CRAIU"), el("span", "l3", "BELCEȘTI"));
+        cp.append(lg, sc); pag.appendChild(cp);
+        pag.appendChild(el("p", "po-titlu", "PROGRAM DE SERVICIU PE ȘCOALĂ"));
+        pag.appendChild(el("p", "po-nume", p.titlu));
+        pag.appendChild(el("p", "po-sub", p.sub + (p.sub ? " · " : "") + "anul școlar " + c.a.denumire));
+        p.noduri.forEach((n) => pag.appendChild(n));
+        fond.appendChild(pag);
+      });
+      document.body.appendChild(fond); document.body.classList.add("ts-deschis");
       bX.addEventListener("click", inchideTiparServ);
       bP.addEventListener("click", () => { document.body.classList.add("tipar-serv"); const gata = () => { document.body.classList.remove("tipar-serv"); window.removeEventListener("afterprint", gata); }; window.addEventListener("afterprint", gata); window.print(); setTimeout(gata, 1500); });
       document.addEventListener("keydown", escTiparServ); bP.focus();
     }
-    function tiparesteCorp(c, sediu, corp, zone) {
+    function deschideTiparServ(c, titlu, sub, noduri) { deschideTiparServPagini(c, titlu, [{ titlu, sub, noduri }]); }
+    function paginaCorp(c, sediu, corp, zone) {
       const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
       const noduri = unitatiCorp(c.zone, zone).map((u) => { const s = el("div", "ts-zona"); if (u.z.denumire !== u.z.corp) s.appendChild(el("p", "ts-zet", u.z.denumire)); s.appendChild(tabelZona(c, u.z, nume, false, u.inv)); return s; });
-      deschideTiparServ(c, corp.toUpperCase(), sediu !== corp ? sediu : "", noduri);
+      return { titlu: corp.toUpperCase(), sub: sediu !== corp ? sediu : "", noduri };
+    }
+    function tiparesteCorp(c, sediu, corp, zone) { const p = paginaCorp(c, sediu, corp, zone); deschideTiparServ(c, p.titlu, p.sub, p.noduri); }
+    // Corpurile unui sediu, în ordinea din grafic: [{ corp, zone }]
+    function corpuriSediu(c, sediu) {
+      const corpuri = []; c.zone.filter((z) => z.sediu === sediu).forEach((z) => { let g = corpuri.find((x) => x.corp === z.corp); if (!g) { g = { corp: z.corp, zone: [] }; corpuri.push(g); } g.zone.push(z); });
+      return corpuri;
     }
     // Toată școala într-o zi (zone × pauze) sau la o pauză (zone × zile); se deschid din titlurile de rând și de coloană ale tabelelor.
     const etZonaServ = (z) => [z.corp && z.corp !== "Corp unic" ? z.corp : "", z.denumire].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");
@@ -10716,7 +10736,7 @@
       ordCelula(rows, new Map(), nume).forEach((r) => td.appendChild(chipPersoana(c, r, nume, false)));
       return td;
     }
-    function arataZiScoala(c, zi) {
+    function paginaZiScoala(c, zi) {
       const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
       const N = Math.max(5, ...c.zone.map((z) => pauzeZona(z)));
       const w = el("div", "gr-w"); const t = el("table", "gr-t sc"); w.appendChild(t);
@@ -10743,8 +10763,9 @@
       });
       t.appendChild(tb);
       const nod = el("div", "ts-zona"); nod.appendChild(w);
-      deschideTiparServ(c, ZILE_SC[zi].toUpperCase(), "toată școala · toate pauzele", [nod]);
+      return { titlu: ZILE_SC[zi].toUpperCase(), sub: "toată școala · toate pauzele", noduri: [nod] };
     }
+    function arataZiScoala(c, zi) { const p = paginaZiScoala(c, zi); deschideTiparServ(c, p.titlu, p.sub, p.noduri); }
     function arataPauzaScoala(c, k) {
       const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
       const w = el("div", "gr-w"); const t = el("table", "gr-t sc"); w.appendChild(t);
@@ -10765,12 +10786,12 @@
       deschideTiparServ(c, "PAUZA " + PAUZE_ET[k], textPauza(k) + " · toată școala · toate zilele", [nod]);
     }
     // Serviciul unei persoane, pe zile și pe pauze.
-    function arataPersoana(c, id) {
+    function paginaPersoana(c, id) {
       const nume = new Map(c.angs.map((x) => [x.id, x.nume])), zonaDe = new Map(c.zone.map((z) => [z.id, z]));
       const rows = c.grafic.filter((g) => g.angajat_id === id && zonaDe.has(g.zona_id));
       const pz = rows.filter((g) => g.pauza), sch = rows.filter((g) => !g.pauza);
       const noduri = []; const pl = (n, o, m) => n + " " + (n === 1 ? o : m);
-      if (!rows.length) { noduri.push(el("p", "ts-nota", "Nu are serviciu în graficul curent.")); return deschideTiparServ(c, (nume.get(id) || "Persoană necunoscută").toUpperCase(), "", noduri); }
+      if (!rows.length) { noduri.push(el("p", "ts-nota", "Nu are serviciu în graficul curent.")); return { titlu: (nume.get(id) || "Persoană necunoscută").toUpperCase(), sub: "", noduri }; }
       const zile = new Set(rows.map((g) => g.zi)), locuri = new Map();
       rows.forEach((g) => { const k = etZonaScurt(zonaDe.get(g.zona_id)); locuri.set(k, (locuri.get(k) || 0) + 1); });
       const sumar = el("div", "ts-sumar");
@@ -10798,9 +10819,74 @@
         tb.appendChild(tr);
       }
       t.appendChild(tb); noduri.push(w);
-      deschideTiparServ(c, (nume.get(id) || "Persoană necunoscută").toUpperCase(), "serviciul persoanei", noduri);
+      return { titlu: (nume.get(id) || "Persoană necunoscută").toUpperCase(), sub: "serviciul persoanei", noduri };
     }
+    function arataPersoana(c, id) { const p = paginaPersoana(c, id); deschideTiparServ(c, p.titlu, p.sub, p.noduri); }
     const faLinkPersoana = (n, c, id) => { n.classList.add("lnk-pers"); n.tabIndex = 0; n.title = "Apasă ca să vezi serviciul acestei persoane"; n.addEventListener("click", () => arataPersoana(c, id)); n.addEventListener("keydown", (ev) => { if (ev.key === "Enter") arataPersoana(c, id); }); };
+    // Orarul profesorilor, cu serviciul pe școală sub orar (aceeași tipărire ca în Orar). ids: lista angajaților sau „toti” / „toti-sv”.
+    async function tiparesteOrareServ(c, ce) {
+      const [rows, disc] = await Promise.all([toate(() => db.from("orar_profesori").select("angajat_id, zi, ora, clasa, disciplina_id").eq("an_id", c.a.id).order("angajat_id").order("zi").order("ora")), toate(() => db.from("discipline").select("id, scurt, complet").order("id"))]);
+      const dm = new Map(disc.map((x) => [x.id, x])), zn = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+      const pe = new Map(); rows.forEach((r) => { if (!pe.has(r.angajat_id)) pe.set(r.angajat_id, []); pe.get(r.angajat_id).push(r); });
+      const svDe = (id) => c.grafic.filter((g) => g.angajat_id === id && zn.has(g.zona_id)).map((g) => { const z = zn.get(g.zona_id); return { angajat_id: g.angajat_id, zi: g.zi, pauza: g.pauza, schimb: g.schimb, nota: g.nota, zona: z.denumire, sediu: z.sediu, corp: z.corp, ore_interval: g.schimb ? intervalSchimbZ(c.zone, z, g.schimb) : "" }; });
+      const cuSv = new Set(c.grafic.filter((g) => zn.has(g.zona_id)).map((g) => g.angajat_id));
+      let ids = Array.isArray(ce) ? ce : c.angs.filter((x) => (ce === "toti" ? pe.has(x.id) : cuSv.has(x.id))).map((x) => x.id);
+      ids = ids.filter((id) => nume.has(id)).sort((x, y) => nume.get(x).localeCompare(nume.get(y), "ro"));
+      const pagina = (id) => {
+        const ore = pe.get(id) || [], sv = svDe(id);
+        if (!ore.length) return { titlu: "Serviciul pe școală", sub: nume.get(id), sv, mod: "sv" };
+        const { de, max } = limiteOrar(ore);
+        const leg = ore.map((r) => { const d = dm.get(r.disciplina_id); return d ? [d.scurt, d.complet] : null; }).filter(Boolean);
+        return { titlu: "Orarul profesorului", sub: nume.get(id), mod: "cu", sv, de, max, leg, celula: (z, h) => ore.filter((r) => r.zi === z && r.ora === h).map((r) => { const d = dm.get(r.disciplina_id); return d ? [d.scurt, r.clasa] : r.clasa; }) };
+      };
+      if (!ids.length) return false;
+      tiparesteOrar(ids.map(pagina), c.a.denumire);
+      return true;
+    }
+    // „Tipărește”, deasupra graficului: toată școala (pe zile sau pe corpuri), un sediu, serviciul unei persoane sau al tuturor, orarul profesorilor cu serviciul.
+    function barTiparServ(c) {
+      const nume = new Map(c.angs.map((x) => [x.id, x.nume])), zid = new Set(c.zone.map((z) => z.id));
+      const cuServ = [...new Set(c.grafic.filter((g) => zid.has(g.zona_id)).map((g) => g.angajat_id))].filter((id) => nume.has(id)).sort((x, y) => nume.get(x).localeCompare(nume.get(y), "ro"));
+      const sedii = SEDII_SERV.filter((s) => c.zone.some((z) => z.sediu === s));
+      const det = document.createElement("details"); det.className = "ts-meniu";
+      det.appendChild(el("summary", "", "🖨 Tipărește"));
+      const corp = el("div", "ts-meniu-corp");
+      const mkSel = (et, opt) => { const l = el("label", "ts-sel"); l.appendChild(el("span", "", et)); const s = document.createElement("select"); s.setAttribute("aria-label", et); opt.forEach(([v, t]) => s.add(new Option(t, v))); l.appendChild(s); corp.appendChild(l); return s; };
+      const selCe = mkSel("Ce tipărești", [["graf", "Graficul de serviciu"], ["pers", "Serviciul pe persoane"], ["orar", "Orarul profesorilor, cu serviciul"]]);
+      const selPt = mkSel("Pentru", []);
+      const umple = () => {
+        const ce = selCe.value; selPt.replaceChildren();
+        const adauga = (v, t) => selPt.add(new Option(t, v));
+        if (ce === "graf") { adauga("zile", "Toată școala, pe zile (5 pagini)"); adauga("corpuri", "Toată școala, pe corpuri"); sedii.forEach((s) => adauga("sediu:" + s, "Numai " + s + ", pe corpuri")); }
+        else if (ce === "pers") { adauga("toti", "Toate persoanele cu serviciu (" + cuServ.length + " pagini)"); cuServ.forEach((id) => adauga("p:" + id, nume.get(id))); }
+        else { adauga("toti-sv", "Toți profesorii cu serviciu (" + cuServ.length + ")"); adauga("toti", "Toți profesorii, cu orarul"); cuServ.forEach((id) => adauga("p:" + id, nume.get(id))); }
+      };
+      selCe.addEventListener("change", umple); umple();
+      const b = el("button", "", "Previzualizează și tipărește"); b.type = "button"; corp.appendChild(b);
+      const msg = el("p", "who ts-msg", ""); msg.setAttribute("role", "status");
+      b.addEventListener("click", async () => {
+        const ce = selCe.value, pt = selPt.value; msg.textContent = "";
+        try {
+          if (ce === "graf") {
+            const pagini = [];
+            if (pt === "zile") for (let zi = 1; zi <= 5; zi++) pagini.push(paginaZiScoala(c, zi));
+            else sedii.filter((s) => pt === "corpuri" || pt === "sediu:" + s).forEach((s) => corpuriSediu(c, s).forEach((g) => pagini.push(paginaCorp(c, s, g.corp, g.zone))));
+            if (!pagini.length) return (msg.textContent = "Nu există nimic de tipărit.");
+            deschideTiparServPagini(c, "Graficul de serviciu", pagini);
+          } else if (ce === "pers") {
+            const ids = pt === "toti" ? cuServ : [pt.slice(2)];
+            if (!ids.length) return (msg.textContent = "Nimeni nu are serviciu în graficul curent.");
+            deschideTiparServPagini(c, "Serviciul pe persoane", ids.map((id) => paginaPersoana(c, id)));
+          } else {
+            b.disabled = true; msg.textContent = "Se pregătește orarul…";
+            const ok = await tiparesteOrareServ(c, pt.startsWith("p:") ? [pt.slice(2)] : pt);
+            msg.textContent = ok ? "" : "Nu există nimic de tipărit.";
+          }
+        } catch (e) { msg.textContent = "Nu s-a putut pregăti tipărirea. Încearcă din nou."; } finally { b.disabled = false; }
+      });
+      corp.appendChild(msg); det.appendChild(corp);
+      return det;
+    }
     function bannerAzi(c, nume) {
       const ur = pauzaUrmatoare(); if (!ur) return null;
       const zonaPauza = c.zone.filter((z) => z.tip !== "invatatori" && ur.k <= pauzeZona(z));
@@ -10842,6 +10928,7 @@
       if (!c.zone.length) return lista.appendChild(el("p", "who", "Mai întâi definește zonele, la „Administrare serviciu pe școală”, fila „Zone și clase”."));
       if (!c.grafic.length) return lista.appendChild(el("p", "who", "Graficul nu a fost încă generat pentru " + c.a.denumire + (c.poate ? ". Se generează din „Administrare serviciu pe școală”, fila „Generare grafic”." : ".")));
       const azi = bannerAzi(c, nume); if (azi) lista.appendChild(azi);
+      lista.appendChild(barTiparServ(c));
       // Filtre: sediul și căutarea unei persoane (evidențiază toate căsuțele ei)
       const bara = el("div", "filtre");
       const sedii = SEDII_SERV.filter((s) => c.zone.some((z) => z.sediu === s));
@@ -10883,6 +10970,7 @@
       const lista = $("serviciu-lista");
       if (!c.zone.length) return lista.appendChild(el("p", "who", "Mai întâi definește zonele, la „Administrare serviciu pe școală”, fila „Zone și clase”."));
       if (!c.grafic.length) return lista.appendChild(el("p", "who", "Graficul nu a fost încă generat pentru " + c.a.denumire + "."));
+      lista.appendChild(barTiparServ(c));
       const zonaDe = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.nume]));
       const etZona = (z) => [z.sediu !== "Centru" ? z.sediu : "", z.corp !== "Corp unic" ? z.corp : "", z.denumire].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");
       const per = new Map();
