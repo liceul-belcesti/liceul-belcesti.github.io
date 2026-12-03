@@ -31,7 +31,7 @@ const I = (nume, puncte, tip) => ({ nume, puncte, tip: tip || "rezolvare", raspu
 const serie = (pref, n, puncte, tip, de) => Array.from({ length: n }, (_, i) => I(pref + (i + (de || 1)), puncte, tip));
 const S = (nume, itemi) => ({ nume, itemi });
 const partiGeo = (lit, n, p, tip) => serie(lit, n, p, tip);
-function baremSablon(sablon, disciplina) {
+export function baremSablon(sablon, disciplina) {
   if (sablon === "nou") return { oficiu: 10, subiecte: [] };
   if (sablon === "en" && disciplina === "Matematică") {
     return { oficiu: 10, subiecte: [S("Subiectul I", serie("", 6, 5, "grila")), S("Subiectul al II-lea", serie("", 6, 5, "grila")), S("Subiectul al III-lea", serie("", 6, 5))] };

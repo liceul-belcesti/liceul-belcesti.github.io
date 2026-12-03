@@ -524,3 +524,29 @@ a { color:var(--accent-text); }
   .ev-it { padding:8px 0; border-top:1px solid var(--line-soft); }
   .ev-adauga-r { flex-direction:column; }
 }
+
+/* Evaluarea Națională și Bacalaureat */
+.ex-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ex-form{display:grid;gap:12px;max-width:640px}
+.ex-asist{max-height:240px;overflow:auto;border:1px solid var(--linie,#d9dedf);border-radius:10px;padding:4px 8px;margin-top:6px}
+.ex-asist-r{display:flex;align-items:center;gap:10px;padding:7px 2px;min-height:38px}
+.ex-asist-r input{width:18px;height:18px;flex:none}
+.ex-sumar{display:grid;gap:4px;margin-bottom:12px}
+.ex-elev{padding:10px 0;border-bottom:1px solid var(--linie,#e6eaeb)}
+.ex-elev:last-child{border-bottom:0}
+.ex-elev-sus{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.ex-elev .ev-elev-n{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.ex-st{font-size:.85em;color:var(--text-2,#5b6467)}
+.ex-st-incarcat{color:#14733b;font-weight:600}
+.ex-st-absent,.ex-st-eliminat{color:#8a5a00;font-weight:600}
+.ex-st-refacut{color:#b42318;font-weight:600}
+.ex-atentie{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#fdecea;color:#7a1c14;font-size:.92em}
+.ex-act{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0 34px}
+.ex-doua{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start}
+.ex-coduri{display:grid;gap:6px;max-height:70vh;overflow:auto}
+.ex-cod{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--linie,#d9dedf);border-radius:10px;background:transparent;color:inherit;cursor:pointer;min-height:44px;font:inherit}
+.ex-cod b{font-size:1.15em;letter-spacing:.05em}
+.ex-vizor{min-width:0}
+.ex-vizor-cap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.ex-pdf{width:100%;height:70vh;border:1px solid var(--linie,#d9dedf);border-radius:10px;background:#fff}
+@media (max-width:760px){.ex-doua{grid-template-columns:minmax(0,1fr)}.ex-coduri{max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.ex-pdf{height:60vh}.ex-act{margin-left:0}}

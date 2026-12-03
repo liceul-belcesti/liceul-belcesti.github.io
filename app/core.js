@@ -40,11 +40,11 @@ export const ETICHETE_ROL = {
   profesor: "Profesor", parinte: "Părinte", elev: "Elev"
 };
 const PE_ROL = {
-  director: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
-  director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  director: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "evnat", "bacalaureat", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "evnat", "bacalaureat", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
   secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar", "administrare"],
   contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
-  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "altfel", "anunturi", "wifi"],
+  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "evnat", "bacalaureat", "altfel", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
 };
@@ -58,6 +58,8 @@ export const MODULE = {
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
   documente: { titlu: "Documentele mele", desc: "Documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
   evaluare: { titlu: "Evaluare", desc: "Teste pentru clasele tale", k: "#0e9aa0", ico: "bifa" },
+  evnat: { titlu: "Evaluarea Națională", desc: "Probele clasei a VIII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
+  bacalaureat: { titlu: "Bacalaureat", desc: "Probele clasei a XII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
   pontaj: { titlu: "Pontaj", desc: "Prezența lunară", k: "#3d4446", ico: "ceas" },
   altfel: { titlu: "Școala Altfel și Săptămâna Verde", desc: "Programul celor două săptămâni", k: "#ea6a0a", ico: "stea" },
   serviciu: { titlu: "Serviciu pe școală", desc: "Zone, clase și scutiri", k: "#3d4446", ico: "scut" },
@@ -68,7 +70,7 @@ export const MODULE = {
   wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" },
   administrare: { titlu: "Administrare", desc: "Anii școlari, angajații și normele", k: "#3d4446", ico: "setari" }
 };
-export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
+export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "documente", "evaluare", "evnat", "bacalaureat", "pontaj", "altfel", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
 
 export function moduleleMele(roluri) {
   const set = new Set();

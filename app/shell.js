@@ -9,13 +9,15 @@ const RESCRISE = {
   orarmeu: () => import("./module/orarmeu.js?v=20261202c"),
   anunturi: () => import("./module/anunturi.js?v=20261202c"),
   cereri: () => import("./module/cereri.js?v=20261203a"),
-  evaluare: () => import("./module/evaluare.js?v=20261203a")
+  evaluare: () => import("./module/evaluare.js?v=20261204a"),
+  evnat: () => import("./module/evnat.js?v=20261204a"),
+  bacalaureat: () => import("./module/bacalaureat.js?v=20261204a")
 };
 // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
 const GRUPE_MENIU = [
   ["Zilnic", ["azi", "orarmeu", "calendar", "anunturi"]],
   ["Personal", ["cereri", "pontaj"]],
-  ["Școala", ["orar", "structura", "altfel", "serviciu", "evaluare"]],
+  ["Școala", ["orar", "structura", "altfel", "serviciu", "evaluare", "evnat", "bacalaureat"]],
   ["Documente", ["registru", "documente"]],
   ["Platformă", ["ecrane", "utilizatori", "wifi", "administrare"]]
 ];

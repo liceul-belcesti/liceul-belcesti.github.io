@@ -1,0 +1,383 @@
+// Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
+// Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
+// înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
+import { db, h, umple, azi, fmtData } from "../core.js?v=20261202c";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261202c";
+import { baremSablon } from "./evaluare.js?v=20261204a";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204a";
+
+const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
+const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
+const MAX_MB = 25;
+const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
+const dataOra = (t) => {
+  if (!t) return "";
+  const p = {};
+  new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Bucharest", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).forEach((x) => { p[x.type] = x.value; });
+  return p.day + "/" + p.month + "/" + p.year + ", " + p.hour + ":" + p.minute;
+};
+
+// ---------- PDF: biblioteca se încarcă doar când e nevoie ----------
+let promisiunePdf = null;
+function incarcaPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!promisiunePdf) {
+    promisiunePdf = new Promise((ok, nu) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+      s.onload = () => (window.PDFLib ? ok(window.PDFLib) : nu(new Error("PDF")));
+      s.onerror = () => { promisiunePdf = null; nu(new Error("PDF")); };
+      document.head.append(s);
+    });
+  }
+  return promisiunePdf;
+}
+async function jeton() {
+  const { data } = await db.auth.getSession();
+  return data && data.session ? data.session.access_token : "";
+}
+const adresaFisier = (cheie) => FISIERE_URL.replace(/\/+$/, "") + "/f/" + cheie;
+async function raspunsEroare(r) {
+  try { const j = await r.json(); if (j && j.eroare) return j.eroare; } catch (_) { /* fără detalii */ }
+  return "Serverul de fișiere a răspuns cu eroarea " + r.status + ".";
+}
+
+export async function randeazaExamen(zona, tip) {
+  const titlu = TITLURI[tip];
+  const msg = mesaj("", "");
+  const corp = h("div", { class: "ev-corp" });
+  umple(zona, capPagina(titlu, "Probele, încărcarea lucrărilor și corectarea"), msg, corp);
+  const mesajOk = (t) => { arataMesaj(msg, t, "ok"); setTimeout(() => { if (msg.textContent === t) arataMesaj(msg, ""); }, 2500); };
+  const eroare = (e, implicit) => arataMesaj(msg, (e && e.message) || implicit);
+  const inapoi = (text, f) => h("button", { class: "btn neutru mic ev-inapoi", type: "button", onclick: f }, svgIcon("inapoi", 16), text);
+  let urlVizor = null;
+  const eliberez = () => { if (urlVizor) { URL.revokeObjectURL(urlVizor); urlVizor = null; } };
+
+  // ---------- 1. Lista probelor ----------
+  async function lista() {
+    eliberez(); arataMesaj(msg, "");
+    umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data, error } = await db.rpc("examen_probe_lista", { p_tip: tip });
+    if (error) { umple(corp); eroare(error, "Probele nu au putut fi încărcate. Încearcă din nou."); return; }
+    const conducere = (data || []).some((p) => p.conducere) || await esteConducere();
+    const acte = conducere ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: probaNoua }, svgIcon("plus", 18), "Probă nouă")) : null;
+    umple(corp, acte, !data || !data.length
+      ? h("div", { class: "card" }, h("p", { text: conducere ? "Nu există încă nicio probă. Creează prima probă și alege evaluatorii și asistenții." : "Nu ești desemnat evaluator sau asistent la nicio probă." }))
+      : h("div", { class: "ev-lista" }, data.map((p) => h("div", { class: "card ev-lucr" },
+        h("div", { class: "ev-lucr-t" }, h("b", { text: p.titlu }),
+          h("span", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina }),
+          h("span", { class: "mic", text: "Evaluatori: " + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") }),
+          h("span", { class: "ex-chips" },
+            p.rol_asistent ? h("span", { class: "chip", text: "Asistent" }) : null,
+            p.rol_evaluator ? h("span", { class: "chip", text: "Evaluator" }) : null,
+            p.conducere ? h("span", { class: "chip", text: "Conducere" }) : null,
+            h("span", { class: "chip", text: p.nr_incarcate + " din " + p.nr_elevi + " încărcate" + (p.nr_absenti ? " · " + p.nr_absenti + " absenți/eliminați" : "") }))),
+        h("div", { class: "ev-lucr-b" }, h("button", { class: "btn mic", type: "button", onclick: () => proba(p.id) }, "Deschide"))))));
+  }
+  let _cond = null;
+  async function esteConducere() {
+    if (_cond !== null) return _cond;
+    const { error } = await db.rpc("examen_angajati_lista");
+    _cond = !error; return _cond;
+  }
+
+  // ---------- 2. Probă nouă (director / administrator) ----------
+  async function probaNoua() {
+    arataMesaj(msg, "");
+    const [cl, an] = await Promise.all([db.rpc("examen_clase_lista", { p_tip: tip }), db.rpc("examen_angajati_lista")]);
+    if (cl.error || an.error) { eroare(cl.error || an.error, "Datele nu au putut fi încărcate."); return; }
+    const clase = (cl.data || []).map((x) => x.clasa);
+    if (!clase.length) { arataMesaj(msg, "Nu există încă clase " + (tip === "en" ? "a VIII-a" : "a XII-a") + " în orarul anului curent."); return; }
+    const angajati = (an.data || []).slice().sort((a, b) => ro(a.nume, b.nume));
+    const sClasa = h("select", null, clase.map((c) => h("option", { value: c, text: c })));
+    const sDisc = h("select", null, DISC[tip].map((d) => h("option", { value: d, text: d })));
+    const tit = h("input", { type: "text", maxLength: 120, value: "Simulare " + titlu + " – " + DISC[tip][0] });
+    let titluModificat = false;
+    tit.addEventListener("input", () => { titluModificat = true; });
+    sDisc.addEventListener("change", () => { if (!titluModificat) tit.value = "Simulare " + titlu + " – " + sDisc.value; });
+    const data = h("input", { type: "date", value: azi() });
+    const optiuni = (gol) => [h("option", { value: "", text: gol })].concat(angajati.map((a) => h("option", { value: a.id, text: a.nume })));
+    const ev1 = h("select", null, optiuni("Alege primul evaluator")), ev2 = h("select", null, optiuni("Alege al doilea evaluator"));
+    const asist = alegeAsistenti(angajati, []);
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Creează proba" });
+    ok.addEventListener("click", async () => {
+      if (tit.value.trim().length < 2) { arataMesaj(er, "Scrie titlul probei."); return; }
+      if (!data.value) { arataMesaj(er, "Alege data probei."); return; }
+      if (!ev1.value || !ev2.value) { arataMesaj(er, "Alege cei doi evaluatori."); return; }
+      if (ev1.value === ev2.value) { arataMesaj(er, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
+      if (!asist.alesi().length) { arataMesaj(er, "Alege cel puțin un profesor asistent."); return; }
+      ok.disabled = true;
+      const { data: id, error: e } = await db.rpc("examen_proba_creeaza", { p_tip: tip, p_clasa: sClasa.value, p_disciplina: sDisc.value, p_titlu: tit.value.trim(), p_data: data.value,
+        p_evaluator: ev1.value, p_evaluator2: ev2.value, p_asistenti: asist.alesi(), p_barem: baremSablon(tip, sDisc.value) });
+      ok.disabled = false;
+      if (e) { arataMesaj(er, e.message || "Proba nu a putut fi creată."); return; }
+      proba(id, "elevi");
+    });
+    umple(corp, inapoi(titlu, lista), h("div", { class: "ev-cap" }, h("h2", { text: "Probă nouă" }), h("p", { class: "mic", text: "Baremul pornește din modelul oficial; îl verifică evaluatorii cu baremul primit." })),
+      h("div", { class: "card ex-form" }, er, camp("Clasa", sClasa), camp("Disciplina", sDisc), camp("Titlul probei", tit), camp("Data probei", data),
+        camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2), camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el),
+        h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: lista, text: "Renunță" }))));
+  }
+  function alegeAsistenti(angajati, initiali) {
+    const alesi = new Set(initiali);
+    const cauta = h("input", { type: "search", placeholder: "Caută un profesor", "aria-label": "Caută un profesor" });
+    const cutie = h("div", { class: "ex-asist" });
+    const info = h("p", { class: "mic", text: "" });
+    const desen = () => {
+      const q = cauta.value.trim().toLowerCase();
+      umple(cutie, angajati.filter((a) => !q || a.nume.toLowerCase().includes(q) || alesi.has(a.id)).map((a) => {
+        const c = h("input", { type: "checkbox", checked: alesi.has(a.id) });
+        c.addEventListener("change", () => { if (c.checked) alesi.add(a.id); else alesi.delete(a.id); info.textContent = alesi.size ? alesi.size + " ales" + (alesi.size === 1 ? "" : "i") : ""; });
+        return h("label", { class: "ex-asist-r" }, c, h("span", { text: a.nume }));
+      }));
+    };
+    cauta.addEventListener("input", desen); desen();
+    info.textContent = alesi.size ? alesi.size + " ales" + (alesi.size === 1 ? "" : "i") : "";
+    return { el: h("div", null, cauta, cutie, info), alesi: () => [...alesi] };
+  }
+
+  // ---------- 3. O probă ----------
+  async function proba(id, tabInitial) {
+    eliberez(); arataMesaj(msg, "");
+    umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data: rr, error: er } = await db.rpc("examen_proba_citeste", { p_id: id });
+    const p = rr && rr[0];
+    if (er || !p) { umple(corp, inapoi(titlu, lista)); arataMesaj(msg, "Proba nu a putut fi încărcată."); return; }
+    const taburi = [];
+    if (p.rol_asistent || p.conducere) taburi.push(["sala", "Sala"]);
+    if (p.rol_evaluator) taburi.push(["lucrari", "Lucrări de evaluat"]);
+    if (p.conducere) taburi.push(["elevi", "Elevii clasei"], ["organizare", "Organizare"]);
+    const continut = h("div", { class: "ev-tab" });
+    const bara = h("div", { class: "segment ev-tabs", role: "tablist" });
+    const alege = (t) => {
+      eliberez();
+      umple(bara, taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => alege(k) })));
+      arataMesaj(msg, "");
+      if (t === "sala") tabSala(p, continut); else if (t === "lucrari") tabLucrari(p, continut); else if (t === "elevi") tabElevi(p, continut); else tabOrganizare(p, continut);
+    };
+    umple(corp, inapoi(titlu, lista),
+      h("div", { class: "ev-cap" }, h("h2", { text: p.titlu }), h("p", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina + " · evaluatori: " + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") })),
+      taburi.length > 1 ? bara : null, continut);
+    alege(taburi.some(([k]) => k === tabInitial) ? tabInitial : taburi[0][0]);
+  }
+
+  // ----- Sala: lista elevilor, marcare absent/eliminat, încărcare -----
+  async function tabSala(p, zonaTab) {
+    umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data, error } = await db.rpc("examen_sala_lista", { p_proba: p.id });
+    if (error) { umple(zonaTab); eroare(error, "Lista din sală nu a putut fi încărcată."); return; }
+    const elevi = data || [];
+    const nr = (s) => elevi.filter((e) => e.stare === s).length;
+    const marcheaza = async (e, stare) => {
+      const { error: e2 } = await db.rpc("examen_elev_marcheaza", { p_proba: p.id, p_elev: e.elev_id, p_stare: stare });
+      if (e2) { eroare(e2, "Nu s-a putut salva."); return; }
+      tabSala(p, zonaTab);
+    };
+    const eticheta = (e) => e.stare === "incarcat" ? (e.scanare_marcata_la ? "Scanare de refăcut" : "Încărcată · " + e.pagini_scanate + " pagini scanate")
+      : e.stare === "absent" ? "Absent" : e.stare === "eliminat" ? "Eliminat" : "Neîncărcată";
+    umple(zonaTab,
+      h("div", { class: "card ex-sumar" }, h("b", { text: nr("incarcat") + " din " + elevi.length + " lucrări încărcate" }),
+        h("span", { class: "mic", text: nr("absent") + " absenți · " + nr("eliminat") + " eliminați · " + nr("neincarcat") + " rămase" })),
+      !p.rol_asistent ? h("p", { class: "mic", text: "Vezi starea sălii. Încărcarea o fac doar profesorii asistenți." }) : null,
+      !elevi.length ? h("p", { class: "mic", text: "Lista elevilor clasei este goală." }) : h("div", { class: "card ev-elevi" }, elevi.map((e, i) => {
+        const poateIncarca = p.rol_asistent && (e.stare === "neincarcat" || (e.stare === "incarcat" && e.scanare_marcata_la));
+        return h("div", { class: "ex-elev" },
+          h("div", { class: "ex-elev-sus" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }),
+            h("span", { class: "ev-elev-n" }, h("b", { text: e.nume }), h("span", { class: "ex-st ex-st-" + e.stare + (e.scanare_marcata_la ? " ex-st-refacut" : ""), text: eticheta(e) }))),
+          e.scanare_marcata_la ? h("p", { class: "ex-atentie", text: "Evaluatorul a marcat scanarea ca necorespunzătoare" + (e.scanare_motiv ? ": " + e.scanare_motiv : "") + ". Scanează din nou lucrarea și încarc-o." }) : null,
+          p.rol_asistent ? h("div", { class: "ex-act" },
+            poateIncarca ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, e, () => tabSala(p, zonaTab)) }, e.stare === "incarcat" ? "Încarcă din nou" : "Încarcă lucrarea") : null,
+            e.stare === "neincarcat" ? h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(e, "absent") }, "Absent") : null,
+            e.stare === "neincarcat" ? h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(e, "eliminat") }, "Eliminat") : null,
+            e.stare === "absent" || e.stare === "eliminat" ? h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(e, "neincarcat") }, "Anulează marcajul") : null) : null);
+      })));
+  }
+
+  // ----- Încărcarea unei lucrări (pașii din ghidul ministerului) -----
+  function incarcare(p, e, dupa) {
+    if (!FISIERE_URL) { arataMesaj(msg, "Încărcarea nu este activată încă: lipsește adresa serverului de fișiere."); return; }
+    const fisier = h("input", { type: "file", accept: "application/pdf,.pdf" });
+    const pagini = h("input", { type: "number", min: 2, max: 40, inputmode: "numeric", placeholder: "De exemplu 8" });
+    const info = h("p", { class: "mic", text: "" });
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Încarcă lucrarea" });
+    const scrie = (t, tip) => arataMesaj(er, t, tip);
+    ok.addEventListener("click", async () => {
+      scrie("");
+      const f = fisier.files && fisier.files[0];
+      const fizice = parseInt(pagini.value, 10);
+      if (!f) { scrie("Alege fișierul PDF scanat."); return; }
+      if (!(fizice >= 2 && fizice <= 40)) { scrie("Scrie numărul de pagini al lucrării (de pe lucrarea fizică, cu prima pagină)."); return; }
+      if (f.size > MAX_MB * 1024 * 1024) { scrie("Fișierul depășește " + MAX_MB + " MB. Scanează cu o rezoluție mai mică."); return; }
+      ok.disabled = true; fisier.disabled = true; pagini.disabled = true;
+      const reia = () => { ok.disabled = false; fisier.disabled = false; pagini.disabled = false; };
+      let PDF;
+      try { PDF = await incarcaPdfLib(); } catch (_) { scrie("Componenta pentru PDF nu s-a putut încărca. Verifică conexiunea la internet."); reia(); return; }
+      let ies;
+      try {
+        scrie("Se verifică fișierul…", "ok");
+        const sursa = await PDF.PDFDocument.load(await f.arrayBuffer());
+        const n = sursa.getPageCount();
+        if (n !== fizice) { scrie("Fișierul are " + n + " pagini scanate, dar ai scris " + fizice + " pagini pe lucrare. Verifică lucrarea și scanarea înainte să continui."); reia(); return; }
+        const nou = await PDF.PDFDocument.create();
+        const copiate = await nou.copyPages(sursa, Array.from({ length: n - 1 }, (_, i) => i + 1)); // fără prima pagină, cea cu numele
+        copiate.forEach((pg) => nou.addPage(pg));
+        ies = await nou.save();
+        if (ies.length > MAX_MB * 1024 * 1024) { scrie("Fișierul depășește " + MAX_MB + " MB."); reia(); return; }
+        scrie("Se încarcă lucrarea…", "ok");
+        const { data: cheie, error: e1 } = await db.rpc("examen_incarcare_pregateste", { p_proba: p.id, p_elev: e.elev_id });
+        if (e1) { scrie(e1.message || "Încărcarea nu a putut fi pregătită."); reia(); return; }
+        const r = await fetch(adresaFisier(cheie), { method: "PUT", headers: { "Authorization": "Bearer " + (await jeton()), "Content-Type": "application/pdf" }, body: new Blob([ies], { type: "application/pdf" }) });
+        if (!r.ok) { scrie(await raspunsEroare(r)); reia(); return; }
+        const { error: e2 } = await db.rpc("examen_incarcare_finalizeaza", { p_proba: p.id, p_elev: e.elev_id, p_pagini_fizice: fizice, p_pagini_scanate: n, p_marime: ies.length });
+        if (e2) { scrie(e2.message || "Lucrarea nu a putut fi înregistrată."); reia(); return; }
+      } catch (x) { scrie("Fișierul nu este un PDF valid sau nu poate fi citit. Scanează din nou lucrarea."); reia(); return; }
+      inchideFereastra(); dupa(); mesajOk("Lucrarea lui " + e.nume + " a fost încărcată.");
+    });
+    fereastra("Încarcă lucrarea · " + e.nume, h("div", null, er,
+      h("p", { class: "mic", text: "Scanează lucrarea ca pe o broșură, cu prima pagină (cea cu numele) cu colțul desfăcut. Platforma elimină singură prima pagină înainte de trimitere, iar evaluatorii vor vedea doar lucrarea anonimă." }),
+      camp("Fișierul PDF din scanner", fisier), camp("Numărul de pagini al lucrării (cu prima pagină)", pagini, "Trebuie să coincidă cu numărul de pagini scanate și cu cel din procesul-verbal de predare."), info,
+      h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+  }
+
+  // ----- Lucrări de evaluat (evaluator): doar coduri -----
+  async function tabLucrari(p, zonaTab) {
+    umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data, error } = await db.rpc("examen_de_evaluat_lista", { p_proba: p.id });
+    if (error) { umple(zonaTab); eroare(error, "Lucrările nu au putut fi încărcate."); return; }
+    const l = data || [];
+    const vizor = h("div", { class: "ex-vizor" }, h("p", { class: "mic", text: "Alege o lucrare din listă." }));
+    const arata = async (x) => {
+      eliberez();
+      umple(vizor, h("p", { class: "mic", text: "Se încarcă lucrarea " + x.cod + "…" }));
+      try {
+        const r = await fetch(adresaFisier(x.cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
+        if (!r.ok) { umple(vizor, h("p", { class: "ex-atentie", text: await raspunsEroare(r) })); return; }
+        urlVizor = URL.createObjectURL(await r.blob());
+        umple(vizor, h("div", { class: "ex-vizor-cap" }, h("b", { text: "Lucrarea " + x.cod }), h("a", { class: "btn neutru mic", href: urlVizor, target: "_blank", rel: "noopener", text: "Deschide separat" }),
+          h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(x) }, "Marcare scanare necorespunzătoare")),
+          h("iframe", { class: "ex-pdf", src: urlVizor, title: "Lucrarea " + x.cod }));
+      } catch (_) { umple(vizor, h("p", { class: "ex-atentie", text: "Lucrarea nu a putut fi încărcată. Verifică conexiunea." })); }
+    };
+    const marcheaza = (x) => {
+      const motiv = h("input", { type: "text", maxLength: 200, placeholder: "De exemplu: pagina 3 lipsește sau e ilizibilă" });
+      const er = mesaj("", "");
+      const ok = h("button", { class: "btn", type: "button", text: "Marchează" });
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        const { error: e } = await db.rpc("examen_scanare_marcheaza", { p_proba: p.id, p_cod: x.cod, p_motiv: motiv.value });
+        if (e) { ok.disabled = false; arataMesaj(er, e.message || "Nu s-a putut marca."); return; }
+        inchideFereastra(); tabLucrari(p, zonaTab); mesajOk("Scanarea a fost marcată. Asistentul o va încărca din nou.");
+      });
+      fereastra("Marcare scanare necorespunzătoare · " + x.cod, h("div", null, er, h("p", { class: "mic", text: "Asistentul primește mesajul și reîncarcă lucrarea; codul rămâne același." }), camp("Motiv (opțional)", motiv),
+        h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+    };
+    umple(zonaTab, h("p", { class: "mic", text: "Vezi doar coduri. Corectarea pe borderou urmează în pasul următor." }),
+      !l.length ? h("div", { class: "card" }, h("p", { text: "Nu a fost încărcată încă nicio lucrare." })) :
+      h("div", { class: "ex-doua" },
+        h("div", { class: "card ex-coduri" }, l.map((x) => h("button", { class: "ex-cod", type: "button", onclick: () => arata(x) },
+          h("b", { text: x.cod }), h("span", { class: "mic", text: x.pagini + (x.pagini === 1 ? " pagină" : " pagini") + (x.scanare_marcata_la ? " · scanare de refăcut" : "") })))),
+        vizor));
+  }
+
+  // ----- Elevii clasei (conducere) -----
+  async function tabElevi(p, zonaTab) {
+    const lista2 = h("div", { class: "ev-lista" });
+    const nou = h("input", { type: "text", maxLength: 120, placeholder: "Nume și prenume", "aria-label": "Nume și prenume" });
+    const adaugaUnul = async () => {
+      const v = nou.value.trim(); if (v.length < 2) return;
+      const { error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: p.clasa, p_nume: [v] });
+      if (e) { eroare(e, "Elevul nu a putut fi adăugat."); return; }
+      nou.value = ""; arataMesaj(msg, ""); incarca(); nou.focus();
+    };
+    nou.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); adaugaUnul(); } });
+    umple(zonaTab, h("p", { class: "mic", text: "Lista clasei " + p.clasa + ": din ea apare lista din sală a asistentului." }),
+      h("div", { class: "card ev-adauga" }, h("div", { class: "ev-adauga-r" }, nou, h("button", { class: "btn", type: "button", onclick: adaugaUnul }, svgIcon("plus", 18), "Adaugă")),
+        h("button", { class: "btn sec mic", type: "button", onclick: () => lipeste(p, incarca) }, "Lipește lista din Excel")), lista2);
+    async function incarca() {
+      const { data: el, error: e } = await db.rpc("examen_elevi_clasa", { p_clasa: p.clasa });
+      if (e) { eroare(e, "Lista elevilor nu a putut fi încărcată."); return; }
+      const l = (el || []).slice().sort((a, b) => ro(a.nume, b.nume));
+      umple(lista2, l.length ? h("div", { class: "card ev-elevi" }, h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") }),
+        l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n", text: x.nume }),
+          h("button", { class: "btn text mic", type: "button", onclick: () => redenumeste(x, incarca) }, "Modifică"),
+          h("button", { class: "btn text mic", type: "button", onclick: async () => {
+            if (!(await confirma("Ștergi elevul?", "„" + x.nume + "” dispare din lista clasei.", "Șterge", true))) return;
+            const { error: e2 } = await db.rpc("examen_elev_sterge", { p_id: x.id });
+            if (e2) { eroare(e2, "Elevul nu a putut fi șters."); return; }
+            incarca();
+          } }, "Șterge")))) : h("p", { class: "mic", text: "Lista e goală. Adaugă elevii unul câte unul sau lipește coloana din Excel." }));
+    }
+    umple(lista2, h("p", { class: "mic", text: "Se încarcă…" }));
+    incarca();
+  }
+  function redenumeste(x, dupa) {
+    const inp = h("input", { type: "text", maxLength: 120, value: x.nume });
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Salvează" });
+    ok.addEventListener("click", async () => {
+      ok.disabled = true;
+      const { error: e } = await db.rpc("examen_elev_redenumeste", { p_id: x.id, p_nume: inp.value });
+      ok.disabled = false;
+      if (e) { arataMesaj(er, e.message || "Numele nu a putut fi salvat."); return; }
+      inchideFereastra(); dupa();
+    });
+    fereastra("Modifică numele", h("div", null, er, camp("Nume și prenume", inp), h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+  }
+  function parseazaNume(text) {
+    return text.split(/\r?\n/).map((r) => r.split("\t").map((c) => c.trim()).filter((c) => c && !/^\d+[.)]?$/.test(c)).join(" ").replace(/^\d+[.)]\s+/, "").replace(/\s+/g, " ").trim()).filter((r) => r.length >= 2);
+  }
+  function lipeste(p, dupa) {
+    const ta = h("textarea", { rows: 10, placeholder: "Lipește aici coloana cu numele elevilor, câte un nume pe rând", "aria-label": "Lista elevilor" });
+    const info = h("p", { class: "mic", text: "" });
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Adaugă elevii", disabled: true });
+    ta.addEventListener("input", () => { const n = parseazaNume(ta.value).length; info.textContent = n ? n + (n === 1 ? " nume găsit" : " nume găsite") : ""; ok.disabled = !n; });
+    ok.addEventListener("click", async () => {
+      const nume = parseazaNume(ta.value); ok.disabled = true;
+      const { data: n, error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: p.clasa, p_nume: nume });
+      if (e) { ok.disabled = false; arataMesaj(er, e.message || "Elevii nu au putut fi adăugați."); return; }
+      inchideFereastra(); dupa();
+      mesajOk(n + (n === 1 ? " elev adăugat." : " elevi adăugați.") + (n < nume.length ? " Ceilalți erau deja în listă." : ""));
+    });
+    fereastra("Lipește lista elevilor", h("div", null, er, camp("Numele elevilor", ta, "Dacă în Excel numele și prenumele sunt în coloane separate, lipește-le împreună: se unesc singure. Numerele de ordine se ignoră."), info,
+      h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+  }
+
+  // ----- Organizare (conducere): evaluatori, asistenți, ștergere -----
+  async function tabOrganizare(p, zonaTab) {
+    umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data: an, error } = await db.rpc("examen_angajati_lista");
+    if (error) { umple(zonaTab); eroare(error, "Lista angajaților nu a putut fi încărcată."); return; }
+    const angajati = (an || []).slice().sort((a, b) => ro(a.nume, b.nume));
+    const tit = h("input", { type: "text", maxLength: 120, value: p.titlu });
+    const data = h("input", { type: "date", value: p.data_proba });
+    const optiuni = (sel) => angajati.map((a) => h("option", { value: a.id, text: a.nume, selected: a.id === sel }));
+    const ev1 = h("select", null, optiuni(p.evaluator_id)), ev2 = h("select", null, optiuni(p.evaluator2_id));
+    const asist = alegeAsistenti(angajati, p.asistenti || []);
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Salvează" });
+    ok.addEventListener("click", async () => {
+      if (ev1.value === ev2.value) { arataMesaj(er, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
+      if (!asist.alesi().length) { arataMesaj(er, "Alege cel puțin un profesor asistent."); return; }
+      ok.disabled = true;
+      const { error: e } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: tit.value, p_data: data.value, p_evaluator: ev1.value, p_evaluator2: ev2.value, p_asistenti: asist.alesi() });
+      ok.disabled = false;
+      if (e) { arataMesaj(er, e.message || "Nu s-a putut salva."); return; }
+      proba(p.id, "organizare"); setTimeout(() => mesajOk("Salvat."), 50);
+    });
+    const sterge = h("button", { class: "btn neutru", type: "button", text: "Șterge proba" });
+    sterge.addEventListener("click", async () => {
+      if (!(await confirma("Ștergi proba?", "„" + p.titlu + "” dispare din liste. Lucrările încărcate nu se mai pot vedea.", "Șterge", true))) return;
+      const { error: e } = await db.rpc("examen_proba_sterge", { p_id: p.id });
+      if (e) { eroare(e, "Proba nu a putut fi ștearsă."); return; }
+      lista();
+    });
+    umple(zonaTab, h("div", { class: "card ex-form" }, er, camp("Titlul probei", tit), camp("Data probei", data), camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2),
+      camp("Profesori asistenți", asist.el), h("div", { class: "rand-btn" }, ok, sterge)));
+  }
+
+  lista();
+  return eliberez;
+}
