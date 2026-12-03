@@ -3986,11 +3986,11 @@
         const prezenti = profCuOre - zilnici.filter((r) => r.ore.length).length;
         const motive = new Map(); zilnici.forEach((r) => r.motive.forEach((m) => motive.set(m, (motive.get(m) || 0) + 1)));
         const svZ = new Map(b.svZone.map((z) => [z.id, z]));
-        // serviciul celor învoiți: pauzele trec la înlocuitor; fără înlocuitor, locul rămâne neacoperit
+        // serviciul celor învoiți sau în concediu lung: trece la înlocuitor (toate pauzele și schimburile); fără înlocuitor, locul rămâne neacoperit
         const svPr = new Map((dn.svPr || []).map((x) => [x.zona_id + "|" + x.pauza + "|" + x.de_angajat, x.preia_angajat]));
         const svRanduri = b.svGrafic.filter((g) => Number(g.zi) === w && svZ.has(g.zona_id)).map((g) => {
           const k = g.zona_id + "|" + g.pauza + "|" + g.angajat_id;
-          if (!g.pauza || !svPr.has(k)) return g;
+          if (!svPr.has(k)) return g; // și serviciul fără pauză (dimineața / după-amiaza) trece la înlocuitor
           const p = svPr.get(k);
           return p ? { ...g, angajat_id: p, inLocul: g.angajat_id } : { ...g, neacoperit: true };
         });

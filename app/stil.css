@@ -417,3 +417,43 @@ a { color:var(--accent-text); }
   .an-corp { padding:0 16px 16px; }
   .an-stare { display:none; }
 }
+
+/* Cereri de învoire */
+.cr-corp { display:grid; gap:18px; }
+.cr-sect > h2 { margin:0 0 10px; font-size:1.1rem; font-weight:800; }
+.cr-filtre { margin:0 0 12px; max-width:640px; }
+.cr-filtre button { display:flex; align-items:center; justify-content:center; gap:6px; }
+.cr-nr { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--accent-soft); color:var(--accent-text); font-size:.72rem; font-weight:800; }
+.cr-lista { display:grid; gap:10px; }
+.cr-lista > .card + .card { margin-top:0; }
+.cr-card { padding:0; overflow:hidden; }
+.cr-rand { display:flex; align-items:center; gap:12px; width:100%; padding:14px 18px; background:transparent; border:0; text-align:left; color:inherit; font:inherit; cursor:pointer; }
+.cr-rand-nr { flex:none; min-width:26px; color:var(--muted); font-weight:700; }
+.cr-rand-t { flex:1; min-width:0; display:block; }
+.cr-rand-t b { display:block; }
+.cr-rand-t small { display:block; margin-top:2px; color:var(--muted); font-size:.82rem; }
+.cr-sag { flex:none; color:var(--muted); display:inline-flex; transition:transform .15s; }
+.cr-card.deschis .cr-sag { transform:rotate(90deg); }
+.cr-st { flex:none; display:inline-block; padding:3px 10px; border-radius:11px; font-size:.75rem; font-weight:700; background:var(--line-soft); color:var(--muted); }
+.cr-st.att { background:var(--warn-soft); color:var(--warn-text); }
+.cr-st.ok { background:var(--ok-soft); color:var(--ok); }
+.cr-st.rau { background:var(--err-soft); color:var(--err); }
+.cr-detalii { padding:0 18px 16px 56px; display:grid; gap:8px; }
+.cr-motiv { margin:0; font-size:.97rem; line-height:1.5; overflow-wrap:anywhere; }
+.cr-det { margin:0; color:var(--muted); font-size:.88rem; }
+.cr-nota { margin:0; padding:10px 12px; border-radius:var(--r-ctl); background:var(--info-soft); font-size:.88rem; }
+.cr-ore > summary { cursor:pointer; font-weight:700; font-size:.9rem; color:var(--accent-text); }
+.cr-ore-l { display:grid; gap:4px; margin-top:6px; font-size:.88rem; }
+.cr-acc { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; font-size:.9rem; }
+.cr-istoric { margin-top:4px; padding-top:10px; border-top:1px solid var(--line-soft); font-size:.88rem; }
+.cr-ist-rand { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:6px; }
+.cr-ist-la { flex:none; color:var(--muted); }
+.cr-sup { display:grid; gap:8px; margin-bottom:10px; }
+.cr-sup.de-raspuns { box-shadow:inset 4px 0 0 var(--warn), var(--card-sh); }
+.cr-cap { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+.cr-sup .rand-btn { margin-top:4px; }
+.cr-conducere { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 18px; }
+.cr-conducere .mic { margin:4px 0 0; }
+@media (max-width:640px) { .cr-detalii { padding:0 16px 16px; } .cr-rand { padding:12px 14px; } }
+.cr-filtre { grid-auto-columns:max-content; overflow-x:auto; max-width:100%; }
+.cr-filtre button { white-space:nowrap; padding:0 14px; }
