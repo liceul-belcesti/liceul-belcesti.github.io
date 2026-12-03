@@ -25,7 +25,7 @@ export function cardNotificariTelefon() {
       h("div", { class: "rand-btn" }, bA, bP, bO)));
   const box = h("section", { class: "card nt-card", hidden: true, "aria-live": "polite" }, det);
 
-  let setari = { orar: false, serviciu: false, email: true };
+  let setari = { orar: true, serviciu: true, email: true }; // implicit: toate activate
   const alese = () => [setari.orar ? "orarul zilei" : "", setari.serviciu ? "serviciul pe școală" : ""].filter(Boolean).join(" și ");
   const faraTel = () => !alese() ? "" : setari.email ? " Până atunci primești ce ai ales pe e-mail." : " Până atunci nu primești nicio notificare.";
   const acum = () => !alese() ? "" : setari.email ? " Acum primești pe e-mail ce ai ales." : " Acum nu primești nicio notificare: activează-le pe telefon.";
