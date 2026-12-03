@@ -106,7 +106,6 @@ export async function randeazaExamen(zona, tip) {
       if (!data.value) { arataMesaj(er, "Alege data probei."); return; }
       if (!ev1.value || !ev2.value) { arataMesaj(er, "Alege cei doi evaluatori."); return; }
       if (ev1.value === ev2.value) { arataMesaj(er, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
-      if (!asist.alesi().length) { arataMesaj(er, "Alege cel puțin un profesor asistent."); return; }
       ok.disabled = true;
       const { data: id, error: e } = await db.rpc("examen_proba_creeaza", { p_tip: tip, p_clasa: sClasa.value, p_disciplina: sDisc.value, p_titlu: tit.value.trim(), p_data: data.value,
         p_evaluator: ev1.value, p_evaluator2: ev2.value, p_asistenti: asist.alesi(), p_barem: baremSablon(tip, sDisc.value) });
@@ -116,7 +115,7 @@ export async function randeazaExamen(zona, tip) {
     });
     umple(corp, inapoi(titlu, lista), h("div", { class: "ev-cap" }, h("h2", { text: "Probă nouă" }), h("p", { class: "mic", text: "Baremul pornește din modelul oficial; îl verifică evaluatorii cu baremul primit." })),
       h("div", { class: "card ex-form" }, er, camp("Clasa", sClasa), camp("Disciplina", sDisc), camp("Titlul probei", tit), camp("Data probei", data),
-        camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2), camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el),
+        camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2), camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el, "Poți alege mai mulți. Îi poți adăuga sau schimba oricând, la Organizare."),
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: lista, text: "Renunță" }))));
   }
   function alegeAsistenti(angajati, initiali) {
@@ -360,7 +359,6 @@ export async function randeazaExamen(zona, tip) {
     const ok = h("button", { class: "btn", type: "button", text: "Salvează" });
     ok.addEventListener("click", async () => {
       if (ev1.value === ev2.value) { arataMesaj(er, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
-      if (!asist.alesi().length) { arataMesaj(er, "Alege cel puțin un profesor asistent."); return; }
       ok.disabled = true;
       const { error: e } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: tit.value, p_data: data.value, p_evaluator: ev1.value, p_evaluator2: ev2.value, p_asistenti: asist.alesi() });
       ok.disabled = false;
@@ -375,7 +373,7 @@ export async function randeazaExamen(zona, tip) {
       lista();
     });
     umple(zonaTab, h("div", { class: "card ex-form" }, er, camp("Titlul probei", tit), camp("Data probei", data), camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2),
-      camp("Profesori asistenți", asist.el), h("div", { class: "rand-btn" }, ok, sterge)));
+      camp("Profesori asistenți", asist.el, "Poți alege mai mulți și îi poți schimba oricând, chiar în ziua probei. Lucrările deja încărcate rămân."), h("div", { class: "rand-btn" }, ok, sterge)));
   }
 
   lista();
