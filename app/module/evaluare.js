@@ -72,7 +72,7 @@ const SCOALA = "Liceul Tehnologic „Victor Mihăilescu Craiu” Belcești";
 export async function randeaza(zona) {
   const msg = mesaj("", "");
   const corp = h("div", { class: "ev-corp" });
-  umple(zona, capPagina("Evaluare", "Lucrările, baremul și secretizarea pe clase"), msg, corp);
+  umple(zona, capPagina("Evaluare clase", "Lucrările, baremul și secretizarea pe clase"), msg, corp);
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
 
   const { data, error } = await db.rpc("orar_propriu_disc");

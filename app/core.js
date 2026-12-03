@@ -57,7 +57,7 @@ export const MODULE = {
   anunturi: { titlu: "Anunțuri", desc: "Informări de la școală", k: "#ea6a0a", ico: "anunturi" },
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
   documente: { titlu: "Documentele mele", desc: "Documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
-  evaluare: { titlu: "Evaluare", desc: "Teste pentru clasele tale", k: "#0e9aa0", ico: "bifa" },
+  evaluare: { titlu: "Evaluare clase", desc: "Teste pentru clasele tale", k: "#0e9aa0", ico: "bifa" },
   evnat: { titlu: "Evaluarea Națională", desc: "Probele clasei a VIII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
   bacalaureat: { titlu: "Bacalaureat", desc: "Probele clasei a XII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
   pontaj: { titlu: "Pontaj", desc: "Prezența lunară", k: "#3d4446", ico: "ceas" },

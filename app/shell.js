@@ -17,7 +17,8 @@ const RESCRISE = {
 const GRUPE_MENIU = [
   ["Zilnic", ["azi", "orarmeu", "calendar", "anunturi"]],
   ["Personal", ["cereri", "pontaj"]],
-  ["Școala", ["orar", "structura", "altfel", "serviciu", "evaluare", "evnat", "bacalaureat"]],
+  ["Școala", ["orar", "structura", "altfel", "serviciu"]],
+  ["Evaluare", ["evaluare", "evnat", "bacalaureat"]],
   ["Documente", ["registru", "documente"]],
   ["Platformă", ["ecrane", "utilizatori", "wifi", "administrare"]]
 ];
