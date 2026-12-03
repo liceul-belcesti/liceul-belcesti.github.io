@@ -17,6 +17,7 @@ async function verificaAcces(sesiune) {
   auth.intrare.mesajRamas = "";
   const deja = stare.id === sesiune.user.id && $("continut");
   stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.roluri = data.roluri || []; stare.angajat = !!data.angajat_nume;
+  try { const { data: acces } = await db.rpc("examen_acces"); stare.examen = acces === true; } catch (_) { stare.examen = false; }
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));

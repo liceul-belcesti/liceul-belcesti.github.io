@@ -44,7 +44,7 @@ const PE_ROL = {
   director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "evaluare", "evnat", "bacalaureat", "altfel", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
   secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "altfel", "serviciu", "registru", "calendar", "administrare"],
   contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
-  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "evnat", "bacalaureat", "altfel", "anunturi", "wifi"],
+  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "altfel", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
 };
@@ -76,6 +76,8 @@ export function moduleleMele(roluri) {
   const set = new Set();
   roluri.forEach((r) => (r === "administrator" ? Object.keys(MODULE) : PE_ROL[r] || []).forEach((k) => set.add(k)));
   if (!set.size) set.add("anunturi");
+  // Evaluarea Națională și Bacalaureatul: doar profesorii de matematică, română și geografie sau cei desemnați la o probă (calculat la intrare)
+  if (stare.examen && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
   return ORDINE.filter((k) => set.has(k) && MODULE[k]);
 }
 export function titluModul(id, roluri) {
@@ -92,7 +94,7 @@ export function descriereModul(id, roluri) {
 }
 
 // ---------- Starea utilizatorului curent ----------
-export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, total: 0 } };
+export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, total: 0 } };
 export const rolurileVazute = () => (stare.rolActiv && stare.roluri.includes(stare.rolActiv) ? [stare.rolActiv] : stare.roluri);
 export const modulePentruVedere = () => moduleleMele(rolurileVazute());
 export const poate = (...roluri) => roluri.some((r) => stare.roluri.includes(r));
