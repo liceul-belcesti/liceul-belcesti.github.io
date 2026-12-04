@@ -84,12 +84,9 @@ export async function randeazaExamen(zona, tip) {
   // ---------- 2. Probă nouă (director / administrator) ----------
   async function probaNoua() {
     arataMesaj(msg, "");
-    const [cl, an] = await Promise.all([db.rpc("examen_clase_lista", { p_tip: tip }), db.rpc("examen_angajati_lista")]);
-    if (cl.error || an.error) { eroare(cl.error || an.error, "Datele nu au putut fi încărcate."); return; }
-    const clase = (cl.data || []).map((x) => x.clasa);
-    if (!clase.length) { arataMesaj(msg, "Nu există încă clase " + (tip === "en" ? "a VIII-a" : "a XII-a") + " în orarul anului curent."); return; }
+    const an = await db.rpc("examen_angajati_lista");
+    if (an.error) { eroare(an.error, "Datele nu au putut fi încărcate."); return; }
     const angajati = (an.data || []).slice().sort((a, b) => ro(a.nume, b.nume));
-    const sClasa = h("select", null, clase.map((c) => h("option", { value: c, text: c })));
     const sDisc = h("select", null, DISC[tip].map((d) => h("option", { value: d, text: d })));
     const tit = h("input", { type: "text", maxLength: 120, value: "Simulare " + titlu + " – " + DISC[tip][0] });
     let titluModificat = false;
@@ -107,14 +104,14 @@ export async function randeazaExamen(zona, tip) {
       if (!ev1.value || !ev2.value) { arataMesaj(er, "Alege cei doi evaluatori."); return; }
       if (ev1.value === ev2.value) { arataMesaj(er, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
       ok.disabled = true;
-      const { data: id, error: e } = await db.rpc("examen_proba_creeaza", { p_tip: tip, p_clasa: sClasa.value, p_disciplina: sDisc.value, p_titlu: tit.value.trim(), p_data: data.value,
+      const { data: id, error: e } = await db.rpc("examen_proba_creeaza", { p_tip: tip, p_disciplina: sDisc.value, p_titlu: tit.value.trim(), p_data: data.value,
         p_evaluator: ev1.value, p_evaluator2: ev2.value, p_asistenti: asist.alesi(), p_barem: baremSablon(tip, sDisc.value) });
       ok.disabled = false;
       if (e) { arataMesaj(er, e.message || "Proba nu a putut fi creată."); return; }
       proba(id, "elevi");
     });
-    umple(corp, inapoi(titlu, lista), h("div", { class: "ev-cap" }, h("h2", { text: "Probă nouă" }), h("p", { class: "mic", text: "Baremul pornește din modelul oficial; îl verifică evaluatorii cu baremul primit." })),
-      h("div", { class: "card ex-form" }, er, camp("Clasa", sClasa), camp("Disciplina", sDisc), camp("Titlul probei", tit), camp("Data probei", data),
+    umple(corp, inapoi(titlu, lista), h("div", { class: "ev-cap" }, h("h2", { text: "Probă nouă" }), h("p", { class: "mic", text: "Proba este pentru toți elevii clasei " + (tip === "en" ? "a VIII-a" : "a XII-a") + ", din toate clasele. Baremul pornește din modelul oficial; îl verifică evaluatorii cu baremul primit." })),
+      h("div", { class: "card ex-form" }, er, camp("Disciplina", sDisc), camp("Titlul probei", tit), camp("Data probei", data),
         camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2), camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el, "Poți alege mai mulți. Îi poți adăuga sau schimba oricând, la Organizare."),
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: lista, text: "Renunță" }))));
   }
@@ -146,7 +143,7 @@ export async function randeazaExamen(zona, tip) {
     const taburi = [];
     if (p.rol_asistent || p.conducere) taburi.push(["sala", "Sala"]);
     if (p.rol_evaluator) taburi.push(["lucrari", "Lucrări de evaluat"]);
-    if (p.conducere) taburi.push(["elevi", "Elevii clasei"], ["organizare", "Organizare"]);
+    if (p.conducere) taburi.push(["elevi", "Elevii"], ["organizare", "Organizare"]);
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs", role: "tablist" });
     const alege = (t) => {
@@ -179,7 +176,7 @@ export async function randeazaExamen(zona, tip) {
       h("div", { class: "card ex-sumar" }, h("b", { text: nr("incarcat") + " din " + elevi.length + " lucrări încărcate" }),
         h("span", { class: "mic", text: nr("absent") + " absenți · " + nr("eliminat") + " eliminați · " + nr("neincarcat") + " rămase" })),
       !p.rol_asistent ? h("p", { class: "mic", text: "Vezi starea sălii. Încărcarea o fac doar profesorii asistenți." }) : null,
-      !elevi.length ? h("p", { class: "mic", text: "Lista elevilor clasei este goală." }) : h("div", { class: "card ev-elevi" }, elevi.map((e, i) => {
+      !elevi.length ? h("p", { class: "mic", text: "Lista elevilor este goală." }) : h("div", { class: "card ev-elevi" }, elevi.map((e, i) => {
         const poateIncarca = p.rol_asistent && (e.stare === "neincarcat" || (e.stare === "incarcat" && e.scanare_marcata_la));
         return h("div", { class: "ex-elev" },
           h("div", { class: "ex-elev-sus" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }),
@@ -283,26 +280,31 @@ export async function randeazaExamen(zona, tip) {
   // ----- Elevii clasei (conducere) -----
   async function tabElevi(p, zonaTab) {
     const lista2 = h("div", { class: "ev-lista" });
+    const sClasa = h("select", { "aria-label": "Clasa elevilor adăugați" });
+    db.rpc("examen_clase_lista", { p_tip: tip }).then(({ data: cl }) => {
+      const clase = (cl || []).map((x) => x.clasa);
+      umple(sClasa, clase.length ? clase.map((c) => h("option", { value: c, text: c })) : [h("option", { value: "", text: "Nu există clase în orar" })]);
+    });
     const nou = h("input", { type: "text", maxLength: 120, placeholder: "Nume și prenume", "aria-label": "Nume și prenume" });
     const adaugaUnul = async () => {
       const v = nou.value.trim(); if (v.length < 2) return;
-      const { error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: p.clasa, p_nume: [v] });
+      const { error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: sClasa.value, p_nume: [v] });
       if (e) { eroare(e, "Elevul nu a putut fi adăugat."); return; }
       nou.value = ""; arataMesaj(msg, ""); incarca(); nou.focus();
     };
     nou.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); adaugaUnul(); } });
-    umple(zonaTab, h("p", { class: "mic", text: "Lista clasei " + p.clasa + ": din ea apare lista din sală a asistentului." }),
-      h("div", { class: "card ev-adauga" }, h("div", { class: "ev-adauga-r" }, nou, h("button", { class: "btn", type: "button", onclick: adaugaUnul }, svgIcon("plus", 18), "Adaugă")),
-        h("button", { class: "btn sec mic", type: "button", onclick: () => lipeste(p, incarca) }, "Lipește lista din Excel")), lista2);
+    umple(zonaTab, h("p", { class: "mic", text: "Toți elevii clasei " + p.clasa + ", din toate clasele, într-o singură listă alfabetică: din ea apare lista din sală a asistentului. Când adaugi elevi, alege mai întâi clasa lor." }),
+      h("div", { class: "card ev-adauga" }, camp("Clasa elevilor pe care îi adaugi", sClasa), h("div", { class: "ev-adauga-r" }, nou, h("button", { class: "btn", type: "button", onclick: adaugaUnul }, svgIcon("plus", 18), "Adaugă")),
+        h("button", { class: "btn sec mic", type: "button", onclick: () => lipeste(p, sClasa.value, incarca) }, "Lipește lista din Excel")), lista2);
     async function incarca() {
-      const { data: el, error: e } = await db.rpc("examen_elevi_clasa", { p_clasa: p.clasa });
+      const { data: el, error: e } = await db.rpc("examen_elevi_nivel", { p_tip: tip });
       if (e) { eroare(e, "Lista elevilor nu a putut fi încărcată."); return; }
       const l = (el || []).slice().sort((a, b) => ro(a.nume, b.nume));
       umple(lista2, l.length ? h("div", { class: "card ev-elevi" }, h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") }),
-        l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n", text: x.nume }),
+        l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n" }, x.nume, " ", h("span", { class: "mic", text: "· " + x.clasa })),
           h("button", { class: "btn text mic", type: "button", onclick: () => redenumeste(x, incarca) }, "Modifică"),
           h("button", { class: "btn text mic", type: "button", onclick: async () => {
-            if (!(await confirma("Ștergi elevul?", "„" + x.nume + "” dispare din lista clasei.", "Șterge", true))) return;
+            if (!(await confirma("Ștergi elevul?", "„" + x.nume + "” dispare din lista elevilor.", "Șterge", true))) return;
             const { error: e2 } = await db.rpc("examen_elev_sterge", { p_id: x.id });
             if (e2) { eroare(e2, "Elevul nu a putut fi șters."); return; }
             incarca();
@@ -327,7 +329,7 @@ export async function randeazaExamen(zona, tip) {
   function parseazaNume(text) {
     return text.split(/\r?\n/).map((r) => r.split("\t").map((c) => c.trim()).filter((c) => c && !/^\d+[.)]?$/.test(c)).join(" ").replace(/^\d+[.)]\s+/, "").replace(/\s+/g, " ").trim()).filter((r) => r.length >= 2);
   }
-  function lipeste(p, dupa) {
+  function lipeste(p, clasa, dupa) {
     const ta = h("textarea", { rows: 10, placeholder: "Lipește aici coloana cu numele elevilor, câte un nume pe rând", "aria-label": "Lista elevilor" });
     const info = h("p", { class: "mic", text: "" });
     const er = mesaj("", "");
@@ -335,7 +337,7 @@ export async function randeazaExamen(zona, tip) {
     ta.addEventListener("input", () => { const n = parseazaNume(ta.value).length; info.textContent = n ? n + (n === 1 ? " nume găsit" : " nume găsite") : ""; ok.disabled = !n; });
     ok.addEventListener("click", async () => {
       const nume = parseazaNume(ta.value); ok.disabled = true;
-      const { data: n, error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: p.clasa, p_nume: nume });
+      const { data: n, error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: clasa, p_nume: nume });
       if (e) { ok.disabled = false; arataMesaj(er, e.message || "Elevii nu au putut fi adăugați."); return; }
       inchideFereastra(); dupa();
       mesajOk(n + (n === 1 ? " elev adăugat." : " elevi adăugați.") + (n < nume.length ? " Ceilalți erau deja în listă." : ""));
