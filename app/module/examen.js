@@ -72,7 +72,8 @@ export async function randeazaExamen(zona, tip) {
             p.rol_evaluator ? h("span", { class: "chip", text: "Evaluator" }) : null,
             p.conducere ? h("span", { class: "chip", text: "Conducere" }) : null,
             h("span", { class: "chip", text: p.nr_incarcate + " din " + p.nr_elevi + " încărcate" + (p.nr_absenti ? " · " + p.nr_absenti + " absenți/eliminați" : "") }))),
-        h("div", { class: "ev-lucr-b" }, h("button", { class: "btn mic", type: "button", onclick: () => proba(p.id) }, "Deschide"))))));
+        h("div", { class: "ev-lucr-b" }, h("button", { class: "btn mic", type: "button", onclick: () => proba(p.id) }, "Deschide"),
+          p.conducere ? h("button", { class: "btn neutru mic", type: "button", onclick: () => stergeProba(p) }, "Șterge") : null)))));
   }
   let _cond = null;
   async function esteConducere() {
@@ -346,6 +347,14 @@ export async function randeazaExamen(zona, tip) {
       h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
   }
 
+  async function stergeProba(p) {
+    const incarcate = p.nr_incarcate ? " Are " + p.nr_incarcate + (p.nr_incarcate === 1 ? " lucrare încărcată" : " lucrări încărcate") + ", care nu se mai pot vedea." : "";
+    if (!(await confirma("Ștergi proba?", "„" + p.titlu + "” dispare din liste." + incarcate, "Șterge", true))) return;
+    const { error: e } = await db.rpc("examen_proba_sterge", { p_id: p.id });
+    if (e) { eroare(e, "Proba nu a putut fi ștearsă."); return; }
+    lista();
+  }
+
   // ----- Organizare (conducere): evaluatori, asistenți, ștergere -----
   async function tabOrganizare(p, zonaTab) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
@@ -367,13 +376,7 @@ export async function randeazaExamen(zona, tip) {
       if (e) { arataMesaj(er, e.message || "Nu s-a putut salva."); return; }
       proba(p.id, "organizare"); setTimeout(() => mesajOk("Salvat."), 50);
     });
-    const sterge = h("button", { class: "btn neutru", type: "button", text: "Șterge proba" });
-    sterge.addEventListener("click", async () => {
-      if (!(await confirma("Ștergi proba?", "„" + p.titlu + "” dispare din liste. Lucrările încărcate nu se mai pot vedea.", "Șterge", true))) return;
-      const { error: e } = await db.rpc("examen_proba_sterge", { p_id: p.id });
-      if (e) { eroare(e, "Proba nu a putut fi ștearsă."); return; }
-      lista();
-    });
+    const sterge = h("button", { class: "btn neutru", type: "button", text: "Șterge proba", onclick: () => stergeProba(p) });
     umple(zonaTab, h("div", { class: "card ex-form" }, er, camp("Titlul probei", tit), camp("Data probei", data), camp("Primul evaluator", ev1), camp("Al doilea evaluator", ev2),
       camp("Profesori asistenți", asist.el, "Poți alege mai mulți și îi poți schimba oricând, chiar în ziua probei. Lucrările deja încărcate rămân."), h("div", { class: "rand-btn" }, ok, sterge)));
   }

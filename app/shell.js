@@ -10,8 +10,8 @@ const RESCRISE = {
   anunturi: () => import("./module/anunturi.js?v=20261202c"),
   cereri: () => import("./module/cereri.js?v=20261203a"),
   evaluare: () => import("./module/evaluare.js?v=20261204a"),
-  evnat: () => import("./module/evnat.js?v=20261204b"),
-  bacalaureat: () => import("./module/bacalaureat.js?v=20261204b")
+  evnat: () => import("./module/evnat.js?v=20261204c"),
+  bacalaureat: () => import("./module/bacalaureat.js?v=20261204c")
 };
 // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
 const GRUPE_MENIU = [
