@@ -550,3 +550,92 @@ a { color:var(--accent-text); }
 .ex-vizor-cap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
 .ex-pdf{width:100%;height:70vh;border:1px solid var(--linie,#d9dedf);border-radius:10px;background:#fff}
 @media (max-width:760px){.ex-doua{grid-template-columns:minmax(0,1fr)}.ex-coduri{max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.ex-pdf{height:60vh}.ex-act{margin-left:0}}
+
+/* ===== Registratură și Documente ===== */
+.rg-corp { display:grid; gap:12px; }
+.rg-sus { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.rg-sus select { width:auto; min-width:150px; }
+.rg-filtre { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.rg-filtre input[type="search"] { flex:1 1 280px; min-width:0; }
+.rg-bifa { display:inline-flex; align-items:center; gap:8px; font-weight:600; }
+.rg-bifa input { width:20px; height:20px; margin:0; }
+.rg-sumar { margin:0; }
+.rg-tabwrap { overflow-x:auto; background:var(--card); border-radius:var(--r-card); box-shadow:var(--card-sh); }
+.rg-tab { width:100%; border-collapse:collapse; font-size:.92rem; }
+.rg-tab th { text-align:left; padding:12px 14px; font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); border-bottom:1px solid var(--line); white-space:nowrap; }
+.rg-tab td { padding:12px 14px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+.rg-r { cursor:pointer; }
+.rg-r:hover { background:var(--bg); }
+.rg-r:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.rg-c-nr { font-weight:800; white-space:nowrap; }
+.rg-anulat td { color:var(--muted); }
+.rg-anulat td:not(.rg-c-nr) { text-decoration:line-through; }
+.rg-anulat .chip { text-decoration:none; margin-left:8px; }
+.rg-act { background:var(--bg); }
+.rg-linie { margin:4px 0; overflow-wrap:anywhere; }
+.rg-form2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.rg-card { display:grid; gap:8px; }
+.rg-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; width:100%; padding:0; border:0; background:transparent; text-align:left; min-height:36px; }
+.rg-chips { display:flex; gap:6px; flex-wrap:wrap; }
+.rg-rez { margin:0; color:var(--muted); overflow-wrap:anywhere; }
+.rg-detalii { border-top:1px solid var(--line); padding-top:8px; }
+.rg-fis { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+@media (max-width:760px) { .rg-form2 { grid-template-columns:1fr; } }
+#tipar-registru { display:none; }
+@media print {
+  body.tipar-registru > :not(#tipar-registru) { display:none !important; }
+  body.tipar-registru { background:#fff !important; }
+  body.tipar-registru #tipar-registru { display:block; color:#000; font-family:Arial, Helvetica, sans-serif; }
+  #tipar-registru .tr-scoala { text-align:center; font-size:9pt; letter-spacing:.06em; margin:0; }
+  #tipar-registru h1 { text-align:center; font-size:14pt; margin:1mm 0 0; text-transform:uppercase; }
+  #tipar-registru .tr-sub { text-align:center; font-size:10pt; margin:1mm 0 3mm; }
+  #tipar-registru table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:8.5pt; }
+  #tipar-registru thead { display:table-header-group; }
+  #tipar-registru th, #tipar-registru td { border:.6pt solid #000; padding:1mm 1.3mm; vertical-align:top; text-align:left; word-break:break-word; color:#000; background:#fff; }
+  #tipar-registru th { background:#e8e8e8 !important; font-weight:700; text-align:center; }
+  #tipar-registru tr { break-inside:avoid; page-break-inside:avoid; }
+  #tipar-registru .tr-anulat td { color:#444; }
+  #tipar-registru .tr-anulat .tr-bara { text-decoration:line-through; }
+}
+.rg-sus select, .rg-filtre input[type="search"] { min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--r-ctl); background:var(--card); color:var(--text); font:inherit; }
+
+/* ===== Ecrane și Wi-Fi ===== */
+.ec-lista, .wf-corp { display:grid; gap:12px; }
+.ec-card { display:grid; gap:8px; }
+.ec-card p, .wf-pers p { margin:2px 0; }
+.ec-zone { display:grid; gap:8px; margin:6px 0; }
+.ec-link { display:grid; gap:8px; padding-top:10px; border-top:1px solid var(--line); }
+.ec-link input, .wf-cauta { min-height:44px; padding:0 14px; border:1px solid var(--line); border-radius:var(--r-ctl); background:var(--card); color:var(--text); font:inherit; width:100%; }
+.wf-linie { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:10px 0; border-bottom:1px solid var(--line); }
+.wf-linie:last-child { border-bottom:0; }
+.wf-val { display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.wf-badge { display:inline-flex; align-items:center; min-height:26px; padding:0 10px; border-radius:13px; font-size:.82rem; font-weight:700; background:var(--bg); color:#111; white-space:nowrap; }
+.wf-badge.da { background:#cdeedb; }
+.wf-badge.nu { background:#fbe3b0; }
+.wf-badge.stop { background:#f7caca; }
+.wf-sumar { display:flex; gap:8px; flex-wrap:wrap; }
+.wf-pers summary { display:flex; justify-content:space-between; align-items:center; gap:10px; cursor:pointer; list-style:none; }
+.wf-pers summary::-webkit-details-marker { display:none; }
+.wf-pers[hidden] { display:none; }
+.wf-grup { margin-top:12px; }
+.wf-ghid summary { cursor:pointer; font-weight:800; }
+.wf-parola-noua { font:700 1.4rem ui-monospace, Menlo, Consolas, monospace; padding:14px; background:var(--bg); border-radius:12px; letter-spacing:.06em; overflow-wrap:anywhere; margin:10px 0; }
+
+/* ===== Utilizatori ===== */
+.ut-lista { display:grid; gap:12px; }
+.ut-rand { display:grid; gap:8px; }
+.ut-rand p { margin:0; overflow-wrap:anywhere; }
+.ut-nou { box-shadow:0 0 0 2px var(--accent), var(--card-sh); }
+.ut-sus { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.ut-roluri { display:flex; flex-wrap:wrap; gap:6px 16px; margin:4px 0; }
+
+/* ===== Ajutor (asistent) ===== */
+.aj { display:grid; gap:10px; }
+.aj-mesaje { display:flex; flex-direction:column; gap:8px; max-height:min(52vh, 460px); min-height:140px; overflow-y:auto; padding:2px; }
+.aj-m { max-width:90%; padding:9px 12px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.4; font-size:.94rem; }
+.aj-m.eu { align-self:flex-end; background:var(--accent); color:var(--on-accent); }
+.aj-m.el { align-self:flex-start; background:var(--accent-soft); color:var(--text); }
+.aj-m.err { align-self:flex-start; background:transparent; color:var(--err); border:1.5px solid var(--err); }
+.aj-gol { color:var(--muted); font-size:.92rem; margin:0; }
+.aj-form { display:flex; gap:8px; align-items:flex-end; }
+.aj-form textarea { flex:1; min-height:48px; max-height:120px; resize:vertical; padding:10px 12px; font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:var(--r-ctl); }

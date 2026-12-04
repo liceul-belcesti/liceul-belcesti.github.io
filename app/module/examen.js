@@ -1,10 +1,10 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData } from "../core.js?v=20261204e";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204e";
-import { baremSablon } from "./evaluare.js?v=20261204e";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204e";
+import { db, h, umple, azi, fmtData } from "../core.js?v=20261204f";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204f";
+import { baremSablon } from "./evaluare.js?v=20261204f";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204f";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };

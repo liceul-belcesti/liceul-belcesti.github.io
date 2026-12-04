@@ -1,8 +1,8 @@
 // Cereri de învoire, partea profesorului: cererile mele (cu detalii, istoric, retragere, ștergere)
 // și cererile de suplinire primite de la colegi. Formularul de cerere nouă, panoul conducerii și tipărirea
-// rămân deocamdată în versiunea veche (se mută în pașii următori).
-import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261204e";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204e";
+// sunt în pagina „cereriform” (motorul mutat din versiunea veche, vezi vechi-gazda.js).
+import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261204f";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204f";
 
 const ST = { in_asteptare: ["În așteptare", "att"], aprobata: ["Aprobată", "ok"], respinsa: ["Respinsă", "rau"], anulata: ["Retrasă", "nul"] };
 const ACC = { in_asteptare: ["așteaptă răspunsul", "att"], acceptat: ["a acceptat", "ok"], refuzat: ["a refuzat", "rau"] };
@@ -42,7 +42,7 @@ function inceputCerere(c) {
 }
 const inceputa = (c) => new Date() >= inceputCerere(c);
 const anuntaRetragere = (id) => { try { db.functions.invoke("serviciu-notificari", { body: { actiune: "retrase", cerere_id: id } }).catch(() => {}); } catch (_) { /* înlocuitorii văd schimbarea în orar */ } };
-const deschideInVeche = (modul) => { try { sessionStorage.setItem("vedere", modul || "cereri"); } catch (_) { /* fără memorare */ } location.href = "vechi.html"; };
+const deschideFormular = () => { location.hash = "#/m/cereriform"; };
 
 const pastila = (text, tip) => h("span", { class: "cr-st " + (tip || "nul"), text });
 const stCerere = (st) => ST[st] || [st, "nul"];
@@ -79,7 +79,7 @@ export async function randeaza(zona) {
   const msg = mesaj("", "");
   const corp = h("div", { class: "cr-corp" });
   const poateDecide = poate("administrator", "director", "director_adjunct");
-  const actiuni = [h("button", { class: "btn", type: "button", onclick: () => deschideInVeche("cereri") }, svgIcon("plus", 18), "Cerere nouă")];
+  const actiuni = [h("button", { class: "btn", type: "button", onclick: () => deschideFormular() }, svgIcon("plus", 18), "Cerere nouă")];
   umple(zona, capPagina("Cereri de învoire", "Cere o învoire și vezi răspunsul", actiuni), msg, corp);
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
 
@@ -169,7 +169,7 @@ export async function randeaza(zona) {
     else if (aprobata && c.retragere_nota) d.append(h("p", { class: "cr-nota", text: "Retragerea nu a fost aprobată: " + c.retragere_nota }));
 
     const bara = h("div", { class: "rand-btn" });
-    bara.append(h("button", { class: "btn sec mic", type: "button", text: "Modifică sau tipărește", onclick: () => deschideInVeche("cereri") }));
+    bara.append(h("button", { class: "btn sec mic", type: "button", text: "Modifică sau tipărește", onclick: () => deschideFormular() }));
     if (activa && !c.retragere_ceruta_la) {
       const directa = !aprobata || !inceputa(c);
       bara.append(h("button", { class: "btn sec mic", type: "button", text: directa ? "Retrage cererea" : "Cere retragerea cererii", onclick: async () => {
@@ -229,8 +229,8 @@ export async function randeaza(zona) {
     umple(corp,
       poateDecide ? h("div", { class: "card cr-conducere" },
         h("div", null, h("b", { text: "Panoul conducerii" }), h("p", { class: "mic", text: S.deDecis ? pl(S.deDecis, "cerere așteaptă decizia ta.", "cereri așteaptă decizia ta.") : "Aprobări, liste pe profesori și statistici pe toată școala." }),
-          h("p", { class: "mic", text: "Se mută în aspectul nou într-un pas următor; deocamdată se deschide în versiunea veche." })),
-        h("button", { class: "btn sec mic", type: "button", text: "Deschide panoul", onclick: () => deschideInVeche("cereri") })) : null,
+          null),
+        h("button", { class: "btn sec mic", type: "button", text: "Deschide panoul", onclick: () => deschideFormular() })) : null,
       sect,
       !S.areOrar ? h("div", { class: "mesaj info", text: "Contul tău nu este legat încă de numele tău din lista de angajați sau nu ai orar. Cere administratorului să îl lege, ca să poți trimite cereri." }) : null,
       h("section", { class: "cr-sect" }, h("h2", { text: "Cererile mele" }), S.cereri.length ? filtre : null,
