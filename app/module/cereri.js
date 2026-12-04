@@ -1,8 +1,8 @@
 // Cereri de învoire, partea profesorului: cererile mele (cu detalii, istoric, retragere, ștergere)
 // și cererile de suplinire primite de la colegi. Formularul de cerere nouă, panoul conducerii și tipărirea
 // rămân deocamdată în versiunea veche (se mută în pașii următori).
-import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261204d";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204d";
+import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261204e";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204e";
 
 const ST = { in_asteptare: ["În așteptare", "att"], aprobata: ["Aprobată", "ok"], respinsa: ["Respinsă", "rau"], anulata: ["Retrasă", "nul"] };
 const ACC = { in_asteptare: ["așteaptă răspunsul", "att"], acceptat: ["a acceptat", "ok"], refuzat: ["a refuzat", "rau"] };
@@ -42,7 +42,7 @@ function inceputCerere(c) {
 }
 const inceputa = (c) => new Date() >= inceputCerere(c);
 const anuntaRetragere = (id) => { try { db.functions.invoke("serviciu-notificari", { body: { actiune: "retrase", cerere_id: id } }).catch(() => {}); } catch (_) { /* înlocuitorii văd schimbarea în orar */ } };
-const deschideInVeche = (modul) => { try { sessionStorage.setItem("vedere", modul || "cereri"); } catch (_) { /* fără memorare */ } location.href = "index.html"; };
+const deschideInVeche = (modul) => { try { sessionStorage.setItem("vedere", modul || "cereri"); } catch (_) { /* fără memorare */ } location.href = "vechi.html"; };
 
 const pastila = (text, tip) => h("span", { class: "cr-st " + (tip || "nul"), text });
 const stCerere = (st) => ST[st] || [st, "nul"];

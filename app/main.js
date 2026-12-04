@@ -1,8 +1,8 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare } from "./core.js?v=20261204d";
-import * as auth from "./auth.js?v=20261204d";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261204d";
-import { actualizeazaNotificari } from "./core.js?v=20261204d";
+import { db, $, stare } from "./core.js?v=20261204e";
+import * as auth from "./auth.js?v=20261204e";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261204e";
+import { actualizeazaNotificari } from "./core.js?v=20261204e";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {

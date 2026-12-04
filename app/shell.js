@@ -1,17 +1,17 @@
 // Cadrul aplicației: bară laterală (laptop), bară de jos (telefon), rute, meniul contului, clopoțel.
-import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261204d";
-import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261204d";
-import { temaAleasa, aplicaTema } from "./tema.js?v=20261204d";
+import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261204e";
+import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261204e";
+import { temaAleasa, aplicaTema } from "./tema.js?v=20261204e";
 
 // Modulele rescrise în aspectul nou. Celelalte se deschid, deocamdată, în versiunea veche (aceeași autentificare).
 const RESCRISE = {
-  calendar: () => import("./module/calendar.js?v=20261204d"),
-  orarmeu: () => import("./module/orarmeu.js?v=20261204d"),
-  anunturi: () => import("./module/anunturi.js?v=20261204d"),
-  cereri: () => import("./module/cereri.js?v=20261204d"),
-  evaluare: () => import("./module/evaluare.js?v=20261204d"),
-  evnat: () => import("./module/evnat.js?v=20261204d"),
-  bacalaureat: () => import("./module/bacalaureat.js?v=20261204d")
+  calendar: () => import("./module/calendar.js?v=20261204e"),
+  orarmeu: () => import("./module/orarmeu.js?v=20261204e"),
+  anunturi: () => import("./module/anunturi.js?v=20261204e"),
+  cereri: () => import("./module/cereri.js?v=20261204e"),
+  evaluare: () => import("./module/evaluare.js?v=20261204e"),
+  evnat: () => import("./module/evnat.js?v=20261204e"),
+  bacalaureat: () => import("./module/bacalaureat.js?v=20261204e")
 };
 // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
 const GRUPE_MENIU = [
@@ -92,7 +92,7 @@ async function ruteaza() {
   umple(zona); window.scrollTo(0, 0);
   document.title = (id ? titluModul(id, rolurileVazute()) + " · " : "") + "Spațiul digital al școlii";
   try {
-    if (!id) { const m = await import("./acasa.js?v=20261204d"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
+    if (!id) { const m = await import("./acasa.js?v=20261204e"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else if (RESCRISE[id]) { const m = await RESCRISE[id](); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else zona.append(modulVechi(id));
   } catch (e) {
@@ -107,7 +107,7 @@ function modulVechi(id) {
   return h("div", null, capPagina(titluModul(id, roluri), descriereModul(id, roluri)),
     h("div", { class: "card" }, h("h2", { text: "Acest modul se mută în aspectul nou" }),
       h("p", { class: "mic", text: "Până se termină mutarea, îl deschizi în versiunea veche. Rămâi conectat și datele sunt aceleași." }),
-      h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", text: "Deschide în versiunea veche", onclick: () => { try { sessionStorage.setItem("vedere", id); } catch (_) { /* fără memorare */ } location.href = "index.html"; } }))));
+      h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", text: "Deschide în versiunea veche", onclick: () => { try { sessionStorage.setItem("vedere", id); } catch (_) { /* fără memorare */ } location.href = "vechi.html"; } }))));
 }
 
 async function iesire() { stare.id = null; await db.auth.signOut(); }
@@ -130,7 +130,7 @@ export function deschideContul() {
   corp.append(segT, h("h3", { text: "Cont" }),
     h("div", { class: "rand-btn", style: "flex-direction:column" },
       h("button", { class: "btn neutru", type: "button", text: "Reîmprospătează pagina", onclick: () => location.reload() }),
-      h("button", { class: "btn neutru", type: "button", text: "Versiunea veche a platformei", onclick: () => { location.href = "index.html"; } }),
+      h("button", { class: "btn neutru", type: "button", text: "Versiunea veche a platformei", onclick: () => { location.href = "vechi.html"; } }),
       h("button", { class: "btn pericol", type: "button", text: "Ieși din cont", onclick: () => { inchideFereastra(); iesire(); } })));
   fereastra(stare.nume || "Contul meu", corp);
 }
