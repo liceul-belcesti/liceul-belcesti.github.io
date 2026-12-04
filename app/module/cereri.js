@@ -1,8 +1,8 @@
 // Cereri de învoire, partea profesorului: cererile mele (cu detalii, istoric, retragere, ștergere)
 // și cererile de suplinire primite de la colegi. Formularul de cerere nouă, panoul conducerii și tipărirea
 // rămân deocamdată în versiunea veche (se mută în pașii următori).
-import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261202c";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261202c";
+import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261204d";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204d";
 
 const ST = { in_asteptare: ["În așteptare", "att"], aprobata: ["Aprobată", "ok"], respinsa: ["Respinsă", "rau"], anulata: ["Retrasă", "nul"] };
 const ACC = { in_asteptare: ["așteaptă răspunsul", "att"], acceptat: ["a acceptat", "ok"], refuzat: ["a refuzat", "rau"] };

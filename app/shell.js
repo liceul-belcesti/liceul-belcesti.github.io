@@ -1,17 +1,17 @@
 // Cadrul aplicației: bară laterală (laptop), bară de jos (telefon), rute, meniul contului, clopoțel.
-import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261202c";
-import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261202c";
-import { temaAleasa, aplicaTema } from "./tema.js?v=20261202c";
+import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261204d";
+import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261204d";
+import { temaAleasa, aplicaTema } from "./tema.js?v=20261204d";
 
 // Modulele rescrise în aspectul nou. Celelalte se deschid, deocamdată, în versiunea veche (aceeași autentificare).
 const RESCRISE = {
-  calendar: () => import("./module/calendar.js?v=20261202c"),
-  orarmeu: () => import("./module/orarmeu.js?v=20261202c"),
-  anunturi: () => import("./module/anunturi.js?v=20261202c"),
-  cereri: () => import("./module/cereri.js?v=20261203a"),
-  evaluare: () => import("./module/evaluare.js?v=20261204a"),
-  evnat: () => import("./module/evnat.js?v=20261204c"),
-  bacalaureat: () => import("./module/bacalaureat.js?v=20261204c")
+  calendar: () => import("./module/calendar.js?v=20261204d"),
+  orarmeu: () => import("./module/orarmeu.js?v=20261204d"),
+  anunturi: () => import("./module/anunturi.js?v=20261204d"),
+  cereri: () => import("./module/cereri.js?v=20261204d"),
+  evaluare: () => import("./module/evaluare.js?v=20261204d"),
+  evnat: () => import("./module/evnat.js?v=20261204d"),
+  bacalaureat: () => import("./module/bacalaureat.js?v=20261204d")
 };
 // Meniul din stânga, pe secțiuni (fiecare se poate strânge; starea se ține minte pe acest dispozitiv)
 const GRUPE_MENIU = [
@@ -92,7 +92,7 @@ async function ruteaza() {
   umple(zona); window.scrollTo(0, 0);
   document.title = (id ? titluModul(id, rolurileVazute()) + " · " : "") + "Spațiul digital al școlii";
   try {
-    if (!id) { const m = await import("./acasa.js?v=20261202c"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
+    if (!id) { const m = await import("./acasa.js?v=20261204d"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else if (RESCRISE[id]) { const m = await RESCRISE[id](); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else zona.append(modulVechi(id));
   } catch (e) {
