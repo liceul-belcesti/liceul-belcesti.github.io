@@ -750,3 +750,12 @@ body.ex-plin-corp { overflow:hidden; }
 .ev-functie { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:4px 0 10px; }
 .ev-tabs button, .ev-functie .segment button { white-space:nowrap; }
 .ev-tabs { max-width:100%; overflow-x:auto; }
+
+/* Filele și selectorul de funcție din module (Evaluare): butoane clare, cu contur, text închis la culoare */
+.ev-tabs, .ev-functie .segment { display:flex; flex-wrap:wrap; gap:8px; padding:0; background:transparent; border-radius:0; max-width:100%; overflow:visible; }
+.ev-tabs button, .ev-functie .segment button { flex:none; min-height:42px; padding:0 16px; border:1.5px solid color-mix(in srgb, var(--text) 30%, transparent); border-radius:999px; background:var(--card); color:var(--text); font-weight:700; font-size:.92rem; box-shadow:none; white-space:nowrap; }
+.ev-tabs button:hover, .ev-functie .segment button:hover { background:var(--accent-soft); }
+.ev-tabs button[aria-selected="true"] { background:var(--text); color:var(--card); border-color:var(--text); box-shadow:none; }
+.ev-functie .segment button[aria-selected="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); box-shadow:none; }
+.ev-functie > .mic { color:var(--text); font-weight:700; font-size:.92rem; }
+.ex-membru > .mic, .ex-notif .mic { color:color-mix(in srgb, var(--text) 78%, transparent); }

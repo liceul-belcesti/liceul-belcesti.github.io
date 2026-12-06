@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261204x";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204x";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204x";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204x";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261204x";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204x";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261204x";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261204y";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204y";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204y";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204y";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261204y";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204y";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261204y";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1491,7 +1491,7 @@ export async function randeazaExamen(zona, tip) {
         camp("Titlul activității", titlu, "Textul după „a participat în data de … la”."), camp("Detalii, în paranteză", detalii, "Lasă gol dacă nu vrei paranteză."), camp("Data activității", dat),
         persoane.length > 1 ? h("p", { class: "mic", text: "Funcția fiecărei persoane (poți schimba ce se completează aici):" }) : null,
         persoane.map((x, k) => camp(persoane.length > 1 ? x.nume : "Funcția în adeverință", fct[k])), lst,
-        h("p", { class: "mic", text: "Previzualizare:" }), prev,
+        h("p", { class: "mic", text: "Previzualizare (la evaluatori, adeverința adaugă automat „evaluând un număr de … lucrări”, după câte lucrări a evaluat fiecare):" }), prev,
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     };
     const tipareste1 = async (x) => {
