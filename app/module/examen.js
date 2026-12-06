@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261204s";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204s";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204s";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204s";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261204s";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204s";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261204s";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261204t";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204t";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204t";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204t";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261204t";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204t";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261204t";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -433,24 +433,77 @@ export async function randeazaExamen(zona, tip) {
   }
 
   // ----- Baremul probei: modelul oficial + răspunsurile corecte la grile -----
-  function tabBarem(p, zonaTab) {
+  async function tabBarem(p, zonaTab) {
+    umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
+    const { data: st } = await db.rpc("examen_barem_stare_mea", { p_proba: p.id });
+    const liber = !!p.conducere;
+    const aprobata = !liber && st && st.stare === "aprobata";
+    const asteptare = !liber && st && st.stare === "asteptare";
+    const reincarca = (t) => { tabBarem(p, zonaTab); if (t) setTimeout(() => mesajOk(t), 50); };
     const b = JSON.parse(JSON.stringify(p.barem || baremSablon(tip, p.disciplina)));
+
+    // Cererile profesorilor, la administrator
+    let cardCereri = null;
+    if (liber) {
+      const { data: cr } = await db.rpc("examen_barem_cereri_lista", { p_proba: p.id });
+      const l = cr || [];
+      if (l.length) {
+        const rezolva = async (x, aproba) => {
+          if (!(await confirma(aproba ? "Aprobi modificarea baremului?" : "Respingi cererea?", aproba ? x.nume + " poate modifica baremul o singură dată." : x.nume + " primește o notificare că cererea a fost respinsă.", aproba ? "Aprobă" : "Respinge", !aproba))) return;
+          const { error: e } = await db.rpc("examen_barem_cerere_rezolva", { p_id: x.id, p_aproba: aproba });
+          if (e) { eroare(e, "Cererea nu a putut fi rezolvată."); return; }
+          emailExamen(); actualizeazaNotificari(); reincarca(aproba ? "Cererea a fost aprobată." : "Cererea a fost respinsă.");
+        };
+        cardCereri = h("div", { class: "card bd-card" }, h("b", { text: "Cereri de modificare a baremului" }),
+          l.map((x) => h("div", { class: "ex-membru" }, h("b", { text: x.nume }),
+            h("span", { class: "mic", text: (x.stare === "aprobata" ? "Aprobată, încă nefolosită" : "În așteptare") + (x.motiv ? " · " + x.motiv : "") + " · " + dataOra(x.creat_la) }),
+            x.stare === "asteptare" && poate("administrator") ? h("span", { class: "ex-butoane" }, h("button", { class: "btn mic", type: "button", text: "Aprobă", onclick: () => rezolva(x, true) }), h("button", { class: "btn neutru mic", type: "button", text: "Respinge", onclick: () => rezolva(x, false) })) : h("span", { class: "mic", text: x.stare === "asteptare" ? "o rezolvă administratorul" : "" }))));
+      }
+    }
+
+    // Profesor fără aprobare: baremul se poate doar citi
+    if (!liber && !aprobata) {
+      const solicita = () => {
+        const motiv = h("input", { type: "text", maxLength: 300, placeholder: "De exemplu: lipsesc răspunsurile corecte la grile" });
+        const er = mesaj("", "");
+        const ok = h("button", { class: "btn", type: "button", text: "Trimite cererea" });
+        ok.addEventListener("click", async () => {
+          ok.disabled = true;
+          const { error: e } = await db.rpc("examen_barem_cerere", { p_proba: p.id, p_motiv: motiv.value });
+          if (e) { ok.disabled = false; arataMesaj(er, e.message || "Cererea nu a putut fi trimisă."); return; }
+          inchideFereastra(); emailExamen(); reincarca("Cererea a fost trimisă administratorului.");
+        });
+        fereastra("Solicită modificarea baremului", h("div", null, er, h("p", { class: "mic", text: "Baremul îl modifică doar administratorul sau tu, cu aprobarea lui. Aprobarea e valabilă pentru o singură salvare." }), camp("Motiv (opțional)", motiv),
+          h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+      };
+      const stareText = asteptare ? "Cererea ta de modificare este trimisă și așteaptă răspunsul administratorului." : (st && st.ultima === "respinsa" ? "Ultima ta cerere de modificare a fost respinsă." : (st && st.ultima === "folosita" ? "Ai modificat baremul cu aprobarea administratorului. Pentru o nouă modificare trimite o nouă cerere." : "Baremul poate fi modificat doar cu aprobarea administratorului."));
+      const citire = (b.subiecte || []).map((sb) => h("div", { class: "card bd-card" }, h("b", { text: sb.nume }),
+        h("div", { class: "bd-tab" }, (sb.itemi || []).map((it) => h("div", { class: "ex-membru" }, h("span", { text: "Item " + it.nume }), h("span", { class: "mic", text: (it.tip === "grila" ? "grilă · răspuns " + (it.raspuns ? String(it.raspuns).toUpperCase() : "necompletat") : "rezolvare") }), h("b", { text: String(it.puncte).replace(".", ",") + " p" }))))));
+      umple(zonaTab, h("p", { class: "cr-nota", text: stareText }),
+        h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", text: asteptare ? "Cerere trimisă" : "Solicită modificarea baremului", disabled: asteptare, onclick: solicita })),
+        h("p", { class: "mic", text: "Oficiu: " + String(b.oficiu || 0).replace(".", ",") + " puncte." }), citire);
+      return;
+    }
+
     const { zona, total } = editorBarem(b, "1");
     const salv = h("button", { class: "btn", type: "button", text: "Salvează baremul" });
     salv.addEventListener("click", async () => {
       if (!b.subiecte.length) { arataMesaj(msg, "Adaugă cel puțin un subiect."); return; }
       if (b.subiecte.some((x) => !x.itemi.length || !String(x.nume).trim())) { arataMesaj(msg, "Fiecare subiect are nevoie de un nume și de cel puțin un item."); return; }
       b.subiecte.forEach((x) => { x.nume = String(x.nume).trim(); x.itemi.forEach((it) => { it.nume = String(it.nume || "").trim(); }); });
+      if (aprobata && !(await confirma("Salvezi baremul?", "Aprobarea administratorului se folosește o singură dată: după salvare, baremul se blochează din nou.", "Salvează"))) return;
       salv.disabled = true;
       const { error: e } = await db.rpc("examen_barem_salveaza", { p_id: p.id, p_barem: b });
       salv.disabled = false;
       if (e) { eroare(e, "Baremul nu a putut fi salvat. Încearcă din nou."); return; }
       p.barem = JSON.parse(JSON.stringify(b));
       const lipsa = b.subiecte.reduce((n, x) => n + x.itemi.filter((it) => it.tip === "grila" && !String(it.raspuns || "").trim()).length, 0);
+      if (aprobata) { reincarca(lipsa ? "Baremul a fost salvat, dar la " + lipsa + (lipsa === 1 ? " grilă lipsește" : " grile lipsește") + " răspunsul corect. Pentru completare trimite o nouă cerere." : "Baremul a fost salvat. Baremul este din nou blocat."); return; }
       if (lipsa) arataMesaj(msg, "Baremul a fost salvat, dar la " + lipsa + (lipsa === 1 ? " grilă" : " grile") + " lipsește răspunsul corect. Fără el nu se poate salva nota.");
       else mesajOk("Baremul a fost salvat.");
     });
-    umple(zonaTab, h("p", { class: "cr-nota", text: "Structura urmează modelul oficial. Verific-o cu baremul primit pentru această probă și completează răspunsul corect (a, b, c, d) la fiecare item de tip grilă; fără el nota nu se poate calcula. Dacă modifici baremul după ce s-au salvat note, redeschide și salvează din nou notele afectate." }),
+    umple(zonaTab, cardCereri, aprobata ? h("p", { class: "cr-nota", text: "Administratorul ți-a aprobat modificarea baremului. Aprobarea se folosește o singură dată: după ce salvezi, baremul se blochează din nou." }) : null,
+      h("p", { class: "cr-nota", text: "Structura urmează modelul oficial. Verific-o cu baremul primit pentru această probă și completează răspunsul corect (a, b, c, d) la fiecare item de tip grilă; fără el nota nu se poate calcula. Dacă modifici baremul după ce s-au salvat note, redeschide și salvează din nou notele afectate." }),
       zona, total, h("div", { class: "rand-btn" }, salv));
   }
 
