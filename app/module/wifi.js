@@ -1,8 +1,8 @@
 // Wi-Fi: contul de Wi-Fi al fiecărui profesor (parola se salvează doar ca amprentă, prin funcția „wifi-parola”).
 // Administratorul și directorii văd două fișe: conturile profesorilor și propria parolă; ceilalți văd doar „Parola mea de Wi-Fi”.
-import { db, h, umple, poate } from "../core.js?v=20261204h";
-import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204h";
-import { dataOra } from "./registru-comun.js?v=20261204h";
+import { db, h, umple, poate } from "../core.js?v=20261204i";
+import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204i";
+import { dataOra } from "./registru-comun.js?v=20261204i";
 
 const WIFI_MIN = 10, WIFI_MAX = 64;
 const zi = (t) => dataOra(t).slice(0, 10);
