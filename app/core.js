@@ -56,7 +56,7 @@ export const MODULE = {
   calendar: { titlu: "Calendarul meu", desc: "Mementouri și taskuri", k: "#ea6a0a", ico: "calendar" },
   anunturi: { titlu: "Anunțuri", desc: "Informări de la școală", k: "#ea6a0a", ico: "anunturi" },
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
-  documente: { titlu: "Documentele mele", desc: "Documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
+  documente: { titlu: "Documentele mele", desc: "Adeverințe și documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
   evaluare: { titlu: "Evaluare clase", desc: "Teste pentru clasele tale", k: "#0e9aa0", ico: "bifa" },
   evnat: { titlu: "Evaluarea Națională", desc: "Probele clasei a VIII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
   bacalaureat: { titlu: "Bacalaureat", desc: "Probele clasei a XII-a: scanare și corectare", k: "#0e9aa0", ico: "bifa2" },
@@ -79,6 +79,7 @@ export function moduleleMele(roluri) {
   // Evaluarea Națională și Bacalaureatul: doar profesorii de matematică, română și geografie sau cei desemnați la o probă (calculat la intrare)
   const gest = roluri.some((r) => ["administrator", "director", "director_adjunct"].includes(r));
   if ((gest ? stare.examen : stare.examenProf) && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
+  if (stare.documente && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("documente");
   return ORDINE.filter((k) => set.has(k) && MODULE[k]);
 }
 export function titluModul(id, roluri) {
@@ -95,7 +96,7 @@ export function descriereModul(id, roluri) {
 }
 
 // ---------- Starea utilizatorului curent ----------
-export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, examen: 0, total: 0 } };
+export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, documente: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, examen: 0, total: 0 } };
 export const rolurileVazute = () => (stare.rolActiv && stare.roluri.includes(stare.rolActiv) ? [stare.rolActiv] : stare.roluri);
 export const modulePentruVedere = () => moduleleMele(rolurileVazute());
 // „Poate” urmează rolul ales la „Vezi platforma ca”; drepturile reale ale contului rămân verificate în baza de date.
@@ -115,7 +116,7 @@ async function incarcaNotificari() {
   const decide = poate("administrator", "director", "director_adjunct") && m.includes("cereri");
   const areCereri = m.includes("cereri"), areDoc = m.includes("documente"), areAnunturi = m.includes("anunturi");
   const gestUtil = poate("administrator", "director", "director_adjunct");
-  const [an, ci, cd, cm, cn, dn, ut, ex] = await Promise.all([
+  const [an, ci, cd, cm, cn, dn, ut, ex, ad] = await Promise.all([
     areAnunturi ? db.from("anunturi").select("id, creat_de, expira_la").is("sters_la", null) : { data: [] },
     areAnunturi ? db.from("anunturi_citite").select("anunt_id, necitit") : { data: [] },
     decide ? db.rpc("cereri_de_decis_v2") : { data: [] },
@@ -123,7 +124,8 @@ async function incarcaNotificari() {
     areCereri ? db.rpc("cereri_decise_nevazute") : { data: 0 },
     areDoc ? db.rpc("registru_nevazute") : { data: 0 },
     gestUtil ? db.from("profiluri").select("id", { count: "exact", head: true }).eq("activ", false).eq("completat", true).is("sters_la", null) : { count: 0 },
-    m.includes("evnat") ? db.rpc("examen_notificari_necitite") : { data: 0 }
+    m.includes("evnat") ? db.rpc("examen_notificari_necitite") : { data: 0 },
+    areDoc ? db.rpc("adeverinte_necitite") : { data: 0 }
   ]);
   if (an.error || ci.error) return;
   const citite = new Set((ci.data || []).filter((x) => !x.necitit).map((x) => x.anunt_id));
@@ -132,7 +134,7 @@ async function incarcaNotificari() {
   const deRaspuns = cm.error || !Array.isArray(cm.data) ? 0 : cm.data.filter((x) => x.stare_cerere === "in_asteptare" && x.stare_mea === "in_asteptare").length;
   const decise = cn.error || typeof cn.data !== "number" ? 0 : cn.data;
   const cereri = deDecis + deRaspuns + decise;
-  const documente = dn.error || typeof dn.data !== "number" ? 0 : dn.data;
+  const documente = (dn.error || typeof dn.data !== "number" ? 0 : dn.data) + (ad.error || typeof ad.data !== "number" ? 0 : ad.data);
   const utilizatori = ut.error ? 0 : ut.count || 0;
   const examen = ex.error || typeof ex.data !== "number" ? 0 : ex.data;
   stare.notif = { anunturi, cereri, documente, utilizatori, examen, total: anunturi + cereri + documente + examen };
