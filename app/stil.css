@@ -685,3 +685,10 @@ a { color:var(--accent-text); }
 .ex-prog { display:grid; grid-template-columns:70px 90px minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
 .ex-prog .btn { grid-column:1 / -1; justify-self:start; }
 @media (max-width:760px) { .ex-prog { grid-template-columns:60px minmax(0,1fr); } .ex-prog > :nth-child(3), .ex-prog > :nth-child(4) { grid-column:1 / -1; } }
+
+/* ---- Săli și repartizarea elevilor (Evaluare) ---- */
+.ex-sala { display:grid; gap:4px; padding:10px 0; border-bottom:1px solid var(--line); }
+.ex-sala .ex-act { margin-left:0; }
+.ex-rep { display:grid; grid-template-columns:34px minmax(0,1fr) 64px minmax(150px,230px); gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+.ex-bar { text-decoration:line-through; opacity:.6; }
+@media (max-width:760px) { .ex-rep { grid-template-columns:28px minmax(0,1fr) auto; } .ex-rep > :nth-child(4) { grid-column:1 / -1; } }

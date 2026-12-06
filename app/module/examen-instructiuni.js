@@ -15,13 +15,14 @@ export function instructiuni(rol, tip) {
           ["Verifică conturile", "Fiecare evaluator și fiecare asistent trebuie să aibă cont activ, asociat cu numele lui de angajat (Utilizatori → alegi contul → câmpul „Cine este (angajat)”). Fără această asociere contul nu apare în liste și nu vede proba."],
           ["Creează proba", "Meniu → " + modul + " → Probă nouă. Alege disciplina, scrie titlul și data, alege cei doi evaluatori (persoane diferite) și profesorii asistenți, apoi apasă Creează proba. Proba este pentru toți elevii clasei " + nivel + ", din toate clasele."],
           ["Verifică baremul", "Deschide proba → fila Barem. Compară structura cu baremul oficial primit și corectează itemii dacă diferă. La fiecare item de tip grilă completează răspunsul corect (a, b, c sau d). Apasă Salvează baremul. Fără răspunsurile corecte la grile, evaluatorii nu pot salva nota. Dacă schimbi baremul după ce au început corectarea, evaluatorii trebuie să redeschidă și să salveze din nou notele afectate."],
-          ["Completează lista elevilor", "Fila Elevii → Descarcă șablonul Excel → completează Clasa, Nume, Prenume → Importă din Excel. Clasele sunt cele din orar. Poți face asta și mai târziu, până la decodificare: asistenții nu văd lista, iar ea se folosește doar la final, când numerele lucrărilor se leagă de elevi."],
-          ["Spune fiecăruia ce are de făcut", "Asistenții scriu doar numărul de pe foaia lucrării și scanează ca pe o broșură. Evaluatorii văd doar coduri, fără numere și fără nume. Fiecare vede în platformă proba la care este desemnat."]
+          ["Completează lista elevilor", "Fila Elevii → Descarcă șablonul Excel → completează Clasa, Nume, Prenume → Importă din Excel. Clasele sunt cele din orar. Poți face asta și mai târziu, până la decodificare. Asistenții nu văd lista completă, ci doar elevii din sala lor."],
+          ["Împarte sălile", "Fila Săli → Adaugă o sală: scrie numele sălii (de exemplu Sala 1), numărul de locuri și alege profesorii asistenți din ea. Un asistent poate fi într-o singură sală. Apoi repartizează elevii: Repartizează automat (alfabetic sau pe clase), sau alegi sala la fiecare elev, sau Descarcă lista în Excel → completezi coloana Sala → Importă din Excel. Rândurile cu Sala goală nu se modifică. Poți tipări listele pe săli, cu loc de semnătură, pentru uși și pentru procesul-verbal. Dacă proba are o singură sală, poți sări peste acest pas: asistenții încarcă atunci lucrările fără sală."],
+          ["Spune fiecăruia ce are de făcut", "Asistenții văd sala lor și elevii din ea, marchează absenții și scriu doar numărul de pe foaia lucrării când o încarcă; scanează ca pe o broșură. Evaluatorii văd doar coduri, fără numere și fără nume. Fiecare vede în platformă proba la care este desemnat."]
         ] },
         { titlu: "În ziua probei și la predarea lucrărilor", pasi: [
-          ["Urmărește încărcarea", "Asistenții încarcă lucrările în fila Sala, pe măsură ce le scanează. Fila Sala îți arată câte lucrări sunt încărcate. Compară numărul cu cel din procesul-verbal de predare."],
+          ["Urmărește încărcarea", "Asistenții încarcă lucrările în fila Sala, pe măsură ce le scanează, și marchează elevii absenți din sala lor. Fila Săli îți arată, pentru fiecare sală, câți elevi are, câți sunt absenți și câte lucrări sunt încărcate; fila Sala arată fiecare lucrare cu sala ei. Compară numărul cu cel din procesul-verbal de predare."],
           ["Încărcările neterminate", "Dacă la un număr apare „Încărcare neterminată”, asistentul trebuie să încarce din nou acea lucrare. O lucrare scanată greșit se poate încărca din nou cu același număr."],
-          ["Schimbă o persoană", "Dacă un asistent sau un evaluator nu mai poate lucra: fila Organizare → alegi altă persoană → Salvează. Lucrările încărcate rămân. Noul evaluator preia și punctajele deja introduse pe locul respectiv (primul sau al doilea evaluator)."]
+          ["Schimbă o persoană", "Dacă un evaluator nu mai poate lucra: fila Organizare → alegi altă persoană → Salvează. Dacă un asistent lipsește: fila Săli → Modifică sala → scoți și adaugi asistenții. Un asistent scos dintr-o sală nu mai poate încărca din ea. Lucrările încărcate rămân. Noul evaluator preia și punctajele deja introduse pe locul respectiv (primul sau al doilea evaluator)."]
         ] },
         { titlu: "Corectarea", pasi: [
           ["Urmărește progresul", "Fila Corectare arată câte lucrări au nota salvată de primul și de al doilea evaluator și câte au nota finală. Reîmprospăteaz-o din când în când. Nu vezi punctajele pe itemi."],
@@ -31,7 +32,7 @@ export function instructiuni(rol, tip) {
         ] },
         { titlu: "Decodificarea și rezultatele", pasi: [
           ["Aprobă decodificarea", "Când toate lucrările încărcate au nota finală, fila Rezultate → Aprobă decodificarea. După aprobare punctajele se blochează și acțiunea nu se mai poate anula. Butonul se activează doar când toate lucrările încărcate au nota finală."],
-          ["Leagă lucrările de elevi", "Desigilează colțurile lucrărilor. În fila Rezultate alege, la fiecare număr de lucrare, elevul, sau descarcă lista în Excel, completează clasa, numele și prenumele și importă fișierul. Un elev poate avea o singură lucrare."],
+          ["Leagă lucrările de elevi", "Desigilează colțurile lucrărilor. În fila Rezultate alege, la fiecare număr de lucrare, elevul (lista îi arată întâi pe cei din sala în care a fost încărcată lucrarea), sau descarcă lista în Excel, completează clasa, numele și prenumele și importă fișierul. Un elev poate avea o singură lucrare."],
           ["Verifică", "Când scrie „Toate lucrările sunt legate”, verifică tabelul de rezultate. Elevii cu „Fără lucrare legată” sunt absenții sau cei a căror lucrare nu a fost încărcată."],
           ["Tipărește sau descarcă", "Din fila Rezultate: Tipărește sau Descarcă în Excel."]
         ] },
@@ -40,6 +41,7 @@ export function instructiuni(rol, tip) {
         ] }
       ],
       probleme: [
+        ["Asistentul scrie „Nu ești repartizat într-o sală”", "Proba are săli, dar asistentul nu este adăugat la nicio sală. Fila Săli → Modifică sala → îl alegi."],
         ["Evaluatorul sau asistentul nu vede proba", "Contul lui nu este asociat cu un angajat (Utilizatori) sau nu este desemnat la această probă (Organizare)."],
         ["Clasa elevilor nu apare la import", "Clasa trebuie să existe în orar pentru acest nivel. Verifică orarul."],
         ["Evaluatorul nu poate salva nota", "Mai sunt câmpuri necompletate sau în barem lipsește răspunsul corect la o grilă (fila Barem)."],

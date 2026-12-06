@@ -1,8 +1,8 @@
 // Registratură: registrul general de intrare-ieșire (administrator, director, director adjunct, secretariat)
 // și registrul semnăturilor electronice (administrator, director, director adjunct).
-import { db, h, umple, poate, fmtData, ETICHETE_ROL } from "../core.js?v=20261204k";
-import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204k";
-import { faraDiacritice, dataOra, linie, descarcaCsv } from "./registru-comun.js?v=20261204k";
+import { db, h, umple, poate, fmtData, ETICHETE_ROL } from "../core.js?v=20261204l";
+import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204l";
+import { faraDiacritice, dataOra, linie, descarcaCsv } from "./registru-comun.js?v=20261204l";
 
 const ETICHETE_CAMP = { partener: "Emitent / destinatar", nr_document: "Număr document", data_document: "Data documentului", continut: "Conținut", nr_file: "Număr de file", rezolutie: "Rezoluție", observatii: "Observații" };
 const ACT_SEM = { semnat: "Semnat de solicitant", acord: "Acord al înlocuitorului", refuz: "Refuz al înlocuitorului", aprobat: "Aprobat", respins: "Respins", retras: "Retras" };
