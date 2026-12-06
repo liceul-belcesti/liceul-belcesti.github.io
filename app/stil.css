@@ -697,3 +697,11 @@ a { color:var(--accent-text); }
 .ex-rep-act .ex-bif { margin:0; }
 @media (max-width:760px) { .ex-rep-l { grid-template-columns:28px minmax(0,1fr) auto; } .ex-rep-l > :nth-child(4) { grid-column:1 / -1; justify-content:flex-start; } }
 .ex-butoane { display:inline-flex; flex-wrap:wrap; gap:6px; }
+body.ex-plin-corp { overflow:hidden; }
+.ex-lucru.ex-plin { position:fixed; inset:0; z-index:55; display:block; background:#1f2326; }
+.ex-lucru.ex-plin .ex-vizor { position:absolute; inset:0; display:flex; flex-direction:column; }
+.ex-lucru.ex-plin .ex-vizor-cap { margin:0; padding:8px 14px; background:#14171a; color:#fff; flex:0 0 auto; }
+.ex-lucru.ex-plin .ex-pdf { flex:1 1 auto; height:auto; width:100%; border:0; border-radius:0; }
+.ex-lucru.ex-plin .ex-plin-card { margin:16px; max-width:520px; }
+.ex-lucru.ex-plin .bd-panou { display:none; position:absolute; right:0; top:50px; bottom:0; width:min(460px,94vw); overflow:auto; z-index:2; padding:12px; background:var(--bg,#eef6f5); box-shadow:-8px 0 24px rgba(0,0,0,.35); }
+.ex-lucru.ex-plin.ex-plin-borderou .bd-panou { display:block; }

@@ -1,11 +1,11 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate } from "../core.js?v=20261204n";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204n";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204n";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204n";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204n";
+import { db, h, umple, azi, fmtData, poate } from "../core.js?v=20261204o";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204o";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204o";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204o";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204o";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -100,7 +100,8 @@ export async function randeazaExamen(zona, tip) {
   const eroare = (e, implicit) => arataMesaj(msg, (e && e.message) || implicit);
   const inapoi = (text, f) => h("button", { class: "btn neutru mic ev-inapoi", type: "button", onclick: f }, svgIcon("inapoi", 16), text);
   let urlVizor = null;
-  const eliberez = () => { if (urlVizor) { URL.revokeObjectURL(urlVizor); urlVizor = null; } };
+  const libereazaUrl = () => { if (urlVizor) { URL.revokeObjectURL(urlVizor); urlVizor = null; } };
+  const eliberez = () => { libereazaUrl(); document.body.classList.remove("ex-plin-corp"); };
 
   // ---------- 1. Lista probelor ----------
   async function lista() {
@@ -423,7 +424,7 @@ export async function randeazaExamen(zona, tip) {
     const vizor = h("div", { class: "ex-vizor" });
     const panou = h("div", { class: "bd-panou" });
     const loc = h("div", { class: "ex-lucru" }, vizor, panou);
-    const golLucru = () => { eliberez(); curent = null; umple(vizor, h("p", { class: "mic", text: "Alege o lucrare din listă." })); umple(panou); desenLista(); };
+    const golLucru = () => { eliberez(); loc.classList.remove("ex-plin", "ex-plin-borderou"); curent = null; umple(vizor, h("p", { class: "mic", text: "Alege o lucrare din listă." })); umple(panou); desenLista(); };
     const stareText = (x) => x.nota_finala !== null && x.nota_finala !== undefined ? "Notă finală " + nz(x.nota_finala)
       : x.stare_mea === "finala" ? "Evaluată · " + nz(x.nota_mea) : x.stare_mea === "de_reanalizat" ? "De reanalizat" : "De evaluat";
     const desenLista = () => {
@@ -438,15 +439,21 @@ export async function randeazaExamen(zona, tip) {
       if (error) { eroare(error, "Lucrările nu au putut fi încărcate."); return false; }
       lista3 = data || []; desenLista(); return true;
     };
+    // Lucrarea se deschide pe tot ecranul, doar pagina; borderoul se deschide din butonul „Borderou”.
+    const capPlin = (x, ...butoane) => h("div", { class: "ex-vizor-cap" }, h("b", { text: "Lucrarea " + x.cod }), butoane,
+      h("button", { class: "btn mic", type: "button", onclick: () => loc.classList.toggle("ex-plin-borderou") }, "Borderou"),
+      h("button", { class: "btn neutru mic", type: "button", onclick: golLucru }, "Închide"));
     const deschide = (x) => {
       curent = x.cod; desenLista();
+      loc.classList.add("ex-plin"); document.body.classList.add("ex-plin-corp");
+      loc.classList.toggle("ex-plin-borderou", !!x.necesita_nr && !!x.prima_scanata && !x.fara_scan);
       if (x.necesita_nr) { poarta(x); return; }
       if (x.fara_scan) arataNescanat(x); else arataPdf(x);
       borderou(x);
     };
     // La lucrările secretizate numărul de pe foaie se scrie obligatoriu înainte de notare.
     const poarta = (x) => {
-      eliberez(); umple(panou);
+      libereazaUrl(); umple(panou);
       const nr = h("input", { type: "text", maxLength: 12, autocomplete: "off", placeholder: "Numărul lucrării", "aria-label": "Numărul lucrării" });
       const er = mesaj("", "");
       const ok = h("button", { class: "btn", type: "button", text: "Continuă" });
@@ -464,13 +471,13 @@ export async function randeazaExamen(zona, tip) {
       const formular = h("div", { class: "card bd-card" }, h("b", { text: "Numărul lucrării" }),
         h("p", { class: "mic", text: x.prima_scanata && !x.fara_scan ? "Prima pagină a lucrării este în fișier. Citește numărul de pe ea și scrie-l mai jos, ca să poți nota lucrarea." : "Prima pagină nu a fost scanată. Ia lucrarea de pe hârtie, găsește numărul de pe ea și scrie-l mai jos. Fără el nu poți nota lucrarea." }),
         er, nr, h("div", { class: "rand-btn" }, ok));
-      if (x.prima_scanata && !x.fara_scan) { arataPdf(x); umple(panou, formular); } else umple(vizor, formular);
+      if (x.prima_scanata && !x.fara_scan) { arataPdf(x); umple(panou, formular); } else umple(vizor, capPlin(x), h("div", { class: "ex-plin-card" }, formular));
       setTimeout(() => nr.focus(), 50);
     };
     const arataNescanat = (x) => {
-      eliberez();
-      umple(vizor, h("div", { class: "ex-vizor-cap" }, h("b", { text: "Lucrarea " + x.cod })),
-        h("div", { class: "card" }, h("p", { class: "bd-stare", text: "Lucrare nescanată" }),
+      libereazaUrl();
+      umple(vizor, capPlin(x),
+        h("div", { class: "card ex-plin-card" }, h("p", { class: "bd-stare", text: "Lucrare nescanată" }),
           h("p", { class: "mic", text: "Aceasta este lucrarea de pe hârtie cu numărul " + (x.nr_lucrare || "—") + ". O corectezi pe foaie și treci punctajul fiecărui item în borderou. Dacă lucrarea este scanată mai târziu, o vei vedea și aici, cu același cod." })));
     };
     const nescanataFereastra = () => {
@@ -496,16 +503,15 @@ export async function randeazaExamen(zona, tip) {
     };
 
     const arataPdf = async (x) => {
-      eliberez();
-      umple(vizor, h("p", { class: "mic", text: "Se încarcă lucrarea " + x.cod + "…" }));
+      libereazaUrl();
+      umple(vizor, capPlin(x), h("p", { class: "ex-plin-card mic", text: "Se încarcă lucrarea " + x.cod + "…" }));
       try {
         const r = await fetch(adresaFisier(x.cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
         if (curent !== x.cod) return;
         if (!r.ok) { umple(vizor, h("p", { class: "ex-atentie", text: await raspunsEroare(r) })); return; }
         urlVizor = URL.createObjectURL(await r.blob());
-        umple(vizor, h("div", { class: "ex-vizor-cap" }, h("b", { text: "Lucrarea " + x.cod }), h("a", { class: "btn neutru mic", href: urlVizor, target: "_blank", rel: "noopener", text: "Deschide separat" }),
-          h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(x) }, "Scanare necorespunzătoare")),
-          h("iframe", { class: "ex-pdf", src: urlVizor, title: "Lucrarea " + x.cod }));
+        umple(vizor, capPlin(x, h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(x) }, "Scanare necorespunzătoare")),
+          h("iframe", { class: "ex-pdf", src: urlVizor + "#toolbar=0&navpanes=0&view=FitH", title: "Lucrarea " + x.cod }));
       } catch (_) { umple(vizor, h("p", { class: "ex-atentie", text: "Lucrarea nu a putut fi încărcată. Verifică conexiunea." })); }
     };
     const marcheaza = (x) => {
