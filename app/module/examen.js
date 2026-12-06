@@ -1,10 +1,10 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData } from "../core.js?v=20261204g";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204g";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204g";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204g";
+import { db, h, umple, azi, fmtData } from "../core.js?v=20261204h";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204h";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204h";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204h";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -31,6 +31,21 @@ function incarcaPdfLib() {
     });
   }
   return promisiunePdf;
+}
+// ---------- Excel (șablon și import): biblioteca se încarcă doar când e nevoie ----------
+let promisiuneXlsx = null;
+function incarcaXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (!promisiuneXlsx) {
+    promisiuneXlsx = new Promise((ok, nu) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+      s.onload = () => (window.XLSX ? ok(window.XLSX) : nu(new Error("XLSX")));
+      s.onerror = () => { promisiuneXlsx = null; nu(new Error("XLSX")); };
+      document.head.append(s);
+    });
+  }
+  return promisiuneXlsx;
 }
 async function jeton() {
   const { data } = await db.auth.getSession();
@@ -456,8 +471,9 @@ export async function randeazaExamen(zona, tip) {
   async function tabElevi(p, zonaTab) {
     const lista2 = h("div", { class: "ev-lista" });
     const sClasa = h("select", { "aria-label": "Clasa elevilor adăugați" });
+    let clase = [];
     db.rpc("examen_clase_lista", { p_tip: tip }).then(({ data: cl }) => {
-      const clase = (cl || []).map((x) => x.clasa);
+      clase = (cl || []).map((x) => x.clasa);
       umple(sClasa, clase.length ? clase.map((c) => h("option", { value: c, text: c })) : [h("option", { value: "", text: "Nu există clase în orar" })]);
     });
     const nou = h("input", { type: "text", maxLength: 120, placeholder: "Nume și prenume", "aria-label": "Nume și prenume" });
@@ -470,7 +486,10 @@ export async function randeazaExamen(zona, tip) {
     nou.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); adaugaUnul(); } });
     umple(zonaTab, h("p", { class: "mic", text: "Toți elevii clasei " + p.clasa + ", din toate clasele, într-o singură listă alfabetică: din ea apare lista din sală a asistentului. Când adaugi elevi, alege mai întâi clasa lor." }),
       h("div", { class: "card ev-adauga" }, camp("Clasa elevilor pe care îi adaugi", sClasa), h("div", { class: "ev-adauga-r" }, nou, h("button", { class: "btn", type: "button", onclick: adaugaUnul }, svgIcon("plus", 18), "Adaugă")),
-        h("button", { class: "btn sec mic", type: "button", onclick: () => lipeste(p, sClasa.value, incarca) }, "Lipește lista din Excel")), lista2);
+        h("div", { class: "rand-btn" },
+          h("button", { class: "btn sec mic", type: "button", onclick: () => sablonExcel(clase) }, "Descarcă șablonul Excel"),
+          h("button", { class: "btn sec mic", type: "button", onclick: () => importaExcel(clase, incarca) }, "Importă din Excel"),
+          h("button", { class: "btn neutru mic", type: "button", onclick: () => lipeste(p, sClasa.value, incarca) }, "Lipește lista"))), lista2);
     async function incarca() {
       const { data: el, error: e } = await db.rpc("examen_elevi_nivel", { p_tip: tip });
       if (e) { eroare(e, "Lista elevilor nu a putut fi încărcată."); return; }
@@ -500,6 +519,84 @@ export async function randeazaExamen(zona, tip) {
       inchideFereastra(); dupa();
     });
     fereastra("Modifică numele", h("div", null, er, camp("Nume și prenume", inp), h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+  }
+  // ---- Șablon Excel și import (clasa + nume + prenume, mai multe clase într-un singur fișier) ----
+  const fara = (t) => String(t === null || t === undefined ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  async function sablonExcel(clase) {
+    let X;
+    try { X = await incarcaXlsx(); } catch (_) { eroare(null, "Biblioteca Excel nu a putut fi încărcată. Verifică conexiunea."); return; }
+    const wb = X.utils.book_new();
+    const ws = X.utils.aoa_to_sheet([["Clasa", "Nume", "Prenume"]]);
+    ws["!cols"] = [{ wch: 10 }, { wch: 28 }, { wch: 28 }];
+    X.utils.book_append_sheet(wb, ws, "Elevi");
+    const ins = [["Cum completezi"], ["1. În foaia „Elevi”, scrie câte un elev pe rând: clasa, numele și prenumele."], ["2. Clasa trebuie să fie una dintre clasele de mai jos, scrisă la fel."],
+      ["3. Nu șterge și nu schimba rândul cu titlurile (Clasa, Nume, Prenume)."], ["4. Salvează fișierul, apoi alege-l în platformă la „Importă din Excel”."], [""], ["Clase valide la " + titlu]]
+      .concat(clase.length ? clase.map((c) => [c]) : [["(în orar nu există încă clase pentru acest nivel)"]]);
+    const w2 = X.utils.aoa_to_sheet(ins);
+    w2["!cols"] = [{ wch: 90 }];
+    X.utils.book_append_sheet(wb, w2, "Instrucțiuni");
+    X.writeFile(wb, "sablon-elevi-" + (tip === "en" ? "evaluarea-nationala" : "bacalaureat") + ".xlsx");
+  }
+  function importaExcel(clase, dupa) {
+    const fisier = h("input", { type: "file", accept: ".xlsx,.xls,.csv", "aria-label": "Fișierul Excel completat" });
+    const rezumat = h("div", { class: "ex-rez" });
+    const er = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Importă elevii", disabled: true });
+    let grupuri = null, total = 0;
+    fisier.addEventListener("change", async () => {
+      grupuri = null; total = 0; ok.disabled = true; umple(rezumat); arataMesaj(er, "");
+      const f = fisier.files && fisier.files[0];
+      if (!f) return;
+      if (!clase.length) { arataMesaj(er, "În orar nu există încă clase pentru acest nivel."); return; }
+      if (f.size > 2 * 1024 * 1024) { arataMesaj(er, "Fișierul este prea mare. Folosește șablonul din platformă."); return; }
+      let X;
+      try { X = await incarcaXlsx(); } catch (_) { arataMesaj(er, "Biblioteca Excel nu a putut fi încărcată. Verifică conexiunea."); return; }
+      let rows, r0 = 0;
+      try {
+        const wb = X.read(await f.arrayBuffer(), { type: "array" });
+        const foaie = wb.Sheets[wb.SheetNames.find((n) => fara(n) === "elevi") || wb.SheetNames[0]];
+        r0 = foaie["!ref"] ? X.utils.decode_range(foaie["!ref"]).s.r : 0;
+        rows = X.utils.sheet_to_json(foaie, { header: 1, defval: "", blankrows: true });
+      } catch (_) { arataMesaj(er, "Fișierul nu a putut fi citit. Folosește șablonul descărcat din platformă."); return; }
+      const hi = rows.findIndex((r) => r.some((c) => fara(c) === "clasa") && r.some((c) => fara(c) === "nume"));
+      if (hi < 0) { arataMesaj(er, "Nu găsesc rândul cu titlurile Clasa, Nume, Prenume. Folosește șablonul descărcat din platformă."); return; }
+      const cap = rows[hi].map(fara), ic = cap.indexOf("clasa"), inu = cap.indexOf("nume"), ip = cap.indexOf("prenume");
+      const valide = new Map(clase.map((c) => [fara(c).replace(/\s+/g, ""), c]));
+      const g = new Map(), erori = [];
+      rows.slice(hi + 1).forEach((r, i) => {
+        const nr = r0 + hi + i + 2;
+        const cl = String(r[ic] === undefined ? "" : r[ic]).trim(), nm = String(r[inu] === undefined ? "" : r[inu]).trim(), pr = ip >= 0 ? String(r[ip] === undefined ? "" : r[ip]).trim() : "";
+        if (!cl && !nm && !pr) return;
+        const c = valide.get(fara(cl).replace(/\s+/g, ""));
+        const nume = (nm + " " + pr).replace(/\s+/g, " ").trim();
+        if (!c) { erori.push("Rândul " + nr + ": clasa „" + (cl || "goală") + "” nu este între clasele nivelului."); return; }
+        if (nume.length < 2) { erori.push("Rândul " + nr + ": lipsește numele."); return; }
+        if (!g.has(c)) g.set(c, []);
+        g.get(c).push(nume); total++;
+      });
+      if (erori.length) {
+        umple(rezumat, h("div", { class: "ex-atentie" }, h("b", { text: "Corectează fișierul și alege-l din nou:" }), erori.slice(0, 8).map((t) => h("div", { text: t })), erori.length > 8 ? h("div", { text: "… și încă " + (erori.length - 8) + "." }) : null),
+          h("p", { class: "mic", text: "Clase valide: " + clase.join(", ") + "." }));
+        return;
+      }
+      if (!total) { arataMesaj(er, "Nu am găsit elevi în fișier."); return; }
+      grupuri = g;
+      umple(rezumat, h("p", { class: "ex-ok", text: total + (total === 1 ? " elev găsit" : " elevi găsiți") + ": " + [...g].map(([c, l]) => c + " (" + l.length + ")").join(", ") + "." }));
+      ok.disabled = false;
+    });
+    ok.addEventListener("click", async () => {
+      if (!grupuri) return;
+      ok.disabled = true; let n = 0;
+      for (const [c, l] of grupuri) {
+        const { data, error: e } = await db.rpc("examen_elevi_adauga", { p_clasa: c, p_nume: l });
+        if (e) { arataMesaj(er, (e.message || "Elevii nu au putut fi adăugați.") + (n ? " Au fost adăugați " + n + " elevi din clasele anterioare." : "")); ok.disabled = false; dupa(); return; }
+        n += data || 0;
+      }
+      inchideFereastra(); dupa();
+      mesajOk(n + (n === 1 ? " elev adăugat." : " elevi adăugați.") + (n < total ? " Ceilalți erau deja în listă." : ""));
+    });
+    fereastra("Importă elevii din Excel", h("div", null, er, h("p", { class: "mic", text: "Descarcă șablonul, completează-l (clasa, numele, prenumele) și alege fișierul aici. Poți pune în același fișier toate clasele nivelului." }),
+      camp("Fișierul Excel completat", fisier), rezumat, h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
   }
   function parseazaNume(text) {
     return text.split(/\r?\n/).map((r) => r.split("\t").map((c) => c.trim()).filter((c) => c && !/^\d+[.)]?$/.test(c)).join(" ").replace(/^\d+[.)]\s+/, "").replace(/\s+/g, " ").trim()).filter((r) => r.length >= 2);
