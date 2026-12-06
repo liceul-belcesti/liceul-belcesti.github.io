@@ -1,11 +1,11 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate } from "../core.js?v=20261204m";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204m";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204m";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204m";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204m";
+import { db, h, umple, azi, fmtData, poate } from "../core.js?v=20261204n";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204n";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204n";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204n";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261204n";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -233,6 +233,12 @@ export async function randeazaExamen(zona, tip) {
     const inc = l.filter((x) => x.stare === "incarcat");
     const eticheta = (x) => x.stare === "incarcat" ? (x.fara_scan ? "Nescanată · evaluată pe hârtie" : x.scanare_marcata_la ? "Scanare de refăcut" : "Încărcată · " + x.pagini_scanate + " pagini scanate" + (x.incarcat_la ? " · " + dataOra(x.incarcat_la) : "")) : "Încărcare neterminată";
     const reincarca = () => tabSala(p, zonaTab);
+    const stergeLucrare = async (arg, eticheta) => {
+      if (!(await confirma("Ștergi lucrarea?", "Lucrarea " + eticheta + " dispare, împreună cu punctajele începute de evaluatori, și o poți încărca din nou. Dacă un evaluator a salvat deja nota, ștergerea nu se face. Fișierul scanat rămâne în stocare, dar nu mai este legat de nicio lucrare.", "Șterge", true))) return;
+      const { error: e } = await db.rpc("examen_lucrare_sterge", { p_proba: p.id, p_nr: arg.nr || null, p_elev: arg.elev || null });
+      if (e) { eroare(e, "Lucrarea nu a putut fi ștearsă."); return; }
+      mesajOk("Lucrarea a fost ștearsă."); reincarca();
+    };
     const zonaSala = h("div", null);
     const textElev = (e) => {
       if (e.absent) return "Absent";
@@ -258,8 +264,11 @@ export async function randeazaExamen(zona, tip) {
             if (ea) { c.checked = !c.checked; eroare(ea, "Nu s-a putut salva."); return; }
             e.absent = c.checked; desenSala();
           });
-          const buton = !sec && !e.absent && (e.stare !== "incarcat" || e.refacut)
-            ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { elev: e }, reincarca) }, e.stare === "incarcat" ? "Încarcă din nou" : "Încarcă lucrarea") : null;
+          const lucrare = !sec && e.stare === "incarcat";
+          const buton = sec ? null : h("span", { class: "ex-butoane" },
+            lucrare && e.completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(e.completa, "Lucrarea lui " + e.nume) }, "Previzualizează") : null,
+            !e.absent ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { elev: e, inlocuire: lucrare && !e.refacut }, reincarca) }, lucrare ? "Încarcă din nou" : "Încarcă lucrarea") : null,
+            lucrare ? h("button", { class: "btn neutru mic", type: "button", onclick: () => stergeLucrare({ elev: e.id }, "lui " + e.nume) }, "Șterge") : null);
           const absentEl = h("label", { class: "ex-bif" }, c, h("span", { text: "Absent" }));
           return h("div", { class: "ex-rep" + (sec ? "" : " ex-rep-l") }, h("span", { class: "mic", text: String(i + 1) }), h("span", { class: e.absent ? "ex-bar" : "", text: e.nume }), h("span", { class: "mic", text: e.clasa }),
             sec ? absentEl : h("div", { class: "ex-rep-act" }, h("span", { class: "ex-st ex-st-" + (e.stare || "neincarcat") + (e.refacut ? " ex-st-refacut" : ""), text: textElev(e) }), buton, absentEl));
@@ -279,19 +288,20 @@ export async function randeazaExamen(zona, tip) {
           h("span", { class: "ex-st ex-st-" + x.stare + (x.scanare_marcata_la ? " ex-st-refacut" : ""), text: eticheta(x) + (p.conducere && x.sala ? " · " + x.sala : "") + (p.conducere && sec && x.elev ? " · " + x.elev : "") }))),
         x.scanare_marcata_la ? h("p", { class: "ex-atentie", text: "Evaluatorul a marcat scanarea ca necorespunzătoare" + (x.scanare_motiv ? ": " + x.scanare_motiv : "") + ". Scanează din nou lucrarea și încarc-o." }) : null,
         h("div", { class: "ex-act" },
-          p.conducere && x.cheie_completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(x) }, "Vezi toate paginile") : null,
-          p.rol_asistent && sec && !faraSala && (x.stare !== "incarcat" || x.scanare_marcata_la || x.fara_scan) ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { nr: x.nr_lucrare }, reincarca) }, x.stare === "incarcat" && !x.fara_scan ? "Încarcă din nou" : x.fara_scan ? "Încarcă scanarea" : "Încarcă lucrarea") : null)))));
+          x.cheie_completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(x.cheie_completa, "Toate paginile · lucrarea nr. " + x.nr_lucrare) }, "Previzualizează") : null,
+          p.rol_asistent && sec && !faraSala ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { nr: x.nr_lucrare, inlocuire: x.stare === "incarcat" && !x.fara_scan && !x.scanare_marcata_la }, reincarca) }, x.stare === "incarcat" && !x.fara_scan ? "Încarcă din nou" : x.fara_scan ? "Încarcă scanarea" : "Încarcă lucrarea") : null,
+          x.stare === "incarcat" && !x.fara_scan && (p.conducere || (p.rol_asistent && !faraSala)) ? h("button", { class: "btn neutru mic", type: "button", onclick: () => stergeLucrare({ nr: x.nr_lucrare }, "nr. " + x.nr_lucrare) }, "Șterge") : null)))));
   }
 
-  // Administratorul vede fișierul întreg: pagina neagră de la scanner, prima pagină și răspunsurile.
-  async function arataComplet(x) {
+  // Previzualizare: fișierul întreg (pagina neagră de la scanner, prima pagină și răspunsurile) pentru conducere și pentru asistentul din sală.
+  async function arataComplet(cheie, titluF) {
     arataMesaj(msg, "Se deschide lucrarea…", "ok");
     try {
-      const r = await fetch(adresaFisier(x.cheie_completa), { headers: { "Authorization": "Bearer " + (await jeton()) } });
+      const r = await fetch(adresaFisier(cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
       if (!r.ok) { eroare(null, await raspunsEroare(r)); return; }
       const url = URL.createObjectURL(await r.blob());
       arataMesaj(msg, "");
-      fereastra("Toate paginile · lucrarea nr. " + x.nr_lucrare, h("div", null, h("iframe", { class: "ex-pdf", src: url, title: "Lucrarea " + x.nr_lucrare }),
+      fereastra(titluF, h("div", null, h("iframe", { class: "ex-pdf", src: url, title: titluF }),
         h("div", { class: "rand-btn" }, h("a", { class: "btn neutru mic", href: url, target: "_blank", rel: "noopener", text: "Deschide separat" }))));
     } catch (_) { eroare(null, "Lucrarea nu a putut fi încărcată. Verifică conexiunea."); }
   }
@@ -350,6 +360,10 @@ export async function randeazaExamen(zona, tip) {
         } else octetiCopie = octetiFull;
         if (octetiFull.length > MAX_MB * 1024 * 1024) { scrie("Fișierul depășește " + MAX_MB + " MB."); blocheaza(false); return; }
         scrie("Se încarcă lucrarea…", "ok");
+        if (ctx.inlocuire) {
+          const { error: ei } = await db.rpc("examen_lucrare_inlocuieste", { p_proba: p.id, p_nr: sec ? ctx.nr : null, p_elev: elev ? elev.id : null });
+          if (ei) { scrie(ei.message || "Lucrarea nu poate fi înlocuită."); blocheaza(false); return; }
+        }
         const { data: pr, error: e1 } = await db.rpc("examen_lucrare_pregateste", { p_proba: p.id, p_nr: sec ? nr : null, p_elev: elev ? elev.id : null });
         if (e1 || !pr) { scrie((e1 && e1.message) || "Încărcarea nu a putut fi pregătită."); blocheaza(false); return; }
         const e2 = await trimite(pr.completa, octetiFull);
@@ -365,7 +379,7 @@ export async function randeazaExamen(zona, tip) {
       scrie("Lucrarea nr. " + nr + " a fost încărcată. Poți încărca următoarea.", "ok");
       fisier.value = ""; pagini.value = ""; nrIn.value = ""; blocheaza(false); nrIn.focus();
     });
-    const titluF = elev ? "Încarcă lucrarea · " + elev.nume : ctx.nr ? "Încarcă · lucrarea nr. " + ctx.nr : "Încarcă o lucrare";
+    const titluF = elev ? "Încarcă lucrarea · " + elev.nume : ctx.nr ? (ctx.inlocuire ? "Înlocuiește scanarea · lucrarea nr. " : "Încarcă · lucrarea nr. ") + ctx.nr : "Încarcă o lucrare";
     fereastra(titluF, h("div", null, er,
       h("p", { class: "mic", text: sec
         ? "Colțul cu numele este sigilat, deci scrii doar numărul de pe foaie. Scanează lucrarea ca pe o broșură. Platforma păstrează fișierul întreg pentru conducere; evaluatorii primesc doar o copie fără pagina neagră de la scanner, cu prima pagină vizibilă numai dacă este în fișier."
@@ -1007,7 +1021,7 @@ export async function randeazaExamen(zona, tip) {
       nou.value = ""; arataMesaj(msg, ""); incarca(); nou.focus();
     };
     nou.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); adaugaUnul(); } });
-    umple(zonaTab, h("p", { class: "mic", text: "Toți elevii clasei " + p.clasa + ", din toate clasele. Asistenții văd doar elevii din sala lor (îi repartizezi în fila Săli), nu lista completă. Lucrările se încarcă după numărul de pe foaie, iar numele se leagă de lucrări abia la final, la decodificare (fila Rezultate). Când adaugi elevi, alege mai întâi clasa lor." }),
+    umple(zonaTab, h("p", { class: "mic", text: "Toți elevii clasei " + p.clasa + ", din toate clasele. Asistenții văd doar elevii din sala lor (îi repartizezi în fila Săli), nu lista completă. " + (p.secretizate === false ? "Lucrările se încarcă în dreptul fiecărui elev, din lista sălii lui." : "Lucrările se încarcă după numărul de pe foaie, iar numele se leagă de lucrări abia la final, la decodificare (fila Rezultate).") + " Când adaugi elevi, alege mai întâi clasa lor." }),
       h("div", { class: "card ev-adauga" }, camp("Clasa elevilor pe care îi adaugi", sClasa), h("div", { class: "ev-adauga-r" }, nou, h("button", { class: "btn", type: "button", onclick: adaugaUnul }, svgIcon("plus", 18), "Adaugă")),
         h("div", { class: "rand-btn" },
           h("button", { class: "btn sec mic", type: "button", onclick: () => sablonExcel(clase) }, "Descarcă șablonul Excel"),

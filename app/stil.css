@@ -696,3 +696,4 @@ a { color:var(--accent-text); }
 .ex-rep-act { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; }
 .ex-rep-act .ex-bif { margin:0; }
 @media (max-width:760px) { .ex-rep-l { grid-template-columns:28px minmax(0,1fr) auto; } .ex-rep-l > :nth-child(4) { grid-column:1 / -1; justify-content:flex-start; } }
+.ex-butoane { display:inline-flex; flex-wrap:wrap; gap:6px; }
