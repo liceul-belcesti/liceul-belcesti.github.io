@@ -77,7 +77,8 @@ export function moduleleMele(roluri) {
   roluri.forEach((r) => (r === "administrator" ? Object.keys(MODULE) : PE_ROL[r] || []).forEach((k) => set.add(k)));
   if (!set.size) set.add("anunturi");
   // Evaluarea Națională și Bacalaureatul: doar profesorii de matematică, română și geografie sau cei desemnați la o probă (calculat la intrare)
-  if (stare.examen && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
+  const gest = roluri.some((r) => ["administrator", "director", "director_adjunct"].includes(r));
+  if ((gest ? stare.examen : stare.examenProf) && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
   return ORDINE.filter((k) => set.has(k) && MODULE[k]);
 }
 export function titluModul(id, roluri) {
@@ -94,10 +95,11 @@ export function descriereModul(id, roluri) {
 }
 
 // ---------- Starea utilizatorului curent ----------
-export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, total: 0 } };
+export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, total: 0 } };
 export const rolurileVazute = () => (stare.rolActiv && stare.roluri.includes(stare.rolActiv) ? [stare.rolActiv] : stare.roluri);
 export const modulePentruVedere = () => moduleleMele(rolurileVazute());
-export const poate = (...roluri) => roluri.some((r) => stare.roluri.includes(r));
+// „Poate” urmează rolul ales la „Vezi platforma ca”; drepturile reale ale contului rămân verificate în baza de date.
+export const poate = (...roluri) => { const v = rolurileVazute(); return roluri.some((r) => v.includes(r)); };
 
 // ---------- Notificări (clopoțel, insigne) ----------
 let ruleaza = false, dinNou = false;
@@ -109,7 +111,7 @@ export async function actualizeazaNotificari() {
 }
 async function incarcaNotificari() {
   if (!stare.id) return;
-  const m = moduleleMele(stare.roluri), a = azi();
+  const m = moduleleMele(rolurileVazute()), a = azi();
   const decide = poate("administrator", "director", "director_adjunct") && m.includes("cereri");
   const areCereri = m.includes("cereri"), areDoc = m.includes("documente"), areAnunturi = m.includes("anunturi");
   const gestUtil = poate("administrator", "director", "director_adjunct");

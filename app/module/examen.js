@@ -1,10 +1,10 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData } from "../core.js?v=20261204i";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204i";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261204i";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261204i";
+import { db, h, umple, azi, fmtData, poate } from "../core.js?v=20261204j";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204j";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261204j";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261204j";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -107,7 +107,10 @@ export async function randeazaExamen(zona, tip) {
     umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
     const { data, error } = await db.rpc("examen_probe_lista", { p_tip: tip });
     if (error) { umple(corp); eroare(error, "Probele nu au putut fi încărcate. Încearcă din nou."); return; }
-    const conducere = (data || []).some((p) => p.conducere) || await esteConducere();
+    const vedeGest = poate("administrator", "director", "director_adjunct");
+    (data || []).forEach((p) => { p.conducere = p.conducere && vedeGest; });
+    if (!vedeGest) for (let i = (data || []).length - 1; i >= 0; i--) if (!data[i].rol_evaluator && !data[i].rol_asistent) data.splice(i, 1);
+    const conducere = (data || []).some((p) => p.conducere) || (vedeGest && await esteConducere());
     const acte = conducere ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: probaNoua }, svgIcon("plus", 18), "Probă nouă")) : null;
     umple(corp, acte, !data || !data.length
       ? h("div", { class: "card" }, h("p", { text: conducere ? "Nu există încă nicio probă. Creează prima probă și alege evaluatorii și asistenții." : "Nu ești desemnat evaluator sau asistent la nicio probă." }))
@@ -188,12 +191,14 @@ export async function randeazaExamen(zona, tip) {
     umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
     const { data: rr, error: er } = await db.rpc("examen_proba_citeste", { p_id: id });
     const p = rr && rr[0];
+    if (p) p.conducere = p.conducere && poate("administrator", "director", "director_adjunct");
     if (er || !p) { umple(corp, inapoi(titlu, lista)); arataMesaj(msg, "Proba nu a putut fi încărcată."); return; }
     const taburi = [];
     if (p.rol_asistent || p.conducere) taburi.push(["sala", "Sala"]);
     if (p.rol_evaluator) taburi.push(["lucrari", "Lucrări de evaluat"]);
     if (p.rol_evaluator || p.conducere) taburi.push(["barem", "Barem"], ["rezultate", "Rezultate"]);
     if (p.conducere) taburi.push(["elevi", "Elevii"], ["organizare", "Organizare"]);
+    if (!taburi.length) { umple(corp, inapoi(titlu, lista)); arataMesaj(msg, "Cu rolul ales la „Vezi platforma ca” nu ai acces la această probă."); return; }
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs", role: "tablist" });
     const alege = (t) => {
