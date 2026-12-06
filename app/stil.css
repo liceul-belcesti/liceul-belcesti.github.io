@@ -746,3 +746,4 @@ body.ex-plin-corp { overflow:hidden; }
 .rn-tab .rn-nota { font-weight:700; }
 .rn-tab .rn-lipsa { text-align:left; font-style:italic; color:var(--muted); }
 .rn-tab .rn-medie td { font-weight:700; background:var(--bg); }
+.ex-previz { margin:0 0 10px; padding:8px 10px; border-radius:var(--r-ctl); background:var(--bg); font-size:.9rem; }
