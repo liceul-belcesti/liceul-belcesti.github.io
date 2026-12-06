@@ -1,8 +1,8 @@
 // Evaluare: clasele și disciplinele profesorului, lucrările (cu barem după modelele oficiale),
 // lista elevilor clasei și codurile de secretizare (4 cifre) cu tabelul cod–nume sigilat.
 // Corectarea pe cod (borderoul), decodificarea cu acordul directorului și încărcarea lucrărilor urmează în pașii următori.
-import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261204f";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204f";
+import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261204g";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261204g";
 
 const ETICHETA_SABLON = { en: "Evaluare Națională", bac: "Bacalaureat", nou: "Șablon nou" };
 const SABLOANE = [
@@ -68,6 +68,46 @@ function tipareste(html, css) {
   setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { /* tipărirea blocată */ } setTimeout(() => f.remove(), 60000); }, 300);
 }
 const SCOALA = "Liceul Tehnologic „Victor Mihăilescu Craiu” Belcești";
+
+export function editorBarem(b, pas) {
+    const zona = h("div", { class: "ev-subiecte" });
+    const total = h("p", { class: "ev-total" });
+    const sumaSj = (sj) => sj.itemi.reduce((u, x) => u + (Number(x.puncte) || 0), 0);
+    const suma = () => b.subiecte.reduce((t, sj) => t + sumaSj(sj), 0) + (Number(b.oficiu) || 0);
+    const actTotal = () => { const t = suma(); total.textContent = "Total: " + nrz(t) + " puncte" + (t === 100 ? " · nota = total ÷ 10" : " (de obicei 100)"); total.classList.toggle("alt", t !== 100); };
+    const numar = (v, f, cls) => { const i = h("input", { type: "number", min: 0, max: 100, step: pas, value: v, class: cls || "", inputMode: "decimal" }); i.addEventListener("input", () => { f(i.value === "" ? 0 : Number(i.value)); actTotal(); }); return i; };
+    const deseneaza = () => {
+      umple(zona, b.subiecte.map((sj, si) => {
+        const sub = h("span", { class: "ev-sj-sum" });
+        const act = () => { sub.textContent = nrz(sumaSj(sj)) + " p"; };
+        const nm = h("input", { type: "text", maxLength: 60, value: sj.nume, "aria-label": "Numele subiectului" }); nm.addEventListener("input", () => { sj.nume = nm.value; });
+        const card = h("div", { class: "card ev-sj" },
+          h("div", { class: "ev-sj-t" }, nm, sub, h("button", { class: "btn text mic", type: "button", onclick: async () => {
+            if (!(await confirma("Ștergi subiectul?", "„" + sj.nume + "” se șterge cu toți itemii.", "Șterge", true))) return;
+            b.subiecte.splice(si, 1); deseneaza(); actTotal();
+          }, title: "Șterge subiectul" }, "Șterge")),
+          h("div", { class: "ev-it ev-it-cap" }, h("span", { text: "Item" }), h("span", { text: "Puncte" }), h("span", { text: "Tip" }), h("span", { text: "Răspuns corect" }), h("span")),
+          sj.itemi.map((x, ii) => {
+            const nmI = h("input", { type: "text", maxLength: 60, value: x.nume || String(ii + 1), "aria-label": "Numele itemului" }); nmI.addEventListener("input", () => { x.nume = nmI.value; });
+            const tip = h("select", { "aria-label": "Tipul itemului" }, [["rezolvare", "Rezolvare"], ["grila", "Grilă"]].map(([k, t]) => h("option", { value: k, text: t })));
+            tip.value = x.tip;
+            const rasp = h("input", { type: "text", maxLength: 3, value: x.raspuns || "", placeholder: "a, b, c, d…", "aria-label": "Răspunsul corect" });
+            rasp.addEventListener("input", () => { x.raspuns = rasp.value.trim(); });
+            rasp.disabled = x.tip !== "grila";
+            tip.addEventListener("change", () => { x.tip = tip.value; rasp.disabled = x.tip !== "grila"; if (rasp.disabled) { rasp.value = ""; x.raspuns = ""; } });
+            return h("div", { class: "ev-it" }, nmI, numar(x.puncte, (v) => { x.puncte = v; act(); }, "ev-pct"), tip, rasp,
+              h("button", { class: "btn text mic", type: "button", "aria-label": "Șterge itemul " + (x.nume || ii + 1), onclick: () => { sj.itemi.splice(ii, 1); deseneaza(); actTotal(); } }, svgIcon("inchide", 16)));
+          }),
+          h("button", { class: "btn sec mic", type: "button", onclick: () => { const u = sj.itemi[sj.itemi.length - 1]; sj.itemi.push({ nume: String(sj.itemi.length + 1), puncte: u ? u.puncte : 5, tip: u ? u.tip : "rezolvare", raspuns: "" }); deseneaza(); actTotal(); } }, svgIcon("plus", 16), "Item"));
+        act();
+        return card;
+      }),
+      h("button", { class: "btn sec mic", type: "button", onclick: () => { if (b.subiecte.length >= 10) return; b.subiecte.push({ nume: "Subiectul " + (b.subiecte.length + 1), itemi: [{ nume: "1", puncte: 5, tip: "rezolvare", raspuns: "" }] }); deseneaza(); actTotal(); } }, svgIcon("plus", 16), "Subiect nou"),
+      h("div", { class: "ev-of" }, h("span", { text: "Puncte din oficiu" }), numar(b.oficiu, (v) => { b.oficiu = v; })));
+    };
+    deseneaza(); actTotal();
+    return { zona, total };
+}
 
 export async function randeaza(zona) {
   const msg = mesaj("", "");
@@ -258,42 +298,7 @@ export async function randeaza(zona) {
     const nou = !l.barem;
     const b = l.barem ? JSON.parse(JSON.stringify(l.barem)) : baremSablon(l.sablon, l.disciplina);
     const pas = l.sablon === "nou" ? "0.5" : "1";
-    const zona = h("div", { class: "ev-subiecte" });
-    const total = h("p", { class: "ev-total" });
-    const sumaSj = (sj) => sj.itemi.reduce((u, x) => u + (Number(x.puncte) || 0), 0);
-    const suma = () => b.subiecte.reduce((t, sj) => t + sumaSj(sj), 0) + (Number(b.oficiu) || 0);
-    const actTotal = () => { const t = suma(); total.textContent = "Total: " + nrz(t) + " puncte" + (t === 100 ? " · nota = total ÷ 10" : " (de obicei 100)"); total.classList.toggle("alt", t !== 100); };
-    const numar = (v, f, cls) => { const i = h("input", { type: "number", min: 0, max: 100, step: pas, value: v, class: cls || "", inputMode: "decimal" }); i.addEventListener("input", () => { f(i.value === "" ? 0 : Number(i.value)); actTotal(); }); return i; };
-    const deseneaza = () => {
-      umple(zona, b.subiecte.map((sj, si) => {
-        const sub = h("span", { class: "ev-sj-sum" });
-        const act = () => { sub.textContent = nrz(sumaSj(sj)) + " p"; };
-        const nm = h("input", { type: "text", maxLength: 60, value: sj.nume, "aria-label": "Numele subiectului" }); nm.addEventListener("input", () => { sj.nume = nm.value; });
-        const card = h("div", { class: "card ev-sj" },
-          h("div", { class: "ev-sj-t" }, nm, sub, h("button", { class: "btn text mic", type: "button", onclick: async () => {
-            if (!(await confirma("Ștergi subiectul?", "„" + sj.nume + "” se șterge cu toți itemii.", "Șterge", true))) return;
-            b.subiecte.splice(si, 1); deseneaza(); actTotal();
-          }, title: "Șterge subiectul" }, "Șterge")),
-          h("div", { class: "ev-it ev-it-cap" }, h("span", { text: "Item" }), h("span", { text: "Puncte" }), h("span", { text: "Tip" }), h("span", { text: "Răspuns corect" }), h("span")),
-          sj.itemi.map((x, ii) => {
-            const nmI = h("input", { type: "text", maxLength: 60, value: x.nume || String(ii + 1), "aria-label": "Numele itemului" }); nmI.addEventListener("input", () => { x.nume = nmI.value; });
-            const tip = h("select", { "aria-label": "Tipul itemului" }, [["rezolvare", "Rezolvare"], ["grila", "Grilă"]].map(([k, t]) => h("option", { value: k, text: t })));
-            tip.value = x.tip;
-            const rasp = h("input", { type: "text", maxLength: 3, value: x.raspuns || "", placeholder: "a, b, c, d…", "aria-label": "Răspunsul corect" });
-            rasp.addEventListener("input", () => { x.raspuns = rasp.value.trim(); });
-            rasp.disabled = x.tip !== "grila";
-            tip.addEventListener("change", () => { x.tip = tip.value; rasp.disabled = x.tip !== "grila"; if (rasp.disabled) { rasp.value = ""; x.raspuns = ""; } });
-            return h("div", { class: "ev-it" }, nmI, numar(x.puncte, (v) => { x.puncte = v; act(); }, "ev-pct"), tip, rasp,
-              h("button", { class: "btn text mic", type: "button", "aria-label": "Șterge itemul " + (x.nume || ii + 1), onclick: () => { sj.itemi.splice(ii, 1); deseneaza(); actTotal(); } }, svgIcon("inchide", 16)));
-          }),
-          h("button", { class: "btn sec mic", type: "button", onclick: () => { const u = sj.itemi[sj.itemi.length - 1]; sj.itemi.push({ nume: String(sj.itemi.length + 1), puncte: u ? u.puncte : 5, tip: u ? u.tip : "rezolvare", raspuns: "" }); deseneaza(); actTotal(); } }, svgIcon("plus", 16), "Item"));
-        act();
-        return card;
-      }),
-      h("button", { class: "btn sec mic", type: "button", onclick: () => { if (b.subiecte.length >= 10) return; b.subiecte.push({ nume: "Subiectul " + (b.subiecte.length + 1), itemi: [{ nume: "1", puncte: 5, tip: "rezolvare", raspuns: "" }] }); deseneaza(); actTotal(); } }, svgIcon("plus", 16), "Subiect nou"),
-      h("div", { class: "ev-of" }, h("span", { text: "Puncte din oficiu" }), numar(b.oficiu, (v) => { b.oficiu = v; })));
-    };
-    deseneaza(); actTotal();
+    const { zona, total } = editorBarem(b, pas);
     const salv = h("button", { class: "btn", type: "button", text: "Salvează baremul" });
     salv.addEventListener("click", async () => {
       if (!b.subiecte.length) { arataMesaj(msg, "Adaugă cel puțin un subiect."); return; }

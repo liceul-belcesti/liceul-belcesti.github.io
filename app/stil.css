@@ -639,3 +639,31 @@ a { color:var(--accent-text); }
 .aj-gol { color:var(--muted); font-size:.92rem; margin:0; }
 .aj-form { display:flex; gap:8px; align-items:flex-end; }
 .aj-form textarea { flex:1; min-height:48px; max-height:120px; resize:vertical; padding:10px 12px; font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:var(--r-ctl); }
+
+/* ---- Borderou de corectare (Evaluarea Națională / Bacalaureat) ---- */
+.ex-doua { grid-template-columns:230px minmax(0,1fr); }
+.ex-cod { flex-wrap:wrap; }
+.ex-cod.activ { border-color:var(--accent); background:var(--accent-soft); }
+.ex-cod-s { flex-basis:100%; }
+.bd-sec { margin:8px 0 2px; font-weight:800; font-size:.85rem; color:var(--accent-text); }
+.ex-lucru { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:14px; align-items:start; }
+.bd-panou { min-width:0; }
+.bd-card { display:grid; gap:8px; }
+.bd-cap { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.bd-nota { display:flex; align-items:baseline; gap:8px; }
+.bd-nota b { font-size:1.3rem; }
+.bd-stare { margin:0; padding:8px 10px; border-radius:var(--r-ctl); background:var(--info-soft); font-size:.9rem; font-weight:700; }
+.bd-stare.ok { background:var(--accent-soft); }
+.bd-stare.alt { background:#fdecea; color:#7a1c14; }
+.bd-itemi { display:grid; gap:4px; max-height:56vh; overflow:auto; padding-right:4px; }
+.bd-sj { margin:8px 0 2px; font-weight:800; font-size:.85rem; }
+.bd-rand { display:grid; gap:2px; }
+.bd-et { display:grid; grid-template-columns:minmax(0,1fr) auto 84px; align-items:center; gap:8px; }
+.bd-in { min-width:0; width:100%; min-height:40px; padding:4px 10px; border:1.5px solid var(--line); border-radius:var(--r-ctl); background:var(--card); font-size:1rem; text-align:center; }
+.bd-in.bd-gresit { border-color:var(--err); background:#fdecea; }
+.bd-msg { font-size:.82rem; color:var(--err); }
+.bd-salvat { min-height:1.2em; font-size:.82rem; color:var(--accent-text); }
+.bd-tab { display:grid; gap:2px; }
+.bd-tr { display:grid; grid-template-columns:32px minmax(0,1fr) 70px 90px 130px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
+@media (max-width:1100px) { .ex-lucru { grid-template-columns:minmax(0,1fr); } .bd-panou { order:-1; } }
+@media (max-width:760px) { .ex-doua { grid-template-columns:minmax(0,1fr); } .bd-tr { grid-template-columns:28px minmax(0,1fr) 56px 120px; } .bd-tr span:nth-child(4) { display:none; } }
