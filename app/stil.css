@@ -673,3 +673,15 @@ a { color:var(--accent-text); }
 .bd-tr.bd-tl { grid-template-columns:80px 90px 60px minmax(0,1fr); }
 .bd-sel { min-width:0; width:100%; min-height:40px; padding:4px 10px; border:1.5px solid var(--line); border-radius:var(--r-ctl); background:var(--card); font-size:.92rem; }
 @media (max-width:760px) { .bd-tr.bd-tl { grid-template-columns:64px 70px minmax(0,1fr); } .bd-tr.bd-tl span:nth-child(3) { display:none; } }
+
+/* ---- Instrucțiuni și progres (Evaluare) ---- */
+.ex-instr { display:grid; gap:12px; }
+.ex-instr-s h3 { margin:0 0 6px; font-size:1rem; }
+.ex-instr-s ol, .ex-instr-s ul { margin:0; padding-left:20px; display:grid; gap:8px; }
+.ex-instr-s li { line-height:1.4; }
+.ex-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; }
+.ex-stat { display:grid; gap:2px; padding:10px 12px; border-radius:var(--r-ctl); background:var(--info-soft); }
+.ex-stat b { font-size:1.3rem; }
+.ex-prog { display:grid; grid-template-columns:70px 90px minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); }
+.ex-prog .btn { grid-column:1 / -1; justify-self:start; }
+@media (max-width:760px) { .ex-prog { grid-template-columns:60px minmax(0,1fr); } .ex-prog > :nth-child(3), .ex-prog > :nth-child(4) { grid-column:1 / -1; } }
