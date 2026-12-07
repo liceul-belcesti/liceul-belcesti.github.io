@@ -819,3 +819,13 @@ body.ex-plin-corp { overflow:hidden; }
 .ex-cr-alt { border-left-color:var(--err); }
 .ex-cr-final { border-left-color:var(--ok); }
 @media (max-width:760px) { .ex-cr { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .ex-cr-cap { display:none; } .ex-cr-stadiu { grid-column:1 / -1; } }
+
+/* ---- Lista lucrărilor de evaluat: pe tot ecranul, pe 4 coloane, fără derulare interioară (7 dec 2026) ---- */
+.ex-doua.ex-lista4 { grid-template-columns:minmax(0,1fr); }
+.ex-lista4 .ex-coduri { grid-template-columns:repeat(4,minmax(0,1fr)); max-height:none; overflow:visible; align-items:stretch; }
+.ex-lista4 .ex-coduri > p { grid-column:1 / -1; }
+.ex-lista4 .ex-cod { grid-template-columns:34px minmax(0,1fr); }
+.ex-lista4 .ex-cod-sag { display:none; }
+.ex-lucru.ex-ascuns { display:none; }
+@media (max-width:900px) { .ex-lista4 .ex-coduri { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:640px) { .ex-lista4 .ex-coduri { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207d";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207d";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207d";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207d";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207d";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207d";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207d";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207e";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207e";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207e";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207e";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207e";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207e";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207e";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -560,7 +560,7 @@ export async function randeazaExamen(zona, tip) {
     const loc = h("div", { class: "ex-lucru" }, bara, vizor, panou);
     const indicator = h("span", { class: "ex-bara-mij", "aria-live": "polite", text: "" });
     let barStare = { x: null, extra: [], extraBord: [], trimite: null, etichete: [] };
-    const golLucru = () => { eliberez(); loc.classList.remove("ex-plin"); umple(bara); curent = null; umple(vizor, h("p", { class: "mic", text: "Alege o lucrare din listă." })); umple(panou); desenLista(); };
+    const golLucru = () => { eliberez(); loc.classList.remove("ex-plin"); loc.classList.add("ex-ascuns"); umple(bara); curent = null; umple(vizor); umple(panou); desenLista(); };
     const stareText = (x) => x.nota_finala !== null && x.nota_finala !== undefined ? "Notă finală " + nz(x.nota_finala)
       : x.stare_mea === "finala" ? "Trimisă · " + nz(x.nota_mea) : x.de_reverificat ? "De reverificat" : x.stare_mea === "de_reanalizat" ? "De reanalizat" : "De evaluat";
     const desenLista = () => {
@@ -595,7 +595,7 @@ export async function randeazaExamen(zona, tip) {
     const deschide = (x) => {
       curent = x.cod; desenLista();
       barStare = { x, extra: [], extraBord: [], trimite: null, etichete: [] }; indicator.textContent = ""; indicator.classList.remove("gresit"); deseneazaBara();
-      loc.classList.add("ex-plin"); document.body.classList.add("ex-plin-corp");
+      loc.classList.remove("ex-ascuns"); loc.classList.add("ex-plin"); document.body.classList.add("ex-plin-corp");
       if (x.necesita_nr) { poarta(x); return; }
       if (x.fara_scan) arataNescanat(x); else arataPdf(x);
       borderou(x);
@@ -817,12 +817,12 @@ export async function randeazaExamen(zona, tip) {
       h("div", { class: "rand-btn" }, p.secretizate === false ? null : h("button", { class: "btn neutru mic", type: "button", onclick: nescanataFereastra }, "Evaluez o lucrare nescanată"),
         h("button", { class: "btn neutru mic", type: "button", onclick: () => tiparesteCentralizator(p, lista3, evEu) }, "Tipărește borderoul centralizator"),
         h("button", { class: "btn neutru mic", type: "button", onclick: () => tiparesteAdeverintaMea(p) }, "Tipărește adeverința")),
-      h("div", { class: "ex-doua" }, coloana, loc));
+      h("div", { class: "ex-doua ex-lista4" }, coloana, loc));
     umple(vizor, h("p", { class: "mic", text: "Se încarcă…" }));
     if (!(await reincarcaLista())) { umple(zonaTab); return; }
     if (!lista3.length && p.secretizate === false) { umple(zonaTab, h("div", { class: "card" }, h("p", { text: "Nu a fost încărcată încă nicio lucrare." }))); return; }
     golLucru();
-    if (!lista3.length) umple(vizor, h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare. Dacă ai lucrări pe hârtie nescanate, folosește butonul de mai sus." }));
+    if (!lista3.length) { loc.classList.remove("ex-ascuns"); umple(vizor, h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare. Dacă ai lucrări pe hârtie nescanate, folosește butonul de mai sus." })); }
   }
 
   // ----- Instrucțiuni (pe roluri) -----
