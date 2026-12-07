@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207j";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207j";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207j";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207j";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207j";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207j";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207j";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207k";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207k";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207k";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207k";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207k";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207k";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207k";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1325,7 +1325,7 @@ export async function randeazaExamen(zona, tip) {
     const clase = [...new Set(elevi.map((e) => e.clasa))].sort(ro);
     const fClasa = h("select", { "aria-label": "Arată elevii clasei" }, [h("option", { value: "", text: "Toate clasele" })].concat(clase.map((c) => h("option", { value: c, text: c }))));
     const fDoar = h("input", { type: "checkbox" });
-    const actualizeazaInfo = () => { const n = norepartizati(); info.textContent = (elevi.length - n) + " din " + elevi.length + " elevi sunt repartizați" + (n ? " · " + n + " fără sală" : " · toți au sală"); };
+    const actualizeazaInfo = () => { const n = norepartizati(); const na = elevi.filter((e) => e.absent).length; info.textContent = (elevi.length - n) + " din " + elevi.length + " elevi sunt repartizați" + (n ? " · " + n + " fără sală" : " · toți au sală") + " · " + na + (na === 1 ? " absent" : " absenți"); };
     function deseneazaLista() {
       const v = elevi.filter((e) => (!fClasa.value || e.clasa === fClasa.value) && (!fDoar.checked || !e.sala_id));
       umple(zonaLista, v.length ? h("div", { class: "bd-tab" }, v.map((e, i) => {
@@ -1333,10 +1333,16 @@ export async function randeazaExamen(zona, tip) {
         sel.addEventListener("change", async () => {
           const { error: ee } = await db.rpc("examen_sala_repartizeaza", { p_proba: p.id, p_alocari: [{ elev: e.elev_id, sala: sel.value || null }] });
           if (ee) { eroare(ee, "Repartizarea nu a putut fi salvată."); sel.value = e.sala_id || ""; return; }
-          if (e.sala_id !== (sel.value || null)) e.absent = false;
+          if (e.sala_id && e.sala_id !== (sel.value || null)) e.absent = false;
           e.sala_id = sel.value || null; actualizeazaInfo(); deseneazaSali();
         });
-        return h("div", { class: "ex-rep" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { text: e.nume }), h("span", { class: "mic", text: e.clasa }), sel);
+        const abs = h("input", { type: "checkbox", checked: !!e.absent, "aria-label": "Absent: " + e.nume });
+        abs.addEventListener("change", async () => {
+          const { error: ea } = await db.rpc("examen_absent_seteaza", { p_proba: p.id, p_elev: e.elev_id, p_absent: abs.checked });
+          if (ea) { abs.checked = !abs.checked; eroare(ea, "Absența nu a putut fi salvată."); return; }
+          e.absent = abs.checked; actualizeazaInfo(); deseneazaSali(); deseneazaLista();
+        });
+        return h("div", { class: "ex-rep ex-rep-abs" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { class: e.absent ? "ex-bar" : "", text: e.nume }), h("span", { class: "mic", text: e.clasa }), sel, h("label", { class: "ex-bif" }, abs, h("span", { text: "Absent" })));
       })) : h("p", { class: "mic", text: elevi.length ? "Niciun elev de arătat cu filtrul ales." : "Lista elevilor este goală. Completeaz-o mai întâi în fila Elevii." }));
     }
     fClasa.addEventListener("change", deseneazaLista); fDoar.addEventListener("change", deseneazaLista);
