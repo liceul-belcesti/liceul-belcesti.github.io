@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207f";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207f";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207f";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207f";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207f";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207f";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207f";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207g";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207g";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207g";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207g";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207g";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207g";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207g";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -104,13 +104,92 @@ function tiparesteBorderou(p, cod, itemi, intrari, nota, ev) {
     "<table><tr><th>Item</th><th class=\"n\">Tip</th><th class=\"n\">Răspuns</th><th class=\"n\">Puncte</th></tr>" + corp + "</table>" +
     "<div class=\"sem\"><div>Evaluator" + (ev && ev.nr ? " " + ev.nr : "") + ": <b>" + esc(ev && ev.nume || "") + "</b></div><div>Semnătura: ____________________</div></div>", CSS_BORDEROU);
 }
-// Borderoul centralizator al evaluatorului: toate lucrările lui trimise, cu notele.
-function tiparesteCentralizator(p, lucrari, ev) {
-  const trimise = lucrari.filter((x) => x.stare_mea === "finala").slice().sort((a, b) => ro(a.cod, b.cod));
-  const randuri = trimise.map((x, i) => "<tr><td class=\"n\">" + (i + 1) + "</td><td class=\"n\">" + esc(x.cod) + "</td><td class=\"n\">" + nz(x.nota_mea) + "</td><td></td></tr>").join("");
-  tipareste2("Borderou centralizator", antetBorderou() + "<h1>BORDEROU CENTRALIZATOR</h1><p class=\"meta\">" + esc(p.titlu) + " · " + esc(fmtData(p.data_proba)) + " · clasa " + esc(p.clasa) + " · " + esc(p.disciplina) + "<br>Evaluator" + (ev && ev.nr ? " " + ev.nr : "") + ": <b>" + esc(ev && ev.nume || "") + "</b></p>" +
-    "<table><tr><th class=\"n\">Nr. crt.</th><th class=\"n\">Codul lucrării</th><th class=\"n\">Nota acordată</th><th>Observații</th></tr>" + (randuri || "<tr><td colspan=\"4\">Nicio lucrare trimisă.</td></tr>") + "</table>" +
-    "<p>Total lucrări evaluate: <b>" + trimise.length + "</b></p><div class=\"sem\"><div>Data: ____ / ____ / ________</div><div>Evaluator: " + esc(ev && ev.nume || "") + "<br><br>Semnătura: ____________________</div></div>", CSS_BORDEROU);
+// ---- Borderoul de notare ca la minister: un rând pe lucrare, câte o coloană pe item, totaluri pe părți și pe subiecte, din oficiu, total și nota ----
+function structuraBorderou(d) {
+  const cols = [], subs = d.subiecte || [];
+  const topDe = (n) => { const m = String(n).match(/^(.*?),\s*partea\s+(.+)$/i); return m ? [m[1].trim(), m[2].trim()] : [String(n).trim(), ""]; };
+  const sumaMax = (ids) => ids.reduce((u, i) => u + cols[i].max, 0);
+  let i = 0;
+  while (i < subs.length) {
+    const top = topDe(subs[i].nume)[0], grup = [];
+    while (i < subs.length && topDe(subs[i].nume)[0] === top) { grup.push(subs[i]); i++; }
+    const parti = [];
+    grup.forEach((sj) => {
+      const parte = topDe(sj.nume)[1], ids = [];
+      (sj.itemi || []).forEach((it) => { cols.push({ k: "item", cheie: it.cheie, nume: it.nume, max: Number(it.puncte) || 0, top, parte }); ids.push(cols.length - 1); });
+      cols.push({ k: "tp", ids, max: sumaMax(ids), top, parte, nume: parte ? "Total " + parte : "Total " + top });
+      parti.push(cols.length - 1);
+    });
+    if (grup.length > 1) cols.push({ k: "tt", ids: parti, max: sumaMax(parti), top, parte: "", nume: "Total " + top });
+  }
+  const oficiu = Number(d.oficiu) || 0;
+  const maxTotal = cols.filter((c) => c.k === "item").reduce((u, c) => u + c.max, 0) + oficiu;
+  const valori = (r) => {
+    const v = cols.map(() => 0), pct = r.puncte || {};
+    cols.forEach((c, j) => { if (c.k === "item") v[j] = Number(pct[c.cheie]) || 0; });
+    cols.forEach((c, j) => { if (c.k === "tp" || c.k === "tt") v[j] = c.ids.reduce((u, x) => u + v[x], 0); });
+    const total = cols.reduce((u, c, j) => u + (c.k === "item" ? v[j] : 0), 0) + oficiu;
+    return { v, total };
+  };
+  // antetul pe niveluri: grupuri (subiecte), părți (A/B), numele itemilor
+  const grupuri = [];
+  cols.forEach((c, j) => { const u = grupuri[grupuri.length - 1]; if (u && u.top === c.top) { u.n++; u.ultim = j; if (c.parte) u.areParti = true; } else grupuri.push({ top: c.top, n: 1, prim: j, ultim: j, areParti: !!c.parte }); });
+  return { cols, grupuri, oficiu, maxTotal, valori };
+}
+const numeBorderou = (d) => (d.evaluator && d.evaluator.nume ? d.evaluator.nume : "");
+const titluBorderou = (d) => "Simulare " + (d.proba.tip === "bac" ? "Bacalaureat" : "Evaluarea Națională") + " · " + d.proba.disciplina + " · " + fmtData(d.proba.data) + (d.proba.clasa ? " · clasa " + d.proba.clasa : "");
+function tiparesteBorderouMinister(d) {
+  const st = structuraBorderou(d), cols = st.cols;
+  const eticheta = (c) => "<th class=\"it\"><span class=\"v\">" + esc(c.k === "item" ? c.nume : c.nume) + "</span></th>";
+  const r1 = "<tr><th rowspan=\"3\" class=\"nr\">Nr. lucrare<br>(cod)</th>" + st.grupuri.map((g) => "<th colspan=\"" + g.n + "\"" + (g.areParti ? "" : " rowspan=\"2\"") + " class=\"gr\">" + esc(g.top) + "</th>").join("") +
+    "<th rowspan=\"3\" class=\"co\"><span class=\"v\">Din oficiu</span></th><th rowspan=\"3\" class=\"co\"><span class=\"v\">Total</span></th><th rowspan=\"3\" class=\"co\"><span class=\"v\">Nota</span></th></tr>";
+  let r2 = "<tr>", r3 = "<tr>";
+  st.grupuri.forEach((g) => {
+    if (!g.areParti) return;
+    for (let j = g.prim; j <= g.ultim;) {
+      const c = cols[j];
+      if (c.k === "tt") { r2 += "<th rowspan=\"2\" class=\"it\"><span class=\"v\">" + esc(c.nume) + "</span></th>"; j++; continue; }
+      let f = j; while (f + 1 <= g.ultim && cols[f + 1].k !== "tt" && cols[f + 1].parte === c.parte) f++;
+      r2 += "<th colspan=\"" + (f - j + 1) + "\" class=\"pa\">" + esc(c.parte) + "</th>"; j = f + 1;
+    }
+  });
+  cols.forEach((c, j) => { const g = st.grupuri.find((x) => j >= x.prim && j <= x.ultim); if (c.k === "tt" && g.areParti) return; r3 += eticheta(c); });
+  r2 += "</tr>"; r3 += "</tr>";
+  const r4 = "<tr class=\"mx\"><td class=\"nr\">Punctaj maxim</td>" + cols.map((c) => "<td>" + nrf(c.max) + "</td>").join("") + "<td>" + nrf(st.oficiu) + "</td><td>" + nrf(st.maxTotal) + "</td><td>10</td></tr>";
+  const randuri = (d.randuri || []).map((r) => {
+    const { v, total } = st.valori(r);
+    return "<tr><td class=\"nr\">" + esc(r.nr_lucrare ? r.nr_lucrare + " (" + r.cod + ")" : r.cod) + "</td>" + cols.map((c, j) => "<td" + (c.k !== "item" ? " class=\"tt\"" : "") + ">" + nrf(v[j]) + "</td>").join("") +
+      "<td>" + nrf(st.oficiu) + "</td><td class=\"tt\">" + nrf(total) + "</td><td class=\"tt\">" + nz(r.nota) + "</td></tr>";
+  }).join("");
+  const corp = antetBorderou() + "<h1>BORDEROU DE NOTARE</h1><p class=\"meta\">" + esc(titluBorderou(d)) + "<br>Profesor evaluator " + esc(d.evaluator && d.evaluator.nr ? d.evaluator.nr : "") + ": <b>" + esc(numeBorderou(d)) + "</b></p>" +
+    "<table class=\"bm\"><thead>" + r1 + r2 + r3 + r4 + "</thead><tbody>" + randuri + "</tbody></table>" +
+    "<p class=\"meta\">Total lucrări evaluate: <b>" + (d.randuri || []).length + "</b></p><div class=\"sem\"><div>Data: ____ / ____ / ________</div><div>Profesor evaluator: <b>" + esc(numeBorderou(d)) + "</b><br><br>Semnătura: ____________________</div></div>";
+  tipareste2("Borderou de notare", corp, CSS_BORDEROU + "@page{size:A4 landscape;margin:8mm}h1{font-size:15px;margin:4px 0 2px}.cap{margin-bottom:4px}.meta{margin:0 0 6px}table.bm{table-layout:fixed;margin-top:4px;font-size:8px}table.bm th,table.bm td{padding:1px 0;text-align:center;overflow:hidden}table.bm th{background:#eee;font-size:7.5px}table.bm th.nr,table.bm td.nr{width:23mm;text-align:left;padding-left:2px}table.bm th.gr{font-size:9px}table.bm .v{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;max-height:34mm;font-size:7.5px}table.bm th.it,table.bm th.co{height:34mm}table.bm td.tt{font-weight:bold;background:#f5f5f5}table.bm tr.mx td{font-weight:bold;background:#eee}.sem{margin-top:14px}");
+}
+async function exportaBorderouMinister(d) {
+  const X = await incarcaXlsx(), st = structuraBorderou(d), cols = st.cols, nc = cols.length + 4;
+  const gol = () => Array(nc).fill(null), H = [gol(), gol(), gol(), gol()], merges = [];
+  const m = (r1, c1, r2, c2) => merges.push({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+  H[0][0] = "Nr. lucrare (cod)"; m(0, 0, 2, 0); H[3][0] = "Punctaj maxim";
+  st.grupuri.forEach((g) => {
+    H[0][1 + g.prim] = g.top; m(0, 1 + g.prim, g.areParti ? 0 : 1, 1 + g.ultim);
+    if (!g.areParti) return;
+    for (let j = g.prim; j <= g.ultim;) {
+      const c = cols[j];
+      if (c.k === "tt") { H[1][1 + j] = c.nume; m(1, 1 + j, 2, 1 + j); j++; continue; }
+      let f = j; while (f + 1 <= g.ultim && cols[f + 1].k !== "tt" && cols[f + 1].parte === c.parte) f++;
+      H[1][1 + j] = c.parte; if (f > j) m(1, 1 + j, 1, 1 + f); j = f + 1;
+    }
+  });
+  cols.forEach((c, j) => { const g = st.grupuri.find((x) => j >= x.prim && j <= x.ultim); if (!(c.k === "tt" && g.areParti)) H[2][1 + j] = c.nume; H[3][1 + j] = c.max; });
+  [["Din oficiu", st.oficiu], ["Total", st.maxTotal], ["Nota", 10]].forEach(([t, mx], q) => { H[0][1 + cols.length + q] = t; m(0, 1 + cols.length + q, 2, 1 + cols.length + q); H[3][1 + cols.length + q] = mx; });
+  const date = (d.randuri || []).map((r) => { const { v, total } = st.valori(r); return [r.nr_lucrare ? r.nr_lucrare + " (" + r.cod + ")" : r.cod].concat(v, [st.oficiu, total, r.nota === null || r.nota === undefined ? null : Number(r.nota)]); });
+  const titlu = [["BORDEROU DE NOTARE"], [titluBorderou(d)], ["Profesor evaluator " + (d.evaluator && d.evaluator.nr ? d.evaluator.nr : "") + ": " + numeBorderou(d)], []];
+  const foaie = X.utils.aoa_to_sheet(titlu.concat(H, date, [[], ["Total lucrări evaluate: " + date.length], ["Semnătura: ____________________"]]));
+  foaie["!merges"] = merges.map((q) => ({ s: { r: q.s.r + 4, c: q.s.c }, e: { r: q.e.r + 4, c: q.e.c } }));
+  foaie["!cols"] = [{ wch: 16 }].concat(Array(nc - 1).fill({ wch: 6 }));
+  const carte = X.utils.book_new(); X.utils.book_append_sheet(carte, foaie, "Borderou");
+  X.writeFile(carte, "borderou-" + (d.proba.tip === "bac" ? "bacalaureat" : "evaluarea-nationala") + "-evaluator-" + (d.evaluator && d.evaluator.nr || "") + ".xlsx");
 }
 
 export async function randeazaExamen(zona, tip) {
@@ -120,6 +199,13 @@ export async function randeazaExamen(zona, tip) {
   umple(zona, capPagina(titlu, "Probele, încărcarea lucrărilor și corectarea"), msg, corp);
   const mesajOk = (t) => { arataMesaj(msg, t, "ok"); setTimeout(() => { if (msg.textContent === t) arataMesaj(msg, ""); }, 2500); };
   const eroare = (e, implicit) => arataMesaj(msg, (e && e.message) || implicit);
+  // Borderoul de notare ca la minister (tipărit sau Excel): evaluatorul pe al lui; conducerea pe al fiecărui evaluator.
+  const borderouMinister = async (p, nr, mod) => {
+    const { data: d, error: e } = await db.rpc("examen_borderou_centralizator", { p_proba: p.id, p_evaluator: nr || null });
+    if (e || !d) { eroare(e, "Borderoul nu a putut fi încărcat."); return; }
+    if (!(d.randuri || []).length) { eroare(null, "Nu există încă nicio lucrare trimisă de acest evaluator."); return; }
+    if (mod === "excel") { try { await exportaBorderouMinister(d); } catch (_) { eroare(null, "Exportul în Excel nu a putut porni. Verifică conexiunea la internet."); } } else tiparesteBorderouMinister(d);
+  };
   const inapoi = (text, f) => h("button", { class: "btn neutru mic ev-inapoi", type: "button", onclick: f }, svgIcon("inapoi", 16), text);
   let urlVizor = null;
   const libereazaUrl = () => { if (urlVizor) { URL.revokeObjectURL(urlVizor); urlVizor = null; } };
@@ -815,7 +901,8 @@ export async function randeazaExamen(zona, tip) {
 
     umple(zonaTab, h("p", { class: "mic", text: "Vezi doar coduri. " + (p.secretizate === false ? "Lucrarea se deschide de la pagina a treia. " : "La fiecare lucrare scrii mai întâi numărul de pe foaie. ") + "Introdu punctajul fiecărui item: la grile, litera aleasă de elev (n = niciun răspuns sau mai multe); la rezolvări, punctele acordate. Punctajul se salvează singur, iar nota apare când toate câmpurile sunt completate; apoi apeși Salvează și trimite." }),
       h("div", { class: "rand-btn" }, p.secretizate === false ? null : h("button", { class: "btn neutru mic", type: "button", onclick: nescanataFereastra }, "Evaluez o lucrare nescanată"),
-        h("button", { class: "btn neutru mic", type: "button", onclick: () => tiparesteCentralizator(p, lista3, evEu) }, "Tipărește borderoul centralizator"),
+        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "tipar") }, "Tipărește borderoul de notare"),
+        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "excel") }, "Exportă borderoul (Excel)"),
         h("button", { class: "btn neutru mic", type: "button", onclick: () => tiparesteAdeverintaMea(p) }, "Tipărește adeverința")),
       h("div", { class: "ex-doua ex-lista4" }, coloana, loc));
     umple(vizor, h("p", { class: "mic", text: "Se încarcă…" }));
@@ -916,12 +1003,18 @@ export async function randeazaExamen(zona, tip) {
     };
     deseneaza();
     const cadru = h("div", null, bFiltre, randuri);
+    const bordMin = h("div", { class: "card ex-bm-card" }, h("b", { text: "Borderoul de notare (ca la minister)" }),
+      h("p", { class: "mic", text: "Un rând pe lucrare, câte o coloană pe item, totaluri pe subiecte, din oficiu, total și nota. Se face separat pentru fiecare evaluator, din lucrările trimise de el." }),
+      [[1, nume1], [2, nume2]].map(([n, nm]) => h("div", { class: "ex-bm-rand" }, h("b", { text: "Evaluator " + n + ": " + nm }),
+        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, n, "tipar") }, "Tipărește"),
+        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, n, "excel") }, "Exportă Excel"))));
     umple(zonaTab, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Progresul corectării" }), h("button", { class: "btn neutru mic", type: "button", text: "Reîmprospătează", onclick: () => tabCorectare(p, zonaTab) })),
       h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), stat(fin + " / " + l.length, "cu notă finală")),
       fc.length ? h("p", { class: "bd-stare alt", text: fc.length + (fc.length === 1 ? " lucrare nu are" : " lucrări nu au") + " consens între evaluatori. Poți redeschide lucrarea pentru un evaluator" + (admin ? "" : " (doar administratorul)") + " sau, la diferență de punctaj, poți accepta media." }) : null,
       cer.length ? h("p", { class: "bd-stare", text: cer.length + (cer.length === 1 ? " cerere" : " cereri") + " de redeschidere așteaptă răspunsul administratorului." }) : null,
       rean.length ? h("p", { class: "bd-stare alt", text: rean.length + (rean.length === 1 ? " lucrare are" : " lucrări au") + " diferența peste limită și așteaptă reanalizarea." }) : null,
+      bordMin,
       !l.length ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : cadru));
   }
 

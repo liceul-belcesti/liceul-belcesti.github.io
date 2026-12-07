@@ -829,3 +829,9 @@ body.ex-plin-corp { overflow:hidden; }
 .ex-lucru.ex-ascuns { display:none; }
 @media (max-width:900px) { .ex-lista4 .ex-coduri { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:640px) { .ex-lista4 .ex-coduri { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Borderoul de notare ca la minister (administrator, fila Corectare) */
+.ex-bm-card{margin-bottom:12px;padding:12px 14px}
+.ex-bm-card p{margin:4px 0 8px}
+.ex-bm-rand{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--linie,#e3e3e3)}
+.ex-bm-rand b{flex:1 1 220px}
