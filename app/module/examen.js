@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207r";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207r";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207r";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207r";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207r";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207r";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207r";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207s";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207s";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207s";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207s";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207s";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207s";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207s";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -343,7 +343,7 @@ export async function randeazaExamen(zona, tip) {
     if (p.rol_asistent) disponibile.push(["asistent", "Asistent"]);
     let functia = disponibile.some(([k]) => k === functiiAlese[p.id]) ? functiiAlese[p.id] : (disponibile[0] ? disponibile[0][0] : null);
     const TABURI_FUNCTIE = {
-      conducere: [["sala", "Sala"], ["corectare", "Corectare"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["elevi", "Elevii"], ["sali", "Săli"], ["organizare", "Organizare"], ["comisia", "Comisia"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]],
+      conducere: [["sala", "Lucrări"], ["corectare", "Corectare"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["elevi", "Elevii"], ["sali", "Săli"], ["organizare", "Organizare"], ["comisia", "Comisia"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]],
       evaluator: [["lucrari", "Lucrări de evaluat"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["comisia", "Comisia"]],
       asistent: [["sala", "Sala"], ["comisia", "Comisia"]],
     };
