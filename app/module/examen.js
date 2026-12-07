@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207m";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207m";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207m";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207m";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207m";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207m";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207m";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207n";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207n";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207n";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207n";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207n";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207n";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207n";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -874,9 +874,12 @@ export async function randeazaExamen(zona, tip) {
       const randuri = [];
       let subiect = null;
       itemi.forEach((it) => {
-        if (it.subiect !== subiect) { subiect = it.subiect; randuri.push(h("p", { class: "bd-sj", text: subiect })); }
+        if (it.subiect !== subiect) {
+          subiect = it.subiect; randuri.push(h("p", { class: "bd-sj", text: subiect }));
+          if (itemi.some((z) => z.subiect === subiect && z.tip === "grila")) randuri.push(h("p", { class: "mic bd-ghid", text: "Grile: scrie litera aleasă de elev (a–f). Dacă elevul nu a răspuns, scrie n sau apasă butonul n." }));
+        }
         const inp = h("input", { type: "text", class: "bd-in" + (reverif.has(etichetaItem(it)) ? " bd-reverif" : ""), inputMode: it.tip === "grila" ? "text" : "decimal", maxLength: it.tip === "grila" ? 1 : 6, autocomplete: "off", spellcheck: "false",
-          value: intrari[it.cheie] === undefined ? "" : String(intrari[it.cheie]).replace(".", it.tip === "grila" ? "." : ","), placeholder: it.tip === "grila" ? "a–d" : "0–" + nrf(it.puncte), disabled: blocat, "aria-label": it.subiect + ", itemul " + it.nume });
+          value: intrari[it.cheie] === undefined ? "" : String(intrari[it.cheie]).replace(".", it.tip === "grila" ? "." : ","), placeholder: it.tip === "grila" ? "a–f, n" : "0–" + nrf(it.puncte), disabled: blocat, "aria-label": it.subiect + ", itemul " + it.nume });
         const msgI = h("span", { class: "bd-msg" });
         const nr = campuri.length;
         campuri.push({ inp, it });
@@ -902,7 +905,9 @@ export async function randeazaExamen(zona, tip) {
         inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); treciMai(); } });
         inp.addEventListener("input", () => { inp.classList.remove("bd-lipsa"); clearTimeout(temporizator); temporizator = setTimeout(salveazaItem, 500); if (it.tip === "grila" && /^[a-fnA-FN]$/.test(inp.value)) treciMai(); });
         inp.addEventListener("change", salveazaItem);
-        randuri.push(h("div", { class: "bd-rand" }, h("label", { class: "bd-et" }, h("span", { text: it.nume }), h("span", { class: "mic", text: it.tip === "grila" ? "grilă" : "max " + nrf(it.puncte) }), inp), msgI));
+        const bN = it.tip === "grila" ? h("button", { class: "btn neutru bd-n", type: "button", title: "Elevul nu a răspuns la această grilă", "aria-label": "Fără răspuns (n), itemul " + it.nume, disabled: blocat, text: "n",
+          onclick: () => { inp.value = "n"; inp.dispatchEvent(new Event("input")); } }) : null;
+        randuri.push(h("div", { class: "bd-rand" }, h("label", { class: "bd-et" + (bN ? " bd-grila" : "") }, h("span", { text: it.nume }), h("span", { class: "mic", text: it.tip === "grila" ? "grilă" : "max " + nrf(it.puncte) }), inp, bN), msgI));
       });
 
       const lipsesc = () => campuri.filter((c) => !c.inp.value.trim() || c.inp.classList.contains("bd-gresit"));
