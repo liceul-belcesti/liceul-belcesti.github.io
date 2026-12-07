@@ -103,10 +103,14 @@ export const modulePentruVedere = () => moduleleMele(rolurileVazute());
 export const poate = (...roluri) => { const v = rolurileVazute(); return roluri.some((r) => v.includes(r)); };
 
 // ---------- Notificări (clopoțel, insigne) ----------
-let ruleaza = false, dinNou = false;
+let ruleaza = false, dinNou = false, ultimaNotificare = 0;
+// La revenirea în filă, mulți utilizatori reacționează în aceeași clipă: amânăm cu o fracțiune de secundă aleatorie, ca să nu lovească serverul toți odată.
+export const cuIntarziere = (f, max = 6000) => (...a) => { setTimeout(() => f(...a), Math.random() * max); };
+// Reîmprospătare la revenire: sare peste dacă notificările au fost citite chiar acum.
+export function actualizeazaNotificariDacaVechi(maiVechiDeMs = 120000) { if (Date.now() - ultimaNotificare >= maiVechiDeMs) actualizeazaNotificari(); }
 export async function actualizeazaNotificari() {
   if (ruleaza) { dinNou = true; return; }
-  ruleaza = true;
+  ruleaza = true; ultimaNotificare = Date.now();
   try { await incarcaNotificari(); } finally { ruleaza = false; }
   if (dinNou) { dinNou = false; actualizeazaNotificari(); }
 }

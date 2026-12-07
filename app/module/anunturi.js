@@ -1,6 +1,6 @@
 // Anunțuri: informări de la școală. Publică administratorul, directorul, directorul adjunct și secretariatul.
-import { db, h, umple, stare, poate, azi as aziIso, iso, fmtData, actualizeazaNotificari } from "../core.js?v=20261207o";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207o";
+import { db, h, umple, stare, poate, azi as aziIso, iso, fmtData, actualizeazaNotificari, cuIntarziere } from "../core.js?v=20261207p";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207p";
 
 const PENTRU = { toti: "Toți", profesor: "Profesori", parinte: "Părinți", elev: "Elevi", contabilitate: "Contabilitate" };
 const FISIERE_OK = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
@@ -206,7 +206,7 @@ export async function randeaza(zona) {
   }
 
   if (await incarca()) deseneaza();
-  const laFocus = () => { if (!document.hidden && !document.getElementById("fereastra-activa")) reincarca(); };
+  const laFocus = cuIntarziere(() => { if (!document.hidden && !document.getElementById("fereastra-activa")) reincarca(); });
   document.addEventListener("visibilitychange", laFocus);
   const timer = setInterval(laFocus, 5 * 60 * 1000);
   return () => { clearInterval(timer); document.removeEventListener("visibilitychange", laFocus); };

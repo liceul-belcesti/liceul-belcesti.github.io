@@ -1,8 +1,8 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare } from "./core.js?v=20261207o";
-import * as auth from "./auth.js?v=20261207o";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207o";
-import { actualizeazaNotificari } from "./core.js?v=20261207o";
+import { db, $, stare } from "./core.js?v=20261207p";
+import * as auth from "./auth.js?v=20261207p";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207p";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261207p";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -23,10 +23,10 @@ async function verificaAcces(sesiune) {
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207o").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207p").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && stare.id) actualizeazaNotificari(); });
+  document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));
 }
 auth.intrare.dupaParolaNoua = verificaAcces;
 
@@ -53,7 +53,11 @@ auth.intrare.dupaParolaNoua = verificaAcces;
   });
 })();
 // setTimeout: evită apelurile către Supabase direct în callback-ul de autentificare
+// Biblioteca anunță autentificarea din nou la fiecare revenire în filă și la fiecare reînnoire a sesiunii; reverificăm contul cel mult o dată la 10 minute (4 cereri de fiecare dată).
+let ultimaVerificare = 0;
 db.auth.onAuthStateChange((_ev, sesiune) => setTimeout(() => {
   if (auth.intrare.recuperare) { if (sesiune) auth.arataParolaNoua(); return; }
+  if (sesiune && stare.id === sesiune.user.id && $("continut") && Date.now() - ultimaVerificare < 600000) return;
+  ultimaVerificare = Date.now();
   verificaAcces(sesiune);
 }, 0));

@@ -1,10 +1,10 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari } from "./core.js?v=20261207o";
-import { svgIcon } from "./ui.js?v=20261207o";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261207o";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261207o";
-import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261207o";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261207o";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261207p";
+import { svgIcon } from "./ui.js?v=20261207p";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261207p";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261207p";
+import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261207p";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261207p";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
@@ -128,11 +128,11 @@ export async function randeaza(zona) {
   let ultima = 0;
   const reincarca = (fortat) => {
     if (document.hidden || !vii) return; if (!fortat && Date.now() - ultima < 120000) { deseneazaOrar(); return; }
-    ultima = Date.now(); incarcaOrar(); incarcaCalendar().catch(() => {}); incarcaAnunturi().catch(() => {}); actualizeazaNotificari();
+    ultima = Date.now(); incarcaOrar(); incarcaCalendar().catch(() => {}); incarcaAnunturi().catch(() => {}); // notificările se reîmprospătează din cadrul aplicației (main.js), nu a doua oară de aici
   };
   const laNotificari = () => { actualizeazaAntet(); tiles(); };
   const laTema = () => actualizeazaAntet();
-  const laRevenire = () => reincarca(false);
+  const laRevenire = cuIntarziere(() => reincarca(false));
   window.addEventListener("notificari", laNotificari); window.addEventListener("tema", laTema);
   document.addEventListener("visibilitychange", laRevenire); window.addEventListener("focus", laRevenire);
   const ceas = setInterval(() => { if (!document.hidden) { actualizeazaAntet(); deseneazaOrar(); } }, 60000);
