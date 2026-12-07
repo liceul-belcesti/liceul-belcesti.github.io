@@ -1,8 +1,8 @@
 // Evaluare: clasele și disciplinele profesorului, lucrările (cu barem după modelele oficiale),
 // lista elevilor clasei și codurile de secretizare (4 cifre) cu tabelul cod–nume sigilat.
 // Corectarea pe cod (borderoul), decodificarea cu acordul directorului și încărcarea lucrărilor urmează în pașii următori.
-import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207e";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207e";
+import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207f";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207f";
 
 const ETICHETA_SABLON = { en: "Evaluare Națională", bac: "Bacalaureat", nou: "Șablon nou" };
 const SABLOANE = [
@@ -53,7 +53,13 @@ export function baremSablon(sablon, disciplina) {
     ] };
   }
   if (sablon === "bac" && disciplina === "Limba și literatura română") {
-    return { oficiu: 10, subiecte: [S("Subiectul I, partea A", serie("", 5, 6)), S("Subiectul I, partea B", [I("B", 20)]), S("Subiectul al II-lea", [I("Conținut", 6), I("Redactare", 4)]), S("Subiectul al III-lea", [I("Conținut", 18), I("Redactare", 12)])] };
+    // Coloanele borderoului oficial (Proba E.a), filiera teoretică – profilul real, tehnologică, vocațională).
+    return { oficiu: 10, subiecte: [
+      S("Subiectul I, partea A", serie("", 5, 6)),
+      S("Subiectul I, partea B", [I("Opinia", 1), I("Argumente", 4), I("Dezvoltare", 4), I("Valorificare text", 3), I("Experiență personală", 1), I("Concluzia", 1), I("Conectori", 2), I("Norme limbă", 1), I("Ortografie, punctuație", 1), I("Pagină, lizibilitate", 1), I("Număr de cuvinte", 1)]),
+      S("Subiectul al II-lea", [I("Ideea poetică", 2), I("Comentarea", 4), I("Limba literară", 1), I("Logica ideilor", 1), I("Ortografia", 1), I("Punctuația", 1)]),
+      S("Subiectul al III-lea", [I("Perioada, curentul", 2), I("Două trăsături", 2), I("Evidențierea trăsăturilor", 2), I("Tema", 2), I("Două scene", 4), I("Două componente", 6), I("Părțile eseului", 1), I("Logica ideilor", 1), I("Analiză, argumentare", 3), I("Limba literară", 2), I("Ortografia", 2), I("Punctuația", 2), I("Lizibilitate", 1)])
+    ] };
   }
   const trei = ["1.a", "1.b", "1.c", "2.a", "2.b", "2.c"].map((n) => I(n, 5));
   return { oficiu: 10, subiecte: [S("Subiectul I", serie("", 6, 5)), S("Subiectul al II-lea", trei.map((x) => ({ ...x }))), S("Subiectul al III-lea", trei.map((x) => ({ ...x })))] };
