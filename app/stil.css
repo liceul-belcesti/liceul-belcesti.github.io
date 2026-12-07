@@ -790,3 +790,32 @@ body.ex-plin-corp { overflow:hidden; }
 .bd-panou .bd-card > b { font-size:1.15rem; }
 .ex-limita-rand { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line-soft); }
 @media (max-width:560px) { .ex-limita-rand { grid-template-columns:minmax(0,1fr) auto; } .ex-limita-rand > div { grid-column:1 / -1; } }
+
+/* ---- Fila Corectare (administrator): lucrările încărcate, evaluatorii și stadiul (7 dec 2026) ---- */
+.ex-filtre { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+.ex-filtru { font:inherit; font-size:.86rem; font-weight:700; padding:6px 12px; border-radius:99px; border:1.5px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; min-height:36px; }
+.ex-filtru:hover { background:var(--accent-soft); }
+.ex-filtru.activ { background:var(--text); color:var(--card); border-color:var(--text); }
+.ex-cr-lista { display:grid; gap:8px; }
+.ex-cr { display:grid; grid-template-columns:minmax(110px,.9fr) minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.2fr); gap:8px 14px; align-items:center; padding:12px 14px; border:1px solid var(--line); border-left:6px solid var(--line); border-radius:14px; background:var(--card); }
+.ex-cr-cap { padding:0 14px; border:0; background:transparent; font-size:.78rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.ex-cr-lucrare { display:grid; gap:2px; }
+.ex-cr-lucrare b { font-size:1.1rem; }
+.ex-cr-ev { display:grid; gap:4px; min-width:0; }
+.ex-cr-nume { font-weight:700; font-size:.9rem; overflow-wrap:anywhere; }
+.ex-cr-act { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.ex-cr-act:empty { display:none; }
+.ex-badge { display:inline-block; justify-self:start; font-size:.8rem; font-weight:700; padding:3px 10px; border-radius:99px; border:1px solid var(--line); background:var(--card); color:var(--text); white-space:nowrap; }
+.ex-badge-neinceput { background:var(--line-soft); color:var(--muted); }
+.ex-badge-in_curs { background:var(--info-soft); }
+.ex-badge-finala { background:var(--ok-soft); color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); }
+.ex-badge-de_reanalizat { background:var(--warn-soft); color:var(--warn-text); border-color:color-mix(in srgb, var(--warn) 55%, transparent); }
+.ex-badge-st-gol { background:var(--line-soft); color:var(--muted); }
+.ex-badge-st-curs { background:var(--info-soft); }
+.ex-badge-st-alt { background:var(--err-soft); color:var(--err); border-color:color-mix(in srgb, var(--err) 45%, transparent); }
+.ex-badge-st-final { background:var(--ok); color:var(--card); border-color:var(--ok); font-size:.88rem; }
+.ex-cr-gol { border-left-color:var(--line); }
+.ex-cr-curs { border-left-color:#3b82c4; }
+.ex-cr-alt { border-left-color:var(--err); }
+.ex-cr-final { border-left-color:var(--ok); }
+@media (max-width:760px) { .ex-cr { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .ex-cr-cap { display:none; } .ex-cr-stadiu { grid-column:1 / -1; } }

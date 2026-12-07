@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207a";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207a";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207a";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207a";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207a";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207a";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207a";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207b";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207b";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207b";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207b";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207b";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207b";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207b";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -64,6 +64,7 @@ async function raspunsEroare(r) {
 const nz = (x) => (x === null || x === undefined ? "" : Number(x).toFixed(2).replace(".", ","));
 const nrf = (x) => String(Number(x)).replace(".", ",");
 // Notificările de corectare plecă și pe e-mail; dacă trimiterea eșuează, se reia la următoarea acțiune.
+const filtreCorectare = {}; // filtrul ales în fila Corectare, pe probă
 const functiiAlese = {}; // funcția aleasă de utilizator pe probă (administrator / evaluator / asistent)
 const emailExamen = () => { try { db.functions.invoke("trimite-notificari-examen", { body: {} }).catch(() => {}); } catch (_) { /* reluat mai târziu */ } };
 const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -848,24 +849,52 @@ export async function randeazaExamen(zona, tip) {
     };
     const admin = poate("administrator");
     const fc = l.filter((x) => x.fara_consens), cer = l.filter((x) => x.cereri && x.cereri.length);
+    // Fiecare lucrare încărcată: cine o corectează (ambii evaluatori ai probei), stadiul fiecăruia și stadiul general.
+    const nume1 = p.evaluator || "Primul evaluator", nume2 = p.evaluator2 || "Al doilea evaluator";
+    const stadiu = (x) => {
+      if (x.nota_finala !== null) return { k: "final", t: "Notă finală " + nz(x.nota_finala) + (x.acceptata ? " (media acceptată)" : "") };
+      if (x.fara_consens) return { k: "alt", t: "Fără consens" };
+      if (x.stare1 === "de_reanalizat" && x.stare2 === "de_reanalizat") return { k: "alt", t: "Diferență peste limită" };
+      if (x.stare1 === "neinceput" && x.stare2 === "neinceput") return { k: "gol", t: "Neîncepută" };
+      if (x.stare1 === "finala" && x.stare2 !== "finala") return { k: "curs", t: "Așteaptă pe " + nume2 };
+      if (x.stare2 === "finala" && x.stare1 !== "finala") return { k: "curs", t: "Așteaptă pe " + nume1 };
+      return { k: "curs", t: "În corectare" };
+    };
+    const FILTRE = [["toate", "Toate"], ["gol", "Neîncepute"], ["curs", "În corectare"], ["alt", "De reanalizat"], ["final", "Cu notă finală"]];
+    const nrFiltru = (k) => k === "toate" ? l.length : l.filter((x) => stadiu(x).k === k).length;
+    const celula = (nume, st, nota) => h("div", { class: "ex-cr-ev" }, h("span", { class: "ex-cr-nume", text: nume }),
+      h("span", { class: "ex-badge ex-badge-" + st, text: text(st) + (salvata(st) ? " · " + nz(nota) : "") }));
+    const randLucrare = (x) => {
+      const poate = x.nota_finala === null && x.stare1 === "de_reanalizat" && x.stare2 === "de_reanalizat" && x.depasiri >= 2;
+      const st = stadiu(x);
+      return h("div", { class: "ex-cr ex-cr-" + st.k },
+        h("div", { class: "ex-cr-lucrare" }, h("b", { text: p.secretizate === false && x.elev ? x.elev : "nr. " + x.nr_lucrare }), h("span", { class: "mic", text: "cod " + x.cod + (x.fara_scan ? " · nescanată" : "") })),
+        celula(nume1, x.stare1, x.nota1), celula(nume2, x.stare2, x.nota2),
+        h("div", { class: "ex-cr-stadiu" }, h("span", { class: "ex-badge ex-badge-st-" + st.k, text: st.t })),
+        h("div", { class: "ex-cr-act" },
+          poate ? h("button", { class: "btn mic", type: "button", text: "Acceptă media", onclick: () => accepta(x) }) : null,
+          x.cereri && x.cereri.length ? h("span", { class: "bd-stare", text: "Cerere de redeschidere: " + x.cereri.map((n) => n === 1 ? nume1 : nume2).join(", ") }) : null,
+          admin && (x.stare1 === "finala" || x.stare2 === "finala") ? h("span", { class: "ex-butoane" }, [1, 2].filter((n) => (n === 1 ? x.stare1 : x.stare2) === "finala").map((n) => h("button", { class: "btn neutru mic", type: "button", text: "Redeschide pentru " + (n === 1 ? nume1 : nume2), onclick: () => redeschide(x, n) }))) : null,
+          x.fara_scan && !salvata(x.stare1) && !salvata(x.stare2) ? h("button", { class: "btn neutru mic", type: "button", text: "Șterge lucrarea nescanată", onclick: () => stergeNescanata(x) }) : null));
+    };
+    const randuri = h("div", { class: "ex-cr-lista" });
+    const bFiltre = h("div", { class: "ex-filtre", role: "group", "aria-label": "Filtrează lucrările" });
+    const deseneaza = () => {
+      const f = filtreCorectare[p.id] || "toate";
+      umple(bFiltre, FILTRE.map(([k, t]) => h("button", { type: "button", class: "ex-filtru" + (f === k ? " activ" : ""), "aria-pressed": f === k ? "true" : "false", text: t + " (" + nrFiltru(k) + ")", onclick: () => { filtreCorectare[p.id] = k; deseneaza(); } })));
+      const v = l.filter((x) => f === "toate" || stadiu(x).k === f);
+      umple(randuri, h("div", { class: "ex-cr ex-cr-cap", "aria-hidden": "true" }, h("span", { text: "Lucrarea" }), h("span", { text: "Evaluator 1" }), h("span", { text: "Evaluator 2" }), h("span", { text: "Stadiu" }), h("span")),
+        v.length ? v.map(randLucrare) : h("p", { class: "mic", text: "Nicio lucrare în această categorie." }));
+    };
+    deseneaza();
+    const cadru = h("div", null, bFiltre, randuri);
     umple(zonaTab, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Progresul corectării" }), h("button", { class: "btn neutru mic", type: "button", text: "Reîmprospătează", onclick: () => tabCorectare(p, zonaTab) })),
       h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), stat(fin + " / " + l.length, "cu notă finală")),
       fc.length ? h("p", { class: "bd-stare alt", text: fc.length + (fc.length === 1 ? " lucrare nu are" : " lucrări nu au") + " consens între evaluatori. Poți redeschide lucrarea pentru un evaluator" + (admin ? "" : " (doar administratorul)") + " sau, la diferență de punctaj, poți accepta media." }) : null,
       cer.length ? h("p", { class: "bd-stare", text: cer.length + (cer.length === 1 ? " cerere" : " cereri") + " de redeschidere așteaptă răspunsul administratorului." }) : null,
       rean.length ? h("p", { class: "bd-stare alt", text: rean.length + (rean.length === 1 ? " lucrare are" : " lucrări au") + " diferența peste limită și așteaptă reanalizarea." }) : null,
-      !l.length ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : h("div", { class: "bd-tab" }, l.map((x) => {
-        const poate = x.nota_finala === null && x.stare1 === "de_reanalizat" && x.stare2 === "de_reanalizat" && x.depasiri >= 2;
-        return h("div", { class: "ex-prog" },
-          h("b", { text: p.secretizate === false && x.elev ? x.elev : "nr. " + x.nr_lucrare }), h("span", { class: "mic", text: "cod " + x.cod + (x.fara_scan ? " · nescanată" : "") }),
-          h("span", { class: "mic", text: "Ev. 1: " + text(x.stare1) + (salvata(x.stare1) ? " (" + nz(x.nota1) + ")" : "") + " · Ev. 2: " + text(x.stare2) + (salvata(x.stare2) ? " (" + nz(x.nota2) + ")" : "") }),
-          h("b", { text: x.nota_finala !== null ? "Notă finală " + nz(x.nota_finala) + (x.acceptata ? " (media acceptată)" : "") : "" }),
-          poate ? h("button", { class: "btn mic", type: "button", text: "Acceptă media", onclick: () => accepta(x) }) : null,
-          x.fara_consens ? h("span", { class: "bd-stare alt", text: "Fără consens" }) : null,
-          x.cereri && x.cereri.length ? h("span", { class: "bd-stare", text: "Cerere de redeschidere: " + x.cereri.map((n) => "Ev. " + n).join(", ") }) : null,
-          admin && (x.stare1 === "finala" || x.stare2 === "finala") ? h("span", { class: "ex-butoane" }, [1, 2].filter((n) => (n === 1 ? x.stare1 : x.stare2) === "finala").map((n) => h("button", { class: "btn neutru mic", type: "button", text: "Redeschide pentru Ev. " + n, onclick: () => redeschide(x, n) }))) : null,
-          x.fara_scan && !salvata(x.stare1) && !salvata(x.stare2) ? h("button", { class: "btn neutru mic", type: "button", text: "Șterge lucrarea nescanată", onclick: () => stergeNescanata(x) }) : null);
-      }))));
+      !l.length ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : cadru));
   }
 
   // ----- Rezultate: decodificarea o aprobă conducerea; apoi lucrările se leagă de elevi -----
