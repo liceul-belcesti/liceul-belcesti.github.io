@@ -1,8 +1,8 @@
 // Evaluare: clasele și disciplinele profesorului, lucrările (cu barem după modelele oficiale),
 // lista elevilor clasei și codurile de secretizare (4 cifre) cu tabelul cod–nume sigilat.
 // Corectarea pe cod (borderoul), decodificarea cu acordul directorului și încărcarea lucrărilor urmează în pașii următori.
-import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207c";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207c";
+import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207d";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207d";
 
 const ETICHETA_SABLON = { en: "Evaluare Națională", bac: "Bacalaureat", nou: "Șablon nou" };
 const SABLOANE = [
@@ -37,10 +37,12 @@ export function baremSablon(sablon, disciplina) {
     return { oficiu: 10, subiecte: [S("Subiectul I", serie("", 6, 5, "grila")), S("Subiectul al II-lea", serie("", 6, 5, "grila")), S("Subiectul al III-lea", serie("", 6, 5))] };
   }
   if (sablon === "en") {
+    // Limba și literatura română, Evaluarea Națională: coloanele borderoului oficial (răspunsurile la grile se completează la fiecare probă).
     return { oficiu: 10, subiecte: [
-      S("Subiectul I, partea A", [I("1", 2), I("2", 2, "grila"), I("3", 2, "grila"), I("4", 2, "grila"), ...serie("5.", 6, 1, "grila"), I("6", 6), I("7", 6), I("8", 6), I("9", 6)]),
-      S("Subiectul I, partea B", [...serie("", 4, 2, "grila"), I("5", 6), I("6", 6), I("7", 6), I("8", 6)]),
-      S("Subiectul al II-lea", [I("Formularea opiniei", 2), I("Argument 1", 3), I("Argument 2", 3), I("Concluzia", 2), I("Conectorii", 2), I("Paragrafele", 1), I("Coerența", 1), I("Proprietatea termenilor", 1), I("Corectitudinea gramaticală", 1), I("Claritatea exprimării", 1), I("Ortografia", 1), I("Punctuația", 1), I("Lizibilitatea", 1)])
+      S("Subiectul I, partea A", [I("1", 2), I("2", 2, "grila"), I("3", 2, "grila"), I("4", 2, "grila"), I("5", 6), I("6.1", 4), I("6.2", 2), I("7.1", 2), I("7.2", 2), I("7.3", 1), I("7.4", 1),
+        I("8.1", 1), I("8.2", 1), I("8.3", 2), I("8.4", 1), I("8.5", 1), I("9.1", 1), I("9.2", 1), I("9.3", 2), I("9.4", 1), I("9.5", 1)]),
+      S("Subiectul I, partea B", [I("1", 2, "grila"), I("2", 2, "grila"), I("3", 2, "grila"), I("4", 2, "grila"), I("5", 6), I("6.1", 2), I("6.2", 1), I("6.3", 1), I("6.4", 2), I("7.1", 4), I("7.2", 2), I("8", 6)]),
+      S("Subiectul al II-lea", [I("Circumstanțe", 3), I("Conținut", 3), I("Convenții jurnal", 2), I("Tipare textuale", 4), I("Paragrafe", 1), I("Coerența", 1), I("Proprietatea termenilor", 1), I("Corectitudine gramaticală", 1), I("Claritatea", 1), I("Ortografia", 1), I("Punctuația", 1), I("Lizibilitatea", 1)])
     ] };
   }
   if (sablon === "bac" && disciplina === "Geografie") {
