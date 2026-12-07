@@ -1,8 +1,8 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare } from "./core.js?v=20261207q";
-import * as auth from "./auth.js?v=20261207q";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207q";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261207q";
+import { db, $, stare, prenumeSalut } from "./core.js?v=20261207r";
+import * as auth from "./auth.js?v=20261207r";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207r";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261207r";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -16,14 +16,14 @@ async function verificaAcces(sesiune) {
   }
   auth.intrare.mesajRamas = "";
   const deja = stare.id === sesiune.user.id && $("continut");
-  stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.roluri = data.roluri || []; stare.angajat = !!data.angajat_nume;
+  stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.prenume = prenumeSalut(data.angajat_nume, data.nume); stare.roluri = data.roluri || []; stare.angajat = !!data.angajat_nume;
   try { const { data: acces } = await db.rpc("examen_acces"); stare.examen = acces === true; } catch (_) { stare.examen = false; }
   try { const { data: ap } = await db.rpc("examen_acces_profesor"); stare.examenProf = ap === true; } catch (_) { stare.examenProf = false; }
   try { const { data: da } = await db.rpc("documente_acces"); stare.documente = da === true; } catch (_) { stare.documente = false; }
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207q").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207r").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));

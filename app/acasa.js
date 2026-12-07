@@ -1,10 +1,10 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261207q";
-import { svgIcon } from "./ui.js?v=20261207q";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261207q";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261207q";
-import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261207q";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261207q";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261207r";
+import { svgIcon } from "./ui.js?v=20261207r";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261207r";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261207r";
+import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261207r";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261207r";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
@@ -15,14 +15,14 @@ export async function randeaza(zona) {
 
   // ----- antet: data, temă, clopoțel, salut
   const data = h("span", { class: "acasa-data" });
-  const avatar = h("button", { class: "avatar mobil-doar", type: "button", "aria-label": "Contul meu", onclick: deschideContul, text: (stare.nume || "•").trim().charAt(0).toUpperCase() });
+  const avatar = h("button", { class: "avatar mobil-doar", type: "button", "aria-label": "Contul meu", onclick: deschideContul, text: (stare.prenume || stare.nume || "•").trim().charAt(0).toUpperCase() });
   const tema = h("button", { class: "buton-icon tema-btn", type: "button", onclick: () => comutaTema() });
   const clopot = h("button", { class: "buton-icon", type: "button", "aria-label": "Notificări" }, svgIcon("clopot", 22), h("span", { class: "nr ascuns" }));
   clopot.addEventListener("click", (ev) => { ev.stopPropagation(); deschideClopot(clopot); });
   const salut = h("h1", { class: "salut" });
   const actualizeazaAntet = () => {
     const d = new Date(); data.textContent = ZILE[d.getDay()] + ", " + p2(d.getDate()) + "/" + p2(d.getMonth() + 1) + "/" + d.getFullYear();
-    salut.textContent = salutZi() + ", " + (stare.nume || "").trim();
+    salut.textContent = salutZi() + (stare.prenume || stare.nume ? ", " + (stare.prenume || stare.nume || "").trim() : "");
     const i = esteIntunecat(); umple(tema, svgIcon(i ? "soare" : "luna")); tema.setAttribute("aria-label", i ? "Temă luminoasă" : "Temă întunecată");
     const t = stare.notif.total, nr = clopot.querySelector(".nr");
     nr.textContent = t > 99 ? "99+" : String(t); nr.classList.toggle("ascuns", t < 1);

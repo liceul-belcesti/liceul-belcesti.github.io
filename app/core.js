@@ -96,6 +96,15 @@ export function descriereModul(id, roluri) {
 }
 
 // ---------- Starea utilizatorului curent ----------
+// Numele din lista de angajați este scris „Nume Prenume(e)”: pentru salut luăm prenumele (tot ce urmează după primul cuvânt).
+// Fără legătură cu un angajat folosim numele din cont, dar nu cel generic „Administrator” sau o adresă de e-mail.
+export function prenumeSalut(angajatNume, nume) {
+  const a = (angajatNume || "").trim().split(/\s+/).filter(Boolean);
+  if (a.length > 1) return a.slice(1).join(" ");
+  if (a.length === 1) return a[0];
+  const n = (nume || "").trim();
+  return !n || n.includes("@") || /^administrator$/i.test(n) ? "" : n;
+}
 export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, documente: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, examen: 0, total: 0 } };
 export const rolurileVazute = () => (stare.rolActiv && stare.roluri.includes(stare.rolActiv) ? [stare.rolActiv] : stare.roluri);
 export const modulePentruVedere = () => moduleleMele(rolurileVazute());
