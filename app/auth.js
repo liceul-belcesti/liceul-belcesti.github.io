@@ -1,12 +1,28 @@
 // Ecranele de intrare: autentificare, creare cont, completarea datelor, parola uitată, parola nouă.
-import { db, h, $ } from "./core.js?v=20261207k";
-import { camp, arataMesaj, mesaj } from "./ui.js?v=20261207k";
+import { db, h, $ } from "./core.js?v=20261207m";
+import { camp, arataMesaj, mesaj } from "./ui.js?v=20261207m";
 
 export const MESAJ_ASTEPTARE = "Contul tău a fost creat și așteaptă aprobarea administratorului. Vei putea intra după aprobare.";
 export const MESAJ_FARA_ACCES = "Contul tău nu are acces la platformă. Contactează administratorul.";
 export const MESAJ_EROARE_CONEXIUNE = "Nu am putut verifica contul din cauza unei probleme de conectare. Verifică data și ora dispozitivului (să fie setate automat), așteaptă un minut și încearcă din nou.";
 
 export const intrare = { recuperare: false, mesajRamas: "", dupaParolaNoua: null };
+
+// Regula parolei: minimum 8 caractere în aplicație. Dacă serverul (Supabase, Authentication) cere mai mult, mesajul lui este tradus și arată exact ce cere.
+export const MIN_PAROLA = 8;
+export const CERINTE_PAROLA = "minimum " + MIN_PAROLA + " caractere";
+export const ATENTIE_PAROLA = "Atenție: parola îți deschide contul, iar contul dă acces la date ale școlii. Alege o parolă greu de ghicit, pe care nu o folosești la alte conturi (nu numele, data nașterii sau „12345678”) și nu o spune nimănui.";
+export function eroareParola(p) { return p.length < MIN_PAROLA ? "Parola trebuie să aibă cel puțin " + MIN_PAROLA + " caractere." : ""; }
+// Traduce refuzul serverului pentru parolă, cu regula lui reală (lungime și tipuri de caractere).
+export function mesajParolaServer(m) {
+  const t = String(m || ""), n = (t.match(/at least (\d+) characters/i) || [])[1], tipuri = /each:|one character of each/i.test(t);
+  const parti = [];
+  if (n) parti.push("cel puțin " + n + " caractere");
+  if (tipuri) parti.push("cel puțin o literă mică, o literă mare, o cifră și un simbol (de exemplu ! ? # % -)");
+  if (/pwned|breach|leaked/i.test(t)) return "Parola a apărut în scurgeri de date cunoscute. Alege alta.";
+  return parti.length ? "Parola nu respectă regula serverului: trebuie să aibă " + parti.join(", ") + "." : "Parola este prea slabă. Alege una mai lungă sau mai variată.";
+}
+const esteEroareParola = (m) => /password|weak|least|characters|pwned|breach/i.test(m || "");
 const radacina = () => $("radacina");
 function monteaza(...carduri) {
   radacina().replaceChildren(h("div", { class: "intrare" }, h("div", { class: "carte" },
@@ -47,8 +63,8 @@ export function arataLogin(text) {
       h("div", { class: "rand-btn" }, h("button", { class: "btn text", type: "button", text: "Am uitat parola", onclick: () => arataUitat(email.value.trim()) }))));
 
   const ce = h("input", { type: "email", autocomplete: "username", inputMode: "email", required: true });
-  const cp = h("input", { type: "password", autocomplete: "new-password", minLength: 8, required: true });
-  const cp2 = h("input", { type: "password", autocomplete: "new-password", minLength: 8, required: true });
+  const cp = h("input", { type: "password", autocomplete: "new-password", required: true });
+  const cp2 = h("input", { type: "password", autocomplete: "new-password", required: true });
   const cb = h("button", { class: "btn lat", type: "submit", text: "Creează cont cu e-mail" });
   creeaza.append(
     h("p", { class: "sub" }, h("b", { text: "Prima dată aici? " }), "Îți creezi contul în trei pași:"),
@@ -57,15 +73,18 @@ export function arataLogin(text) {
     h("div", { class: "sep", text: "sau cu alt e-mail" }),
     h("form", { onsubmit: async (ev) => {
       ev.preventDefault(); intrare.mesajRamas = "";
-      if (cp.value.length < 8) return arataMesaj(msg, "Parola trebuie să aibă cel puțin 8 caractere.");
+      const ep = eroareParola(cp.value); if (ep) return arataMesaj(msg, ep);
       if (cp.value !== cp2.value) return arataMesaj(msg, "Parolele nu coincid.");
       cb.disabled = true;
       const { data, error } = await db.auth.signUp({ email: ce.value.trim(), password: cp.value, options: { emailRedirectTo: "https://liceul-belcesti.org/" } });
       cb.disabled = false; cp.value = ""; cp2.value = "";
-      if (error) return arataMesaj(msg, /rate|limit/i.test(error.message || "") ? "Prea multe încercări. Încearcă din nou peste puțin timp." : "Contul nu a putut fi creat. Verifică e-mailul și încearcă din nou.");
+      if (error) return arataMesaj(msg, /rate|limit/i.test(error.message || "") ? "Prea multe încercări. Încearcă din nou peste puțin timp."
+        : esteEroareParola(error.message) ? mesajParolaServer(error.message)
+        : /invalid/i.test(error.message || "") && /mail/i.test(error.message || "") ? "Adresa de e-mail nu pare corectă. Verific-o și încearcă din nou."
+        : "Contul nu a putut fi creat. Încearcă din nou peste puțin timp.");
       if (data && data.session) return;
       arataMesaj(msg, "Ți-am trimis un e-mail. Deschide linkul din el pentru a confirma adresa, apoi intră în cont. Dacă nu îl găsești, verifică și dosarul Spam și marchează mesajul ca „Nu este spam”.", "info");
-    } }, camp("E-mail", ce), camp("Parolă (minimum 8 caractere)", cp), camp("Repetă parola", cp2), cb));
+    } }, camp("E-mail", ce), camp("Parolă (" + CERINTE_PAROLA + ")", cp), camp("Repetă parola", cp2), h("p", { class: "sub ex-atentie", role: "note", text: ATENTIE_PAROLA }), cb));
 
   monteaza(h("div", { class: "card" }, msg, h("div", { class: "segment", role: "tablist", style: "margin-bottom:16px" }, bI, bC), intra, creeaza));
   email.focus();
@@ -93,12 +112,12 @@ export function arataUitat(emailInitial) {
 }
 
 export function arataParolaNoua() {
-  const msg = mesaj("", ""); const p1 = h("input", { type: "password", autocomplete: "new-password", minLength: 8, required: true }), p2 = h("input", { type: "password", autocomplete: "new-password", minLength: 8, required: true });
+  const msg = mesaj("", ""); const p1 = h("input", { type: "password", autocomplete: "new-password", required: true }), p2 = h("input", { type: "password", autocomplete: "new-password", required: true });
   const btn = h("button", { class: "btn lat", type: "submit", text: "Salvează parola și intră" });
-  monteaza(h("div", { class: "card" }, h("h2", { text: "Alege parola nouă" }), h("p", { class: "sub", text: "Parola trebuie să aibă cel puțin 8 caractere." }), msg,
+  monteaza(h("div", { class: "card" }, h("h2", { text: "Alege parola nouă" }), h("p", { class: "sub", text: "Parola trebuie să aibă " + CERINTE_PAROLA + ". " + ATENTIE_PAROLA }), msg,
     h("form", { onsubmit: async (ev) => {
       ev.preventDefault(); arataMesaj(msg, "");
-      if (p1.value.length < 8) return arataMesaj(msg, "Parola trebuie să aibă cel puțin 8 caractere.");
+      const ep = eroareParola(p1.value); if (ep) return arataMesaj(msg, ep);
       if (p1.value !== p2.value) return arataMesaj(msg, "Parolele nu coincid.");
       btn.disabled = true; intrare.recuperare = false; // evenimentul de după schimbare trebuie să ducă în aplicație
       const { error } = await db.auth.updateUser({ password: p1.value });
@@ -106,13 +125,13 @@ export function arataParolaNoua() {
       if (error) {
         intrare.recuperare = true;
         return arataMesaj(msg, /same|different/i.test(error.message || "") ? "Alege o parolă diferită de cea veche."
-          : /weak|short|least/i.test(error.message || "") ? "Parola este prea slabă. Alege una mai lungă sau mai variată."
+          : esteEroareParola(error.message) ? mesajParolaServer(error.message)
           : "Parola nu a putut fi schimbată. Linkul poate fi expirat; cere alt link de la „Am uitat parola”.");
       }
       intrare.recuperare = false; intrare.mesajRamas = "";
       const { data } = await db.auth.getSession();
       if (intrare.dupaParolaNoua) intrare.dupaParolaNoua(data && data.session);
-    } }, camp("Parola nouă (minimum 8 caractere)", p1), camp("Repetă parola", p2), btn,
+    } }, camp("Parola nouă", p1), camp("Repetă parola", p2), btn,
       h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Renunț", onclick: async () => { intrare.recuperare = false; intrare.mesajRamas = ""; await db.auth.signOut(); arataLogin(); } })))));
   p1.focus();
 }
