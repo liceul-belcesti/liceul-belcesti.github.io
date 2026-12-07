@@ -1,6 +1,7 @@
 // Ecranele de intrare: autentificare, creare cont, completarea datelor, parola uitată, parola nouă.
-import { db, h, $ } from "./core.js?v=20261207p";
-import { camp, arataMesaj, mesaj } from "./ui.js?v=20261207p";
+import { db, h, $ } from "./core.js?v=20261207q";
+import { camp, arataMesaj, mesaj } from "./ui.js?v=20261207q";
+import { butonInstalare } from "./instalare.js?v=20261207q";
 
 export const MESAJ_ASTEPTARE = "Contul tău a fost creat și așteaptă aprobarea administratorului. Vei putea intra după aprobare.";
 export const MESAJ_FARA_ACCES = "Contul tău nu are acces la platformă. Contactează administratorul.";
@@ -86,7 +87,7 @@ export function arataLogin(text) {
       arataMesaj(msg, "Ți-am trimis un e-mail. Deschide linkul din el pentru a confirma adresa, apoi intră în cont. Dacă nu îl găsești, verifică și dosarul Spam și marchează mesajul ca „Nu este spam”.", "info");
     } }, camp("E-mail", ce), camp("Parolă (" + CERINTE_PAROLA + ")", cp), camp("Repetă parola", cp2), h("p", { class: "sub ex-atentie", role: "note", text: ATENTIE_PAROLA }), cb));
 
-  monteaza(h("div", { class: "card" }, msg, h("div", { class: "segment", role: "tablist", style: "margin-bottom:16px" }, bI, bC), intra, creeaza));
+  monteaza(h("div", { class: "card" }, msg, h("div", { class: "segment", role: "tablist", style: "margin-bottom:16px" }, bI, bC), intra, creeaza, butonInstalare()));
   email.focus();
 }
 

@@ -852,3 +852,10 @@ body.ex-plin-corp { overflow:hidden; }
 /* Grile: explicația de sub numele subiectului; „n” (fără răspuns) se scrie în aceeași căsuță */
 .bd-ghid { margin:0 0 4px; }
 select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:pointer; }
+
+/* Instalare aplicație pe telefon (ecranul de autentificare) */
+.instaleaza { margin-top:18px; }
+.instaleaza .sep { margin-bottom:12px; }
+.instaleaza .sub { margin:10px 0 0; }
+.instaleaza-pasi ol { margin:6px 0 0; padding-left:22px; color:var(--text); font-size:.92rem; }
+.instaleaza-pasi li { margin:4px 0; }
