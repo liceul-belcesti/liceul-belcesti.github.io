@@ -759,3 +759,34 @@ body.ex-plin-corp { overflow:hidden; }
 .ev-functie .segment button[aria-selected="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); box-shadow:none; }
 .ev-functie > .mic { color:var(--text); font-weight:700; font-size:.92rem; }
 .ex-membru > .mic, .ex-notif .mic { color:color-mix(in srgb, var(--text) 78%, transparent); }
+
+/* ---- Cartonașele lucrărilor din lista de corectat (7 dec 2026) ---- */
+.ex-coduri { gap:10px; padding:14px; }
+.ex-coduri .bd-sec { display:flex; align-items:center; gap:8px; margin:8px 2px 0; font-size:.8rem; letter-spacing:.06em; text-transform:uppercase; color:var(--text); }
+.ex-coduri .bd-sec::after { content:""; flex:1; height:1px; background:var(--line); }
+.ex-cod { display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line); border-left:6px solid var(--line); border-radius:16px; background:var(--card); box-shadow:0 1px 2px rgba(0,0,0,.08); transition:transform .12s, box-shadow .12s, border-color .12s; }
+.ex-cod:hover { transform:translateY(-1px); box-shadow:0 5px 14px rgba(0,0,0,.14); }
+.ex-cod:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.ex-cod-semn { width:34px; height:34px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-weight:900; font-size:1.05rem; color:var(--text); background:var(--card); }
+.ex-cod-mij { display:grid; gap:2px; min-width:0; text-align:left; }
+.ex-cod-mij b { font-size:1.35rem; letter-spacing:.06em; line-height:1.1; font-variant-numeric:tabular-nums; }
+.ex-cod-s { font-size:.88rem; font-weight:600; color:var(--text); flex-basis:auto; }
+.ex-cod-et { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.ex-cod-eticheta { white-space:nowrap; font-size:.76rem; font-weight:700; padding:2px 9px; border-radius:99px; background:var(--warn-soft); color:var(--warn-text); border:1px solid color-mix(in srgb, var(--warn) 55%, transparent); }
+.ex-cod-sag { font-size:1.7rem; line-height:1; font-weight:700; color:var(--muted); }
+.ex-cod-nou { border-left-color:var(--accent); }
+.ex-cod-nou .ex-cod-semn::after { content:""; width:10px; height:10px; border-radius:50%; background:var(--accent); }
+.ex-cod-atentie { border-left-color:var(--warn); background:color-mix(in srgb, var(--warn-soft) 55%, var(--card)); }
+.ex-cod-atentie .ex-cod-semn { background:var(--warn); border-color:var(--warn); color:var(--on-warn); }
+.ex-cod-trimisa, .ex-cod-finala { border-left-color:var(--ok); }
+.ex-cod-trimisa .ex-cod-semn, .ex-cod-finala .ex-cod-semn { background:var(--ok); border-color:var(--ok); color:var(--card); }
+.ex-cod.activ { border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+@media (max-width:760px) { .ex-cod-sag { display:none; } .ex-cod { grid-template-columns:30px minmax(0,1fr); padding:10px 12px; } .ex-cod-semn { width:30px; height:30px; } }
+/* Cartonașul din mijloc, când lucrarea cere numărul sau e nescanată */
+.ex-lucru.ex-plin .ex-plin-card { width:calc(100% - 32px); max-width:480px; margin:8vh auto 0; }
+.ex-plin-card > .card, .card.ex-plin-card { padding:24px; border-radius:22px; border-top:6px solid var(--accent); box-shadow:0 12px 32px rgba(0,0,0,.35); }
+.ex-plin-card > .card > b, .card.ex-plin-card > b { font-size:1.2rem; }
+.ex-num { font-size:1.6rem; font-weight:800; letter-spacing:.12em; text-align:center; padding:12px 8px; width:100%; box-sizing:border-box; }
+.bd-panou .bd-card > b { font-size:1.15rem; }
+.ex-limita-rand { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line-soft); }
+@media (max-width:560px) { .ex-limita-rand { grid-template-columns:minmax(0,1fr) auto; } .ex-limita-rand > div { grid-column:1 / -1; } }
