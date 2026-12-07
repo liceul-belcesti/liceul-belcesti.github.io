@@ -835,3 +835,5 @@ body.ex-plin-corp { overflow:hidden; }
 .ex-bm-card p{margin:4px 0 8px}
 .ex-bm-rand{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--linie,#e3e3e3)}
 .ex-bm-rand b{flex:1 1 220px}
+.ex-bm-nota{flex:1 1 100%;color:var(--text-slab,#666)}
+.ex-bm-rand .btn:disabled,.rand-btn .btn:disabled{opacity:.5;cursor:not-allowed}

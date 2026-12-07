@@ -1,6 +1,6 @@
 // Anunțuri: informări de la școală. Publică administratorul, directorul, directorul adjunct și secretariatul.
-import { db, h, umple, stare, poate, azi as aziIso, iso, fmtData, actualizeazaNotificari } from "../core.js?v=20261207g";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207g";
+import { db, h, umple, stare, poate, azi as aziIso, iso, fmtData, actualizeazaNotificari } from "../core.js?v=20261207h";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207h";
 
 const PENTRU = { toti: "Toți", profesor: "Profesori", parinte: "Părinți", elev: "Elevi", contabilitate: "Contabilitate" };
 const FISIERE_OK = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };

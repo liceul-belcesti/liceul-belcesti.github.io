@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207g";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207g";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207g";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207g";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207g";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207g";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207g";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207h";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207h";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207h";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207h";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207h";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207h";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207h";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -638,6 +638,7 @@ export async function randeazaExamen(zona, tip) {
     const { data: limDb } = await db.rpc("examen_limita_citeste", { p_proba: p.id });
     const limita = (limDb === null || limDb === undefined ? 1 : Number(limDb)).toFixed(2).replace(".", ",");
     let lista3 = [], curent = null;
+    let actBord = () => {};
     const { data: evEu } = await db.rpc("examen_evaluator_eu", { p_proba: p.id });
     const coloana = h("div", { class: "card ex-coduri" });
     const vizor = h("div", { class: "ex-vizor" });
@@ -650,6 +651,7 @@ export async function randeazaExamen(zona, tip) {
     const stareText = (x) => x.nota_finala !== null && x.nota_finala !== undefined ? "Notă finală " + nz(x.nota_finala)
       : x.stare_mea === "finala" ? "Trimisă · " + nz(x.nota_mea) : x.de_reverificat ? "De reverificat" : x.stare_mea === "de_reanalizat" ? "De reanalizat" : "De evaluat";
     const desenLista = () => {
+      actBord();
       const de = lista3.filter((x) => x.stare_mea !== "finala"), ev = lista3.filter((x) => x.stare_mea === "finala");
       // Cartonașul unei lucrări: codul mare, starea cu culoare și semn, etichete pentru ce mai e de făcut.
       const stareCod = (x) => x.nota_finala !== null && x.nota_finala !== undefined ? "finala" : x.stare_mea === "finala" ? "trimisa" : (x.de_reverificat || x.stare_mea === "de_reanalizat") ? "atentie" : "nou";
@@ -899,10 +901,17 @@ export async function randeazaExamen(zona, tip) {
       actNota();
     }
 
+    // Borderoul de notare ca la minister se poate tipări/exporta doar după ce toate lucrările au fost trimise.
+    const bBordTipar = h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "tipar") }, "Tipărește borderoul de notare");
+    const bBordExcel = h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "excel") }, "Exportă borderoul (Excel)");
+    actBord = () => {
+      const gata = lista3.filter((x) => x.stare_mea === "finala").length, tot = lista3.length, ok = tot > 0 && gata === tot;
+      [bBordTipar, bBordExcel].forEach((b) => { b.disabled = !ok; b.title = ok ? "" : "Disponibil după ce trimiți toate lucrările (acum " + gata + " din " + tot + ")."; });
+    };
+    actBord();
     umple(zonaTab, h("p", { class: "mic", text: "Vezi doar coduri. " + (p.secretizate === false ? "Lucrarea se deschide de la pagina a treia. " : "La fiecare lucrare scrii mai întâi numărul de pe foaie. ") + "Introdu punctajul fiecărui item: la grile, litera aleasă de elev (n = niciun răspuns sau mai multe); la rezolvări, punctele acordate. Punctajul se salvează singur, iar nota apare când toate câmpurile sunt completate; apoi apeși Salvează și trimite." }),
       h("div", { class: "rand-btn" }, p.secretizate === false ? null : h("button", { class: "btn neutru mic", type: "button", onclick: nescanataFereastra }, "Evaluez o lucrare nescanată"),
-        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "tipar") }, "Tipărește borderoul de notare"),
-        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, null, "excel") }, "Exportă borderoul (Excel)"),
+        bBordTipar, bBordExcel,
         h("button", { class: "btn neutru mic", type: "button", onclick: () => tiparesteAdeverintaMea(p) }, "Tipărește adeverința")),
       h("div", { class: "ex-doua ex-lista4" }, coloana, loc));
     umple(vizor, h("p", { class: "mic", text: "Se încarcă…" }));
@@ -1004,10 +1013,14 @@ export async function randeazaExamen(zona, tip) {
     deseneaza();
     const cadru = h("div", null, bFiltre, randuri);
     const bordMin = h("div", { class: "card ex-bm-card" }, h("b", { text: "Borderoul de notare (ca la minister)" }),
-      h("p", { class: "mic", text: "Un rând pe lucrare, câte o coloană pe item, totaluri pe subiecte, din oficiu, total și nota. Se face separat pentru fiecare evaluator, din lucrările trimise de el." }),
+      h("p", { class: "mic", text: "Un rând pe lucrare, câte o coloană pe item, totaluri pe subiecte, din oficiu, total și nota. Se face separat pentru fiecare evaluator și se poate tipări doar după ce evaluatorul a trimis toate lucrările." }),
       [[1, nume1], [2, nume2]].map(([n, nm]) => h("div", { class: "ex-bm-rand" }, h("b", { text: "Evaluator " + n + ": " + nm }),
-        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, n, "tipar") }, "Tipărește"),
-        h("button", { class: "btn neutru mic", type: "button", onclick: () => borderouMinister(p, n, "excel") }, "Exportă Excel"))));
+        (() => {
+          const gata = l.filter((x) => (n === 1 ? x.stare1 : x.stare2) === "finala").length, ok = l.length > 0 && gata === l.length;
+          return [h("button", { class: "btn neutru mic", type: "button", disabled: !ok, onclick: () => borderouMinister(p, n, "tipar") }, "Tipărește"),
+            h("button", { class: "btn neutru mic", type: "button", disabled: !ok, onclick: () => borderouMinister(p, n, "excel") }, "Exportă Excel"),
+            ok ? null : h("span", { class: "mic ex-bm-nota", text: "După ce trimite toate lucrările (acum " + gata + " din " + l.length + ")." })];
+        })())));
     umple(zonaTab, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Progresul corectării" }), h("button", { class: "btn neutru mic", type: "button", text: "Reîmprospătează", onclick: () => tabCorectare(p, zonaTab) })),
       h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), stat(fin + " / " + l.length, "cu notă finală")),
