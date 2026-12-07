@@ -14,8 +14,18 @@
   <script>try { var t = localStorage.getItem("tema"); if (t === "luminos" || t === "intunecat") document.documentElement.dataset.tema = t; } catch (e) {}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="app/stil.css?v=20261207p">
+  <!-- Descărcare în paralel a fișierelor de pornire (altfel browserul le descoperă pe rând, unul după altul) -->
+  <link rel="modulepreload" href="app/core.js?v=20261207p">
+  <link rel="modulepreload" href="app/auth.js?v=20261207p">
+  <link rel="modulepreload" href="app/ui.js?v=20261207p">
+  <link rel="modulepreload" href="app/shell.js?v=20261207p">
+  <link rel="modulepreload" href="app/tema.js?v=20261207p">
+  <link rel="modulepreload" href="app/acasa.js?v=20261207p">
+  <link rel="modulepreload" href="app/orar-logic.js?v=20261207p">
+  <link rel="modulepreload" href="app/notif-tel.js?v=20261207p">
 </head>
 <body>
   <div id="radacina"><p style="padding:24px;text-align:center;color:#53686c">Se încarcă…</p></div>
