@@ -1,8 +1,8 @@
 // Orarul meu: ziua (cu ora curentă și linia timpului) și săptămâna, serviciul pe școală, practica, suplinirile, tipărirea.
-import { db, h, umple, iso, dinIso, fmtData, LUNI } from "../core.js?v=20261207b";
-import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261207b";
-import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261207b";
-import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261207b";
+import { db, h, umple, iso, dinIso, fmtData, LUNI } from "../core.js?v=20261207c";
+import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261207c";
+import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261207c";
+import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261207c";
 
 const ZL = ZL7.slice(0, 5);
 const el = (cls, ...copii) => h("div", { class: cls }, ...copii);

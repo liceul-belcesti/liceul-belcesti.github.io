@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207b";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207b";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207b";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207b";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207b";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207b";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207b";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207c";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207c";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207c";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207c";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207c";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207c";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207c";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -371,6 +371,32 @@ export async function randeazaExamen(zona, tip) {
     const er = mesaj("", "");
     const ok = h("button", { class: "btn", type: "button", text: "Încarcă lucrarea" });
     const scrie = (t, tp) => arataMesaj(er, t, tp);
+    // La alegerea fișierului se numără paginile din PDF și se completează singur numărul de pagini al lucrării.
+    let nFisier = null, manual = false;
+    const info = h("p", { class: "mic", "aria-live": "polite" });
+    const primaInF = () => (sec ? prima.checked : true);
+    const paginiLucrare = () => nFisier - (neagra.checked ? 1 : 0) + (primaInF() ? 0 : 1);
+    const potriveste = () => {
+      if (nFisier === null) { info.textContent = ""; return; }
+      const fiz = paginiLucrare();
+      if (!manual) pagini.value = String(fiz);
+      const scris = parseInt(pagini.value, 10);
+      info.textContent = "Fișierul are " + nFisier + " pagini" + (neagra.checked ? ", iar prima (pagina neagră de la scanner) se ascunde de la evaluatori" : "") + (primaInF() ? "" : "; prima pagină a lucrării nu este în fișier") + ". "
+        + (manual && scris !== fiz ? "Atenție: cu bifele de mai jos lucrarea ar avea " + fiz + " pagini, nu " + (scris || "—") + "." : "Lucrarea are " + fiz + " pagini" + (manual ? "." : " (completat automat)."));
+    };
+    fisier.addEventListener("change", async () => {
+      nFisier = null; manual = false; info.textContent = ""; scrie("");
+      const f = fisier.files && fisier.files[0]; if (!f) return;
+      info.textContent = "Se numără paginile…";
+      try {
+        const PDF = await incarcaPdfLib();
+        const d = await PDF.PDFDocument.load(new Uint8Array(await f.arrayBuffer()));
+        if (!fisier.files || fisier.files[0] !== f) return;
+        nFisier = d.getPageCount(); potriveste();
+      } catch (_) { info.textContent = "Nu pot citi fișierul. Verifică dacă este un PDF valid."; }
+    });
+    pagini.addEventListener("input", () => { manual = true; potriveste(); });
+    neagra.addEventListener("change", potriveste); prima.addEventListener("change", potriveste);
     const blocheaza = (b) => { ok.disabled = b; fisier.disabled = b; pagini.disabled = b; neagra.disabled = b; prima.disabled = b; nrIn.disabled = b || !!ctx.nr; };
     const trimite = async (cheie, octeti) => {
       const r = await fetch(adresaFisier(cheie), { method: "PUT", headers: { "Authorization": "Bearer " + (await jeton()), "Content-Type": "application/pdf" }, body: new Blob([octeti], { type: "application/pdf" }) });
@@ -399,7 +425,9 @@ export async function randeazaExamen(zona, tip) {
         const sursa = await PDF.PDFDocument.load(octetiFull);
         n = sursa.getPageCount();
         if (n !== asteptate) {
-          scrie("Fișierul are " + n + " pagini, dar pentru o lucrare de " + fizice + " pagini" + (neagra.checked ? ", cu pagina neagră de la scanner" : "") + (primaInFisier ? "" : ", fără prima pagină") + " aștept " + asteptate + ". Verifică bifele de mai sus și scanarea.");
+          // Numărul scris nu se potrivește cu fișierul: îl corectăm singuri, după paginile din PDF și bifele de acum.
+          nFisier = n; manual = false; potriveste();
+          scrie("Fișierul are " + n + " pagini, iar tu ai scris " + fizice + " pentru lucrare. Am pus automat " + paginiLucrare() + " pagini (cu bifele de mai jos). Dacă e corect, apasă din nou „Încarcă lucrarea”; dacă nu, verifică scanarea și bifele.");
           blocheaza(false); return;
         }
         if (n - ascunse < 1) { scrie("După paginile ascunse nu mai rămâne nicio pagină de evaluat. Verifică bifele și scanarea."); blocheaza(false); return; }
@@ -428,7 +456,7 @@ export async function randeazaExamen(zona, tip) {
       const eticheta = elev ? "lucrarea lui " + elev.nume : "lucrarea nr. " + nr;
       if (refacere) { inchideFereastra(); mesajOk(eticheta.charAt(0).toUpperCase() + eticheta.slice(1) + " a fost încărcată."); return; }
       scrie("Lucrarea nr. " + nr + " a fost încărcată. Poți încărca următoarea.", "ok");
-      fisier.value = ""; pagini.value = ""; nrIn.value = ""; blocheaza(false); nrIn.focus();
+      fisier.value = ""; pagini.value = ""; nrIn.value = ""; nFisier = null; manual = false; info.textContent = ""; blocheaza(false); nrIn.focus();
     });
     const titluF = elev ? "Încarcă lucrarea · " + elev.nume : ctx.nr ? (ctx.inlocuire ? "Înlocuiește scanarea · lucrarea nr. " : "Încarcă · lucrarea nr. ") + ctx.nr : "Încarcă o lucrare";
     fereastra(titluF, h("div", null, er,
@@ -436,7 +464,7 @@ export async function randeazaExamen(zona, tip) {
         ? "Colțul cu numele este sigilat, deci scrii doar numărul de pe foaie. Scanează lucrarea ca pe o broșură. Platforma păstrează fișierul întreg pentru conducere; evaluatorii primesc doar o copie fără pagina neagră de la scanner, cu prima pagină vizibilă numai dacă este în fișier."
         : "Alege fișierul scanat al lucrării acestui elev. Evaluatorii văd lucrarea de la pagina a treia: pagina neagră de la scanner și prima pagină se ascund. Conducerea vede toate paginile." }),
       sec ? camp("Numărul lucrării (de pe foaie)", nrIn, "007 și 7 sunt același număr. Fiecare număr se folosește o singură dată în probă.") : null,
-      camp("Fișierul PDF din scanner", fisier), camp("Numărul de pagini al lucrării", pagini, "Cel de pe lucrarea fizică, fără pagina neagră de la scanner. Trebuie să coincidă cu cel din procesul-verbal de predare."),
+      camp("Fișierul PDF din scanner", fisier), info, camp("Numărul de pagini al lucrării", pagini, "Se completează singur după ce alegi fișierul (paginile din fișier, fără pagina neagră). Îl poți corecta; trebuie să coincidă cu cel din procesul-verbal de predare."),
       h("label", { class: "ex-bif" }, neagra, h("span", { text: "Fișierul începe cu pagina neagră de la scanner" })),
       sec ? h("label", { class: "ex-bif" }, prima, h("span", { text: "Prima pagină (cu numărul lucrării) este în fișier" })) : null,
       h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: refacere ? "Renunță" : "Gata" }))));
