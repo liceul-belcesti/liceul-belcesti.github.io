@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207h";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207h";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207h";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207h";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207h";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207h";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207h";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207i";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207i";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207i";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207i";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207i";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207i";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207i";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -334,6 +334,86 @@ export async function randeazaExamen(zona, tip) {
       evaluator: [["lucrari", "Lucrări de evaluat"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["comisia", "Comisia"]],
       asistent: [["sala", "Sala"], ["comisia", "Comisia"]],
     };
+    // Documentele probei (barem, alte documente PDF) pentru evaluatori: le încarcă conducerea. Butonul „Barem” e permanent sus și deschide baremul în fereastră nouă.
+    let documente = [];
+    const admDoc = () => functia === "conducere" && p.conducere;
+    const citesteDocumente = async () => { const { data } = await db.rpc("examen_documente_lista", { p_proba: p.id }); documente = Array.isArray(data) ? data : []; };
+    await citesteDocumente();
+    const barDoc = h("div", { class: "ex-doc-bara" });
+    const deschideDocument = async (d) => {
+      const w = window.open("", "_blank");
+      if (w) { try { w.document.title = d.nume; w.document.body.textContent = "Se deschide documentul…"; } catch (_) { /* fereastră nouă fără acces */ } }
+      arataMesaj(msg, "Se deschide documentul…", "ok");
+      try {
+        const r = await fetch(adresaFisier(d.cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
+        if (!r.ok) { if (w) w.close(); eroare(null, await raspunsEroare(r)); return; }
+        const url = URL.createObjectURL(await r.blob()); arataMesaj(msg, "");
+        if (w) w.location.href = url;
+        else fereastra(d.nume, h("div", null, h("iframe", { class: "ex-pdf", src: url, title: d.nume }), h("div", { class: "rand-btn" }, h("a", { class: "btn neutru mic", href: url, target: "_blank", rel: "noopener", text: "Deschide separat" }))));
+      } catch (_) { if (w) w.close(); eroare(null, "Documentul nu a putut fi încărcat. Verifică conexiunea."); }
+    };
+    const descarcaDocument = async (d) => {
+      arataMesaj(msg, "Se descarcă documentul…", "ok");
+      try {
+        const r = await fetch(adresaFisier(d.cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
+        if (!r.ok) { eroare(null, await raspunsEroare(r)); return; }
+        const url = URL.createObjectURL(await r.blob()); arataMesaj(msg, "");
+        const a = h("a", { href: url, download: /\.pdf$/i.test(d.nume) ? d.nume : d.nume + ".pdf" }); document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      } catch (_) { eroare(null, "Documentul nu a putut fi descărcat. Verifică conexiunea."); }
+    };
+    const documenteFereastra = () => {
+      const cont = h("div", null);
+      const fis = h("input", { type: "file", accept: "application/pdf,.pdf", "aria-label": "Document PDF" });
+      const tipD = h("select", { "aria-label": "Tipul documentului" }, h("option", { value: "barem", text: "Barem (se deschide din butonul Barem)" }), h("option", { value: "altul", text: "Alt document" }));
+      const erD = mesaj("", "");
+      const incarcaD = h("button", { class: "btn", type: "button", text: "Încarcă documentul" });
+      const desen = () => {
+        umple(cont, documente.length ? h("div", { class: "ex-doc-lista" }, documente.map((d) => h("div", { class: "ex-doc-rand" },
+          h("span", { class: "ex-doc-nume" }, h("b", { text: d.nume }), h("span", { class: "mic", text: (d.tip === "barem" ? "Barem" : "Document") + (d.la ? " · " + dataOra(d.la) : "") })),
+          h("span", { class: "ex-butoane" },
+            h("button", { class: "btn mic", type: "button", text: "Deschide", onclick: () => deschideDocument(d) }),
+            h("button", { class: "btn neutru mic", type: "button", text: "Descarcă", onclick: () => descarcaDocument(d) }),
+            admDoc() ? h("button", { class: "btn neutru mic", type: "button", text: "Scoate", onclick: async () => {
+              if (!(await confirma("Scoți documentul?", "„" + d.nume + "” dispare din lista evaluatorilor. Poți încărca altul oricând.", "Scoate", true))) return;
+              const { error: e2 } = await db.rpc("examen_document_scoate", { p_id: d.id });
+              if (e2) { eroare(e2, "Documentul nu a putut fi scos."); return; }
+              await citesteDocumente(); deseneazaDoc(); documenteFereastra();
+            } }) : null)))) : h("p", { class: "mic", text: "Nu a fost încărcat încă niciun document." }));
+      };
+      incarcaD.addEventListener("click", async () => {
+        const f = fis.files && fis.files[0];
+        if (!f) { arataMesaj(erD, "Alege fișierul PDF."); return; }
+        if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { arataMesaj(erD, "Documentul trebuie să fie un fișier PDF."); return; }
+        if (f.size > MAX_MB * 1024 * 1024) { arataMesaj(erD, "Fișierul depășește " + MAX_MB + " MB."); return; }
+        incarcaD.disabled = true; arataMesaj(erD, "Se încarcă…", "ok");
+        const { data: nou, error: e1 } = await db.rpc("examen_document_adauga", { p_proba: p.id, p_nume: f.name, p_tip: tipD.value });
+        if (e1 || !nou) { incarcaD.disabled = false; arataMesaj(erD, (e1 && e1.message) || "Nu s-a putut pregăti încărcarea."); return; }
+        try {
+          const r = await fetch(adresaFisier(nou.cheie), { method: "PUT", headers: { "Authorization": "Bearer " + (await jeton()), "Content-Type": "application/pdf" }, body: f });
+          if (!r.ok) { const t = await raspunsEroare(r); await db.rpc("examen_document_scoate", { p_id: nou.id }); incarcaD.disabled = false; arataMesaj(erD, t); return; }
+        } catch (_) { await db.rpc("examen_document_scoate", { p_id: nou.id }); incarcaD.disabled = false; arataMesaj(erD, "Fișierul nu a putut fi trimis. Verifică conexiunea."); return; }
+        const { error: e3 } = await db.rpc("examen_document_confirma", { p_id: nou.id });
+        incarcaD.disabled = false;
+        if (e3) { arataMesaj(erD, e3.message || "Documentul nu a putut fi salvat."); return; }
+        fis.value = ""; arataMesaj(erD, "Documentul a fost încărcat.", "ok");
+        await citesteDocumente(); deseneazaDoc(); desen();
+      });
+      desen();
+      fereastra("Documente pentru evaluatori", h("div", null,
+        h("p", { class: "mic", text: admDoc() ? "Încarci baremul sau alte documente (doar PDF, până la " + MAX_MB + " MB). Evaluatorii probei le pot deschide și descărca. Un barem nou îl înlocuiește pe cel vechi." : "Documentele puse de conducere pentru evaluatorii acestei probe." }),
+        cont,
+        admDoc() ? h("div", { class: "card ex-form" }, erD, camp("Fișier PDF", fis), camp("Ce este", tipD), h("div", { class: "rand-btn" }, incarcaD)) : null));
+    };
+    const deseneazaDoc = () => {
+      if (functia !== "conducere" && functia !== "evaluator") { umple(barDoc); return; }
+      const barem = documente.find((d) => d.tip === "barem");
+      umple(barDoc,
+        h("button", { class: "btn", type: "button", title: barem ? "Deschide baremul într-o fereastră nouă" : "Baremul nu a fost încărcat încă", onclick: () => {
+          if (barem) deschideDocument(barem); else if (admDoc()) documenteFereastra(); else arataMesaj(msg, "Baremul nu a fost încărcat încă. Îl încarcă conducerea.");
+        } }, "Barem"),
+        h("button", { class: "btn neutru", type: "button", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
+    };
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs", role: "tablist" });
     const barFunctie = h("div", { class: "ev-functie" });
@@ -350,10 +430,11 @@ export async function randeazaExamen(zona, tip) {
       tabCurent = t;
       umple(barFunctie, disponibile.length > 1 ? [h("span", { class: "mic", text: "Lucrezi ca:" }), h("div", { class: "segment", role: "tablist" }, disponibile.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === functia ? "true" : "false", text, onclick: () => { functia = k; functiiAlese[p.id] = k; randeaza(tabCurent); } })))] : null);
       umple(bara, taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => randeaza(k) })));
+      deseneazaDoc();
       arataMesaj(msg, "");
       if (t === "sala") tabSala(pe, continut); else if (t === "lucrari") tabLucrari(pe, continut); else if (t === "corectare") tabCorectare(pe, continut); else if (t === "instructiuni") tabInstructiuni("conducere", continut); else if (t === "barem") tabBarem(pe, continut); else if (t === "rezultate") tabRezultate(pe, continut); else if (t === "elevi") tabElevi(pe, continut); else if (t === "sali") tabSali(pe, continut); else if (t === "comisia") tabComisia(pe, continut); else if (t === "adeverinte") tabAdeverinte(pe, continut); else if (t === "inchidere") tabInchidere(pe, continut); else tabOrganizare(pe, continut);
     };
-    umple(corp, inapoi(titlu, lista), zonaCap, barFunctie, bara, continut);
+    umple(corp, inapoi(titlu, lista), zonaCap, barDoc, barFunctie, bara, continut);
     randeaza(tabInitial);
   }
 
