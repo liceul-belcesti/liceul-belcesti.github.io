@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209d";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209d";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209d";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209d";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209d";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209d";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209d";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209e";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209e";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209e";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209e";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209e";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209e";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209e";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -412,7 +412,6 @@ export async function randeazaExamen(zona, tip) {
     await citesteDocumente();
     // Fiecare document este o secțiune cu nume propriu (Barem, Subiect, Rezolvare, orice alt nume) și are butonul lui pe același rând. Un document nou cu același nume îl înlocuiește pe cel vechi.
     const etichetaDoc = (d) => d.tip === "barem" ? "Barem" : d.tip === "altul" ? String(d.nume || "Document").replace(/\.pdf$/i, "") : d.tip;
-    const barDoc = h("div", { class: "ex-doc-bara" });
     const descarcaDocument = async (d) => {
       arataMesaj(msg, "Se descarcă documentul…", "ok");
       try {
@@ -496,10 +495,10 @@ export async function randeazaExamen(zona, tip) {
         cont,
         admDoc() ? h("div", { class: "card ex-form" }, erD, h("b", { text: "Secțiune nouă sau înlocuire" }), zonaRanduri, sugestii, h("div", { class: "rand-btn" }, altaSectiune, incarcaD)) : null));
     };
-    const deseneazaDoc = () => {
-      if (!((functia === "conducere" && (sectCurenta === "desfasurare" || sectCurenta === "evaluare")) || ((functia === "evaluator" || functia === "previzualizare") && sectCurenta === "evaluare"))) { umple(barDoc); return; }
-      umple(barDoc, h("button", { class: "btn", type: "button", title: "Baremul și celelalte documente ale probei", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
-    };
+    // Butonul „Documente” stă în același rând cu filele (Lucrări, Prezență și scanare…), la fel ca ele
+    const btnDoc = h("button", { type: "button", title: "Baremul și celelalte documente ale probei", onclick: () => documenteFereastra() });
+    const arataDoc = () => (functia === "conducere" && (sectCurenta === "desfasurare" || sectCurenta === "evaluare")) || ((functia === "evaluator" || functia === "previzualizare") && sectCurenta === "evaluare");
+    const deseneazaDoc = () => { btnDoc.textContent = "Documente" + (documente.length ? " (" + documente.length + ")" : ""); };
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs ev-sub", role: "tablist" });
     const barFunctie = h("div", { class: "ev-functie" });
@@ -535,13 +534,14 @@ export async function randeazaExamen(zona, tip) {
         disponibile.map(([k, text]) => h("option", { value: k, text, selected: k === functia })))] : null);
       umple(sectBara, sectiuni.map(([k, text, ic]) => h("button", { type: "button", role: "tab", class: "ev-sect-t", "aria-selected": k === sect ? "true" : "false", onclick: () => randeaza(null, k) },
         h("span", { class: "ev-sect-ic" }, svgIcon(ic, 18)), h("span", { class: "ev-sect-n", text }))));
-      umple(bara, taburi.length > 1 ? taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => randeaza(k) })) : null);
-      bara.style.display = taburi.length > 1 ? "" : "none";
+      const cuDoc = arataDoc();
+      umple(bara, taburi.length > 1 ? taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => randeaza(k) })) : null, cuDoc ? btnDoc : null);
+      bara.style.display = taburi.length > 1 || cuDoc ? "" : "none";
       deseneazaDoc();
       arataMesaj(msg, "");
       if (t === "previzualizare") tabPrevizualizare(pe, continut); else if (t === "sala") tabSala(pe, continut); else if (t === "lucrari") tabLucrari(pe, continut); else if (t === "corectare") tabCorectare(pe, continut); else if (t === "instructiuni") tabInstructiuni("conducere", continut); else if (t === "barem") tabBarem(pe, continut); else if (t === "rezultate") tabRezultate(pe, continut); else if (t === "elevi") tabElevi(pe, continut); else if (t === "sali") tabSali(pe, continut, "organizare"); else if (t === "prezenta") tabSali(pe, continut, "desfasurare"); else if (t === "comisia") tabComisia(pe, continut); else if (t === "adeverinte") tabAdeverinte(pe, continut); else if (t === "inchidere") tabInchidere(pe, continut); else tabOrganizare(pe, continut);
     };
-    umple(corp, h("div", { class: "ev-sus" }, inapoi(titlu, lista), barFunctie), zonaCap, sectBara, bara, barDoc, continut);
+    umple(corp, h("div", { class: "ev-sus" }, inapoi(titlu, lista), barFunctie), zonaCap, sectBara, bara, continut);
     randeaza(tabInitial);
   }
 
