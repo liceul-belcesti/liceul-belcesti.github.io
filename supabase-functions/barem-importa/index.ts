@@ -10,11 +10,12 @@ const cors = (req: Request) => {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
   };
 };
-const MODEL = "claude-sonnet-5-5";
+const MODEL_CLAUDE = "claude-sonnet-5-5";
+const MODEL_OPENAI_IMPLICIT = "gpt-6.2-sol"; // se poate schimba din secretul OPENAI_MODEL, fără republicare
 const MAX_PDF_B64 = 14_000_000; // ~10 MB
 const MAX_TEXT = 200_000;
 
-const GHID = `Transformi un barem de evaluare și notare (Evaluarea Națională sau Bacalaureat, România) în structura folosită de platforma școlii pentru borderoul de notare. Răspunzi DOAR prin instrumentul „barem”.
+const GHID = `Transformi un barem de evaluare și notare (Evaluarea Națională sau Bacalaureat, România) în structura folosită de platforma școlii pentru borderoul de notare. Răspunzi DOAR cu structura cerută.
 
 Structura:
 - subiecte: lista subiectelor în ordinea din barem (de exemplu „Subiectul I”, „Subiectul al II-lea”, „Subiectul al III-lea”; dacă un subiect are părți notate separat în borderou, o parte = un subiect, de exemplu „Subiectul I, partea A”).
@@ -29,7 +30,7 @@ Reguli:
 - La observații pune, scurt, în limba română, tot ce trebuie verificat de om (răspunsuri lipsă, puncte neclare, pagini ilizibile). Fără observații, lista rămâne goală.
 - Nu folosi prescurtări în numele subiectelor.`;
 
-const SCHEMA = {
+const SCHEMA: any = {
   type: "object",
   properties: {
     oficiu: { type: "number" },
@@ -60,6 +61,18 @@ const SCHEMA = {
   },
   required: ["oficiu", "subiecte", "observatii"],
 };
+// Varianta strictă (OpenAI): fără proprietăți în plus, toate câmpurile obligatorii
+const stricta = (n: any): any => {
+  if (Array.isArray(n)) return n.map(stricta);
+  if (n && typeof n === "object") {
+    const o: any = {};
+    for (const k of Object.keys(n)) o[k] = stricta(n[k]);
+    if (o.type === "object") o.additionalProperties = false;
+    return o;
+  }
+  return n;
+};
+const SCHEMA_STRICTA = stricta(SCHEMA);
 
 Deno.serve(async (req: Request) => {
   const CORS = cors(req);
@@ -67,7 +80,8 @@ Deno.serve(async (req: Request) => {
   const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
   try {
     const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY")!, srv = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const cheie = Deno.env.get("ANTHROPIC_API_KEY");
+    const cheieOpenai = Deno.env.get("OPENAI_API_KEY"), cheieClaude = Deno.env.get("ANTHROPIC_API_KEY");
+    const modelOpenai = Deno.env.get("OPENAI_MODEL") || MODEL_OPENAI_IMPLICIT;
 
     const auth = req.headers.get("Authorization") ?? "";
     const user = createClient(url, anon, { global: { headers: { Authorization: auth } } });
@@ -78,7 +92,7 @@ Deno.serve(async (req: Request) => {
     const { data: p } = await admin.from("profiluri").select("roluri, activ").eq("id", u.user.id).is("sters_la", null).maybeSingle();
     const ok = p && p.activ && Array.isArray(p.roluri) && p.roluri.some((r: string) => ["administrator", "director", "director_adjunct"].includes(r));
     if (!ok) return json({ eroare: "Importul baremului este disponibil doar conducerii." }, 403);
-    if (!cheie) return json({ eroare: "Importul nu este încă configurat: lipsește cheia ANTHROPIC_API_KEY din Supabase." }, 503);
+    if (!cheieOpenai && !cheieClaude) return json({ eroare: "Importul nu este încă configurat: lipsește cheia OPENAI_API_KEY din Supabase." }, 503);
 
     const body = await req.json().catch(() => ({}));
     const disciplina = typeof body.disciplina === "string" ? body.disciplina.slice(0, 80) : "";
@@ -86,39 +100,70 @@ Deno.serve(async (req: Request) => {
     const clasa = typeof body.clasa === "string" ? body.clasa.slice(0, 20) : "";
     const context = "Proba: " + [probaTip, disciplina, clasa ? "clasa " + clasa : ""].filter(Boolean).join(", ") + ".";
 
-    let continut: any[];
+    let pdf = "", text = "";
     if (typeof body.pdf === "string" && body.pdf) {
       if (body.pdf.length > MAX_PDF_B64) return json({ eroare: "Fișierul este prea mare (maximum aproximativ 10 MB)." }, 413);
-      continut = [
-        { type: "document", source: { type: "base64", media_type: "application/pdf", data: body.pdf } },
-        { type: "text", text: context + " Baremul este în fișierul PDF atașat. Construiește structura baremului." },
-      ];
+      pdf = body.pdf;
     } else if (typeof body.text === "string" && body.text.trim()) {
-      continut = [{ type: "text", text: context + " Baremul este mai jos (extras dintr-un fișier Word sau Excel; celulele de tabel sunt separate prin „ | ”).\n\n" + body.text.slice(0, MAX_TEXT) + "\n\nConstruiește structura baremului." }];
+      text = body.text.slice(0, MAX_TEXT);
     } else return json({ eroare: "Nu am primit conținutul fișierului." }, 400);
+    const cerere = context + (pdf ? " Baremul este în fișierul PDF atașat." : " Baremul este mai jos (extras dintr-un fișier Word sau Excel; celulele de tabel sunt separate prin „ | ”).\n\n" + text + "\n") + " Construiește structura baremului.";
 
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 130000);
-    let r: Response;
+    let brut: any = null;
     try {
-      r = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "x-api-key": cheie, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({
-          model: MODEL, max_tokens: 16000, system: GHID,
-          tools: [{ name: "barem", description: "Structura baremului pentru borderoul de notare.", input_schema: SCHEMA }],
-          tool_choice: { type: "tool", name: "barem" },
-          messages: [{ role: "user", content: continut }],
-        }),
-        signal: ctrl.signal,
-      });
+      if (cheieOpenai) {
+        const continut: any[] = [];
+        if (pdf) continut.push({ type: "input_file", filename: "barem.pdf", file_data: "data:application/pdf;base64," + pdf });
+        continut.push({ type: "input_text", text: cerere });
+        const r = await fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + cheieOpenai, "content-type": "application/json" },
+          body: JSON.stringify({
+            model: modelOpenai, instructions: GHID, max_output_tokens: 32000,
+            input: [{ role: "user", content: continut }],
+            text: { format: { type: "json_schema", name: "barem", strict: true, schema: SCHEMA_STRICTA } },
+          }),
+          signal: ctrl.signal,
+        });
+        if (!r.ok) {
+          const e = await r.json().catch(() => null);
+          const m = e && e.error && e.error.message ? String(e.error.message).slice(0, 200) : "";
+          const cod = e && e.error && e.error.code ? String(e.error.code) : "";
+          if (r.status === 401) return json({ eroare: "Cheia OpenAI configurată nu este validă." }, 502);
+          if (r.status === 429) return json({ eroare: cod === "insufficient_quota" ? "Creditul din contul OpenAI s-a terminat sau nu e activat." : "Serviciul este aglomerat. Încearcă peste un minut." }, 502);
+          if (r.status === 404 || cod === "model_not_found") return json({ eroare: "Modelul „" + modelOpenai + "” nu este disponibil în contul OpenAI. Pune în Supabase, la Secrets, OPENAI_MODEL cu un model disponibil." }, 502);
+          return json({ eroare: "OpenAI a refuzat cererea" + (m ? ": " + m : ".") }, 502);
+        }
+        const j = await r.json().catch(() => null);
+        const mesaj = j && Array.isArray(j.output) ? j.output.find((o: any) => o.type === "message") : null;
+        const parte = mesaj && Array.isArray(mesaj.content) ? mesaj.content.find((c: any) => c.type === "output_text") : null;
+        if (parte && parte.text) { try { brut = JSON.parse(parte.text); } catch (_e) { brut = null; } }
+        if (j && j.status === "incomplete") return json({ eroare: "Baremul este prea lung pentru o singură citire. Încearcă un fișier cu mai puține pagini." }, 502);
+      } else {
+        const continut: any[] = pdf
+          ? [{ type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf } }, { type: "text", text: cerere }]
+          : [{ type: "text", text: cerere }];
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": cheieClaude!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+          body: JSON.stringify({
+            model: MODEL_CLAUDE, max_tokens: 16000, system: GHID,
+            tools: [{ name: "barem", description: "Structura baremului pentru borderoul de notare.", input_schema: SCHEMA }],
+            tool_choice: { type: "tool", name: "barem" },
+            messages: [{ role: "user", content: continut }],
+          }),
+          signal: ctrl.signal,
+        });
+        if (!r.ok) return json({ eroare: r.status === 401 ? "Cheia configurată nu este validă." : r.status === 429 ? "Serviciul este aglomerat sau limita contului a fost atinsă." : "Serviciul nu a putut citi fișierul. Încearcă din nou." }, 502);
+        const j = await r.json().catch(() => null);
+        const bloc = j && Array.isArray(j.content) ? j.content.find((c: any) => c.type === "tool_use" && c.name === "barem") : null;
+        brut = bloc && bloc.input;
+      }
     } catch (_e) {
       return json({ eroare: "Serviciul nu a răspuns la timp. Încearcă din nou sau cu un fișier mai mic." }, 502);
     } finally { clearTimeout(t); }
-    if (!r.ok) return json({ eroare: r.status === 401 ? "Cheia configurată nu este validă." : r.status === 429 ? "Serviciul este aglomerat sau limita contului a fost atinsă." : "Serviciul nu a putut citi fișierul. Încearcă din nou." }, 502);
-    const j = await r.json().catch(() => null);
-    const bloc = j && Array.isArray(j.content) ? j.content.find((c: any) => c.type === "tool_use" && c.name === "barem") : null;
-    const brut = bloc && bloc.input;
     if (!brut || !Array.isArray(brut.subiecte)) return json({ eroare: "Nu am putut extrage structura din fișier." }, 502);
 
     // Curățare: valori valide, în limitele platformei
