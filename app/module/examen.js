@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208f";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208f";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208f";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208f";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208f";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208f";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208f";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208g";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208g";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208g";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208g";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208g";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208g";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208g";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1719,7 +1719,7 @@ export async function randeazaExamen(zona, tip) {
       const l = (el || []).slice().sort((a, b) => ro(a.nume, b.nume));
       umple(lista2, l.length ? h("div", { class: "card ev-elevi" }, h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") }),
         l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n", text: x.nume }), h("span", { class: "ev-elev-cl", text: x.clasa || "" }),
-          h("button", { class: "btn text mic", type: "button", onclick: () => redenumeste(x, incarca) }, "Modifică"),
+          h("button", { class: "btn text mic", type: "button", onclick: () => redenumeste(x, incarca, clase) }, "Modifică"),
           h("button", { class: "btn text mic", type: "button", onclick: async () => {
             if (!(await confirma("Ștergi elevul?", "„" + x.nume + "” dispare din lista elevilor.", "Șterge", true))) return;
             const { error: e2 } = await db.rpc("examen_elev_sterge", { p_id: x.id });
@@ -1730,18 +1730,20 @@ export async function randeazaExamen(zona, tip) {
     umple(lista2, h("p", { class: "mic", text: "Se încarcă…" }));
     incarca();
   }
-  function redenumeste(x, dupa) {
+  function redenumeste(x, dupa, clase) {
     const inp = h("input", { type: "text", maxLength: 120, value: x.nume });
+    const lista = (clase || []).includes(x.clasa) ? clase : [x.clasa].concat(clase || []);
+    const sCl = h("select", { "aria-label": "Clasa elevului" }, lista.map((c) => h("option", { value: c, text: c, selected: c === x.clasa })));
     const er = mesaj("", "");
     const ok = h("button", { class: "btn", type: "button", text: "Salvează" });
     ok.addEventListener("click", async () => {
       ok.disabled = true;
-      const { error: e } = await db.rpc("examen_elev_redenumeste", { p_id: x.id, p_nume: inp.value });
+      const { error: e } = await db.rpc("examen_elev_modifica", { p_id: x.id, p_nume: inp.value, p_clasa: sCl.value || null });
       ok.disabled = false;
-      if (e) { arataMesaj(er, e.message || "Numele nu a putut fi salvat."); return; }
+      if (e) { arataMesaj(er, e.message || "Modificarea nu a putut fi salvată."); return; }
       inchideFereastra(); dupa();
     });
-    fereastra("Modifică numele", h("div", null, er, camp("Nume și prenume", inp), h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+    fereastra("Modifică elevul", h("div", null, er, camp("Nume și prenume", inp), camp("Clasa", sCl), h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
   }
   // ---- Șablon Excel și import (clasa + nume + prenume, mai multe clase într-un singur fișier) ----
   const fara = (t) => String(t === null || t === undefined ? "" : t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
