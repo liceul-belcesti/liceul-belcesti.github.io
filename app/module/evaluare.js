@@ -1,8 +1,8 @@
 // Evaluare: clasele și disciplinele profesorului, lucrările (cu barem după modelele oficiale),
 // lista elevilor clasei și codurile de secretizare (4 cifre) cu tabelul cod–nume sigilat.
 // Corectarea pe cod (borderoul), decodificarea cu acordul directorului și încărcarea lucrărilor urmează în pașii următori.
-import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207s";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207s";
+import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261207t";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207t";
 
 const ETICHETA_SABLON = { en: "Evaluare Națională", bac: "Bacalaureat", nou: "Șablon nou" };
 const SABLOANE = [
@@ -34,7 +34,11 @@ const partiGeo = (lit, n, p, tip) => serie(lit, n, p, tip);
 export function baremSablon(sablon, disciplina) {
   if (sablon === "nou") return { oficiu: 10, subiecte: [] };
   if (sablon === "en" && disciplina === "Matematică") {
-    return { oficiu: 10, subiecte: [S("Subiectul I", serie("", 6, 5, "grila")), S("Subiectul al II-lea", serie("", 6, 5, "grila")), S("Subiectul al III-lea", serie("", 6, 5))] };
+    // Simularea regională 2026–2027 (baremul Inspectoratelor Bacău, Botoșani, Caraș-Severin, Iași, Neamț, Suceava, Vaslui). Subiectele I și II: doar rezultatul, 5 p sau 0 p.
+    // Subiectul al III-lea: pașii baremului, câte 1 p, ca în borderoul oficial (a: 2 pași, b: 3 pași, pentru fiecare dintre cei 6 itemi).
+    const grile = (rasp) => rasp.split("").map((r, i) => ({ ...I(String(i + 1), 5, "grila"), raspuns: r }));
+    const pasi = [1, 2, 3, 4, 5, 6].flatMap((n) => [["a", 2], ["b", 3]].flatMap(([l, k]) => Array.from({ length: k }, (_, j) => I(n + "." + l + "." + (j + 1), 1))));
+    return { oficiu: 10, subiecte: [S("Subiectul I", grile("cbdbbb")), S("Subiectul al II-lea", grile("dcabbb")), S("Subiectul al III-lea", pasi)] };
   }
   if (sablon === "en") {
     // Limba și literatura română, Evaluarea Națională: coloanele borderoului oficial (răspunsurile la grile se completează la fiecare probă).
