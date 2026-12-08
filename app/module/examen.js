@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207w";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207w";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207w";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207w";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207w";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207w";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207w";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207x";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207x";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207x";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207x";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207x";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207x";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207x";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -443,13 +443,19 @@ export async function randeazaExamen(zona, tip) {
   // La lucrări secretizate lucrările apar după numărul de pe foaie; la cele nesecretizate, asistentul încarcă lucrarea în dreptul fiecărui elev.
   async function tabSala(p, zonaTab) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
-    const [rl, rm, rn] = await Promise.all([db.rpc("examen_sala_lista", { p_proba: p.id }), p.rol_asistent ? db.rpc("examen_sala_mea", { p_proba: p.id }) : Promise.resolve({ data: null }),
+    const [rl, rm, rn] = await Promise.all([db.rpc("examen_sala_lista_v2", { p_proba: p.id }), p.rol_asistent ? db.rpc("examen_sala_mea", { p_proba: p.id }) : Promise.resolve({ data: null }),
       p.conducere && p.secretizate !== false ? db.rpc("examen_nr_neidentificat_lista", { p_proba: p.id }) : Promise.resolve({ data: [] })]);
     if (rl.error) { umple(zonaTab); eroare(rl.error, "Lista din sală nu a putut fi încărcată."); return; }
     const l = rl.data || [];
     const mea = rm && !rm.error ? rm.data : null;
-    const faraSala = !!(mea && mea.are_sali && !mea.sala);
+    const faraSala = !!(mea && mea.are_sali && !mea.sala && !mea.responsabil);
+    const poateInc = !!(mea && mea.poate_incarca);
+    const resp = !!(mea && mea.responsabil);
+    const saliMele = (mea && mea.sali) || [];
+    const rs = p.conducere || resp ? await db.rpc("examen_stadiu_incarcari", { p_proba: p.id }) : null;
+    const st = rs && !rs.error ? rs.data : null;
     const sec = p.secretizate !== false;
+    const poateLaSala = (idSala) => poateInc && (resp || (mea.sala && idSala === mea.sala.id));
     const inc = l.filter((x) => x.stare === "incarcat");
     const eticheta = (x) => x.stare === "incarcat" ? (x.fara_scan ? "Nescanată · evaluată pe hârtie" : x.scanare_marcata_la ? "Scanare de refăcut" : "Încărcată · " + x.pagini_scanate + " pagini scanate" + (x.incarcat_la ? " · " + dataOra(x.incarcat_la) : "")) : "Încărcare neterminată";
     const reincarca = () => tabSala(p, zonaTab);
@@ -495,7 +501,6 @@ export async function randeazaExamen(zona, tip) {
         })) : null));
     };
     desenSala();
-    const arataLista = sec || p.conducere;
     // Teze marcate de evaluatori „fără număr”: conducerea stabilește numărul și lucrarea se deblochează la evaluatori.
     const neid = rn && !rn.error && Array.isArray(rn.data) ? rn.data : [];
     const cardNeid = !neid.length ? null : h("div", { class: "card ex-neid" }, h("b", { text: "Teze cu număr neidentificat (" + neid.length + ")" }),
@@ -514,21 +519,64 @@ export async function randeazaExamen(zona, tip) {
         return h("div", { class: "ex-neid-rand" }, h("span", { class: "ex-neid-t" }, h("b", { text: "Lucrarea nr. " + x.nr_lucrare }), h("span", { class: "mic", text: "marcată de evaluatorul " + x.marcat_de + (x.sala ? " · " + x.sala : "") + " · " + dataOra(x.marcat_la) })),
           x.cheie_completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(x.cheie_completa, "Toate paginile · lucrarea nr. " + x.nr_lucrare) }, "Previzualizează") : null, nrI, ok);
       }));
-    umple(zonaTab, zonaSala, cardNeid,
-      h("div", { class: "card ex-sumar" }, h("b", { text: inc.length + (inc.length === 1 ? " lucrare încărcată" : " lucrări încărcate") }),
-        h("span", { class: "mic", text: l.length > inc.length ? (l.length - inc.length) + " cu încărcare neterminată" : sec ? "Fiecare lucrare apare după numărul de pe foaie" : "Fiecare lucrare este legată de elevul ei" })),
-      sec && p.rol_asistent && !faraSala ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: () => incarcare(p, {}, reincarca) }, svgIcon("plus", 18), "Încarcă o lucrare")) : (p.rol_asistent ? null : h("p", { class: "mic", text: "Vezi starea sălilor. Încărcarea o fac doar profesorii asistenți." })),
-      p.rol_asistent ? h("p", { class: "mic", text: sec
-        ? "Colțul cu numele este sigilat: scrii doar numărul de pe foaia lucrării. Platforma dă lucrării un cod separat, pe care îl văd doar evaluatorii, iar numele elevilor se leagă de lucrări abia la final, la decodificare."
-        : "Lucrarea nu este secretizată: o încarci în dreptul elevului ei, iar evaluatorii o văd de la pagina a treia, fără pagina neagră de la scanner și fără prima pagină." }) : null,
-      !arataLista ? null : !l.length ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : h("div", { class: "card ev-elevi" }, l.map((x) => h("div", { class: "ex-elev" },
+    // Stadiul încărcărilor: câte lucrări sunt încărcate față de elevii prezenți, pe sală.
+    const barai = (n, total) => h("div", { class: "ex-prog", role: "img", "aria-label": n + " din " + total }, h("i", { style: "width:" + (total > 0 ? Math.min(100, Math.round((n * 100) / total)) : 0) + "%" }));
+    const verdict = (n, prez) => !prez ? "" : n === prez ? "Complet" : n < prez ? "Mai lipsesc " + (prez - n) : "Peste numărul de prezenți";
+    const cardStadiu = !st ? null : (() => {
+      const prez = st.elevi - st.absenti;
+      const randuri = (st.sali || []).map((x) => {
+        const pz = x.elevi - x.absenti;
+        return h("div", { class: "ex-stadiu-rand" }, h("span", { class: "ex-stadiu-t" }, h("b", { text: x.nume }), h("span", { class: "mic", text: (x.scanner ? "scanner: " + x.scanner + " · " : "fără scanner · ") + pz + " prezenți din " + x.elevi + (x.absenti ? " (" + x.absenti + (x.absenti === 1 ? " absent)" : " absenți)") : "") })),
+          h("span", { class: "ex-stadiu-n" }, x.incarcate + " / " + pz), h("span", { class: "chip" + (pz && x.incarcate >= pz ? " ok" : ""), text: verdict(x.incarcate, pz) || "fără elevi" }));
+      });
+      return h("div", { class: "card bd-card ex-stadiu" }, h("b", { text: "Stadiul încărcărilor" }),
+        prez > 0 ? h("p", { class: "bd-stare", text: st.incarcate + " din " + prez + (prez === 1 ? " lucrare încărcată" : " lucrări încărcate") + " (elevi prezenți) · " + (st.incarcate === prez ? "toate sunt încărcate" : st.incarcate < prez ? "mai lipsesc " + (prez - st.incarcate) : "sunt mai multe decât elevii prezenți") })
+          : h("p", { class: "bd-stare", text: st.incarcate + (st.incarcate === 1 ? " lucrare încărcată" : " lucrări încărcate") + ". Elevii nu au fost repartizați în săli, deci nu pot compara cu prezența." }),
+        prez > 0 ? barai(st.incarcate, prez) : null,
+        st.elevi > 0 && st.absenti === 0 ? h("p", { class: "mic", text: "Nu este marcat niciun absent. Dacă unii elevi au lipsit, marchează-i (conducerea, în fila Săli; asistenții, în sala lor), ca stadiul să fie corect." }) : null,
+        h("p", { class: "mic", text: [st.fara_sala ? st.fara_sala + " fără sală" : null, st.de_refacut ? st.de_refacut + " de refăcut" : null, st.neterminate ? st.neterminate + " cu încărcare neterminată" : null].filter(Boolean).join(" · ") }),
+        randuri.length ? h("div", null, randuri) : null);
+    })();
+    const cardRol = (() => {
+      if (!mea) return null;
+      const t = [];
+      if (sec) {
+        if (resp) t.push("Ești responsabilul scanării lucrărilor: poți încărca lucrări pentru oricare sală și vezi toate lucrările.");
+        else if (mea.scanner) t.push("Ești asistent scanner în " + (mea.sala ? mea.sala.nume : "sala ta") + ": încarci lucrările acestei săli.");
+        else t.push("Lucrările sălii le încarcă asistentul scanner al sălii sau responsabilul scanării. Tu vezi starea sălii și marchezi absenții.");
+      }
+      const inchisa = (resp || mea.scanner) && mea.inchisa && !poateInc;
+      return h("div", null, t.length ? h("p", { class: "mic", text: t.join(" ") }) : null,
+        inchisa ? h("p", { class: "ex-atentie", text: "Administratorul a încheiat scanarea. Nu mai poți vedea sau încărca lucrări fără acordul lui." }) : null);
+    })();
+    // Lista lucrărilor, cu filtru pe sală și căutare după număr.
+    const fSala = h("select", { "aria-label": "Filtrează după sală" }, [h("option", { value: "", text: "Toate sălile" })].concat([...new Map(l.filter((x) => x.sala_id).map((x) => [x.sala_id, x.sala])).entries()].sort((a, b) => ro(a[1], b[1])).map(([id, nume]) => h("option", { value: id, text: nume })), l.some((x) => !x.sala_id) ? [h("option", { value: "-", text: "Fără sală" })] : []));
+    const fNr = h("input", { type: "search", inputMode: "numeric", placeholder: "Caută după număr", "aria-label": "Caută după numărul lucrării", autocomplete: "off" });
+    const zonaLista = h("div", null);
+    const arataLista = sec || p.conducere;
+    const desenLista = () => {
+      const q = fNr.value.trim().toLowerCase();
+      const v = l.filter((x) => (!fSala.value || (fSala.value === "-" ? !x.sala_id : x.sala_id === fSala.value)) && (!q || String(x.nr_lucrare).toLowerCase().includes(q)));
+      umple(zonaLista, !v.length ? h("p", { class: "mic", text: l.length ? "Nicio lucrare nu se potrivește filtrului." : "Nu a fost încărcată încă nicio lucrare." }) : h("div", { class: "card ev-elevi" }, v.map((x) => h("div", { class: "ex-elev" },
         h("div", { class: "ex-elev-sus" }, h("span", { class: "ev-elev-n" }, h("b", { text: !sec && x.elev ? "Lucrarea lui " + x.elev : "Lucrarea nr. " + x.nr_lucrare }),
-          h("span", { class: "ex-st ex-st-" + x.stare + (x.scanare_marcata_la ? " ex-st-refacut" : ""), text: eticheta(x) + (p.conducere && x.sala ? " · " + x.sala : "") + (p.conducere && sec && x.elev ? " · " + x.elev : "") }))),
+          h("span", { class: "ex-st ex-st-" + x.stare + (x.scanare_marcata_la ? " ex-st-refacut" : ""), text: eticheta(x) + (x.sala ? " · " + x.sala : (x.stare === "incarcat" && (p.conducere || resp) ? " · fără sală" : "")) + ((p.conducere || resp) && x.incarcat_de ? " · încărcată de " + x.incarcat_de : "") + (p.conducere && sec && x.elev ? " · " + x.elev : "") }))),
         x.scanare_marcata_la ? h("p", { class: "ex-atentie", text: "Evaluatorul a marcat scanarea ca necorespunzătoare" + (x.scanare_motiv ? ": " + x.scanare_motiv : "") + ". Scanează din nou lucrarea și încarc-o." }) : null,
         h("div", { class: "ex-act" },
           x.cheie_completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(x.cheie_completa, "Toate paginile · lucrarea nr. " + x.nr_lucrare) }, "Previzualizează") : null,
-          p.rol_asistent && sec && !faraSala ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { nr: x.nr_lucrare, inlocuire: x.stare === "incarcat" && !x.fara_scan && !x.scanare_marcata_la }, reincarca) }, x.stare === "incarcat" && !x.fara_scan ? "Încarcă din nou" : x.fara_scan ? "Încarcă scanarea" : "Încarcă lucrarea") : null,
-          x.stare === "incarcat" && !x.fara_scan && (p.conducere || (p.rol_asistent && !faraSala)) ? h("button", { class: "btn neutru mic", type: "button", onclick: () => stergeLucrare({ nr: x.nr_lucrare }, "nr. " + x.nr_lucrare) }, "Șterge") : null)))));
+          sec && poateLaSala(x.sala_id) ? h("button", { class: "btn mic", type: "button", onclick: () => incarcare(p, { nr: x.nr_lucrare, inlocuire: x.stare === "incarcat" && !x.fara_scan && !x.scanare_marcata_la }, reincarca) }, x.stare === "incarcat" && !x.fara_scan ? "Încarcă din nou" : x.fara_scan ? "Încarcă scanarea" : "Continuă încărcarea") : null,
+          x.stare === "incarcat" && !x.fara_scan && (p.conducere || poateLaSala(x.sala_id)) ? h("button", { class: "btn neutru mic", type: "button", onclick: () => stergeLucrare({ nr: x.nr_lucrare }, "nr. " + x.nr_lucrare) }, "Șterge") : null)))));
+    };
+    fSala.addEventListener("change", desenLista); fNr.addEventListener("input", desenLista);
+    desenLista();
+    umple(zonaTab, cardStadiu, cardNeid, zonaSala, cardRol,
+      h("div", { class: "card ex-sumar" }, h("b", { text: inc.length + (inc.length === 1 ? " lucrare încărcată" : " lucrări încărcate") }),
+        h("span", { class: "mic", text: l.length > inc.length ? (l.length - inc.length) + " cu încărcare neterminată" : sec ? "Fiecare lucrare apare după numărul de pe foaie" : "Fiecare lucrare este legată de elevul ei" })),
+      poateInc && sec ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: () => incarcare(p, { sali: resp ? saliMele : null }, reincarca) }, svgIcon("plus", 18), "Încarcă o lucrare")) : (p.rol_asistent || p.conducere ? null : h("p", { class: "mic", text: "Vezi starea sălilor. Încărcarea o fac doar asistenții scanner și responsabilul scanării." })),
+      p.rol_asistent && poateInc ? h("p", { class: "mic", text: sec
+        ? "Colțul cu numele este sigilat: scrii doar numărul de pe foaia lucrării. Platforma dă lucrării un cod separat, pe care îl văd doar evaluatorii, iar numele elevilor se leagă de lucrări abia la final, la decodificare."
+        : "Lucrarea nu este secretizată: o încarci în dreptul elevului ei, iar evaluatorii o văd de la pagina a treia, fără pagina neagră de la scanner și fără prima pagină." }) : null,
+      !arataLista || !l.length ? (arataLista ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : null) : h("div", { class: "ex-filtre" }, fSala, fNr),
+      !arataLista || !l.length ? null : zonaLista);
   }
 
   // Previzualizare: fișierul întreg (pagina neagră de la scanner, prima pagină și răspunsurile) pentru conducere și pentru asistentul din sală.
@@ -545,12 +593,16 @@ export async function randeazaExamen(zona, tip) {
   }
 
   // ----- Încărcarea unei lucrări. ctx: {} = lucrare nouă secretizată · {nr} = refacere/scanare ulterioară · {elev} = lucrare nesecretizată a unui elev -----
+  let ultimaSala = "";
   function incarcare(p, ctx, dupa) {
     if (!FISIERE_URL) { arataMesaj(msg, "Încărcarea nu este activată încă: lipsește adresa serverului de fișiere."); return; }
     const sec = p.secretizate !== false;
     const elev = ctx.elev || null;
     const refacere = !!ctx.nr || !!elev;
     const nrIn = h("input", { type: "text", maxLength: 12, inputMode: "numeric", autocomplete: "off", placeholder: "De exemplu 27", value: ctx.nr || "", disabled: !!ctx.nr, "aria-label": "Numărul lucrării" });
+    const salaSel = !refacere && ctx.sali ? h("select", { "aria-label": "Sala lucrării" }, [h("option", { value: "", text: "Fără sală" })].concat(ctx.sali.map((z) => h("option", { value: z.id, text: z.nume })))) : null;
+    if (salaSel && ultimaSala && ctx.sali.some((z) => z.id === ultimaSala)) salaSel.value = ultimaSala;
+    if (salaSel) salaSel.addEventListener("change", () => { ultimaSala = salaSel.value; });
     const fisier = h("input", { type: "file", accept: "application/pdf,.pdf" });
     const pagini = h("input", { type: "number", min: 2, max: 40, inputmode: "numeric", placeholder: "De exemplu 8" });
     const neagra = h("input", { type: "checkbox", checked: true });
@@ -630,7 +682,7 @@ export async function randeazaExamen(zona, tip) {
           const { error: ei } = await db.rpc("examen_lucrare_inlocuieste", { p_proba: p.id, p_nr: sec ? ctx.nr : null, p_elev: elev ? elev.id : null });
           if (ei) { scrie(ei.message || "Lucrarea nu poate fi înlocuită."); blocheaza(false); return; }
         }
-        const { data: pr, error: e1 } = await db.rpc("examen_lucrare_pregateste", { p_proba: p.id, p_nr: sec ? nr : null, p_elev: elev ? elev.id : null });
+        const { data: pr, error: e1 } = await db.rpc("examen_lucrare_pregateste_v2", { p_proba: p.id, p_nr: sec ? nr : null, p_elev: elev ? elev.id : null, p_sala: salaSel && salaSel.value ? salaSel.value : null });
         if (e1 || !pr) { scrie((e1 && e1.message) || "Încărcarea nu a putut fi pregătită."); blocheaza(false); return; }
         const e2 = await trimite(pr.completa, octetiFull);
         if (e2) { scrie(e2); blocheaza(false); return; }
@@ -650,6 +702,7 @@ export async function randeazaExamen(zona, tip) {
       h("p", { class: "mic", text: sec
         ? "Colțul cu numele este sigilat, deci scrii doar numărul de pe foaie. Scanează lucrarea ca pe o broșură. Platforma păstrează fișierul întreg pentru conducere; evaluatorii primesc doar o copie fără pagina neagră de la scanner, cu prima pagină vizibilă numai dacă este în fișier."
         : "Alege fișierul scanat al lucrării acestui elev. Evaluatorii văd lucrarea de la pagina a treia: pagina neagră de la scanner și prima pagină se ascund. Conducerea vede toate paginile." }),
+      salaSel ? camp("Sala lucrării", salaSel, "Alege sala în care a fost scrisă lucrarea. Dacă nu o știi, lasă „Fără sală”. Se păstrează pentru lucrarea următoare.") : null,
       sec ? camp("Numărul lucrării (de pe foaie)", nrIn, "007 și 7 sunt același număr. Fiecare număr se folosește o singură dată în probă.") : null,
       camp("Fișierul PDF din scanner", fisier), info, camp("Numărul de pagini al lucrării", pagini, "Se completează singur după ce alegi fișierul (paginile din fișier, fără pagina neagră). Îl poți corecta; trebuie să coincidă cu cel din procesul-verbal de predare."),
       h("label", { class: "ex-bif" }, neagra, h("span", { text: "Fișierul începe cu pagina neagră de la scanner" })),
@@ -1526,10 +1579,40 @@ export async function randeazaExamen(zona, tip) {
         camp("Fișierul Excel completat", fisier), rezumat, h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     }
 
+    // Scanarea lucrărilor: responsabil, asistent scanner pe sală, încheierea scanării și acordurile.
+    const zonaScanare = h("div", null);
+    async function incarcaScanare() {
+      if (p.secretizate === false) { umple(zonaScanare); return; }
+      const { data: d, error: eS } = await db.rpc("examen_scanare_setari", { p_proba: p.id });
+      if (eS || !d) { umple(zonaScanare); return; }
+      const act = async (rpc, args, ok) => { const { error: e } = await db.rpc(rpc, args); if (e) { eroare(e, "Nu s-a putut salva."); return; } if (ok) mesajOk(ok); incarcaScanare(); };
+      const inchisa = !!d.inchisa_la;
+      const selResp = h("select", { "aria-label": "Responsabil scanare lucrări" }, [h("option", { value: "", text: "— niciunul —" })].concat(angajati.map((a) => h("option", { value: a.id, text: a.nume }))));
+      selResp.value = d.responsabil_id || "";
+      selResp.addEventListener("change", () => act("examen_scanare_responsabil_seteaza", { p_proba: p.id, p_angajat: selResp.value || null }, "Responsabilul scanării a fost salvat."));
+      const acord = (id, nume, are) => !inchisa || !id ? null : h("button", { class: "btn mic" + (are ? " neutru" : ""), type: "button", onclick: () => act("examen_scanare_acord", { p_proba: p.id, p_angajat: id, p_acord: !are }, are ? "Acordul a fost retras." : "Acordul a fost dat pentru " + nume + ".") }, are ? "Retrage acordul" : "Dă acord de vizualizare");
+      const rand = (eticheta, ce, buton) => h("div", { class: "ex-scan-rand" }, h("span", { class: "ex-scan-t" }, h("b", { text: eticheta })), ce, buton);
+      umple(zonaScanare, h("div", { class: "card bd-card" },
+        h("div", { class: "bd-cap" }, h("b", { text: "Scanarea lucrărilor" }), h("span", { class: "chip" + (inchisa ? "" : " ok"), text: inchisa ? "Încheiată" : "Deschisă" })),
+        h("p", { class: "mic", text: "Asistentul scanner al fiecărei săli încarcă lucrările sălii lui. Responsabilul scanării poate încărca din toate sălile și vede tot ce s-a încărcat. După ce încheiezi scanarea, scannerii și responsabilul nu mai văd lucrările și nu mai încarcă, decât cu acordul tău." }),
+        rand("Responsabil scanare lucrări", selResp, d.responsabil_id ? acord(d.responsabil_id, d.responsabil_nume, d.responsabil_acord) : null),
+        (d.sali || []).map((z) => {
+          const sel = h("select", { "aria-label": "Asistent scanner " + z.nume }, [h("option", { value: "", text: z.asistenti.length ? "— niciun scanner —" : "— adaugă întâi asistenți —" })].concat(z.asistenti.map((a) => h("option", { value: a.id, text: a.nume }))));
+          sel.value = z.scanner_id || "";
+          sel.addEventListener("change", () => act("examen_sala_scanner_seteaza", { p_sala: z.id, p_scanner: sel.value || null }, "Asistentul scanner a fost salvat."));
+          return rand(z.nume + " · asistent scanner", sel, z.scanner_id ? acord(z.scanner_id, z.scanner_nume, z.scanner_acord) : null);
+        }),
+        !(d.sali || []).length ? h("p", { class: "mic", text: "Adaugă întâi sălile, apoi alege scannerul fiecăreia." }) : null,
+        h("div", { class: "rand-btn" }, h("button", { class: "btn" + (inchisa ? " neutru" : ""), type: "button", onclick: async () => {
+          if (!inchisa && !(await confirma("Încheie scanarea?", "Asistenții scanner și responsabilul nu mai văd lucrările și nu mai încarcă, decât dacă le dai acord. Evaluatorii și tu nu sunteți afectați. O poți redeschide oricând.", "Încheie scanarea"))) return;
+          act("examen_scanare_incheie", { p_proba: p.id, p_inchisa: !inchisa }, inchisa ? "Scanarea a fost redeschisă." : "Scanarea a fost încheiată.");
+        } }, inchisa ? "Redeschide scanarea" : "Încheie scanarea"))));
+    }
+    incarcaScanare();
     deseneazaSali(); actualizeazaInfo(); deseneazaLista();
     umple(zonaTab,
       h("p", { class: "mic", text: "Adaugă sălile în care se desfășoară proba, alege asistenții din fiecare și repartizează elevii. Fiecare asistent vede doar elevii din sala lui și poate încărca lucrări doar din sala lui. Repartizarea poate fi schimbată oricând, chiar în ziua probei." }),
-      zonaSali,
+      zonaSali, zonaScanare,
       h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Repartizarea elevilor" }), fClasa),
         info,
         h("div", { class: "rand-btn" },
