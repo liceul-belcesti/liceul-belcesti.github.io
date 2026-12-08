@@ -1,7 +1,7 @@
 // Raportul simulării pentru o clasă: nota fiecărui elev și punctajul pe itemi/subitemi (media celor doi evaluatori).
 // Folosit de profesorul disciplinei și diriginte (Documentele mele) și de administrator (modulul probei).
-import { h } from "../core.js?v=20261207y";
-import { tipareste } from "./adeverinta.js?v=20261207y";
+import { h } from "../core.js?v=20261207z";
+import { tipareste } from "./adeverinta.js?v=20261207z";
 
 const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nr = (x) => (x === null || x === undefined || x === "" ? "" : (Number(x).toFixed(2).replace(/\.?0+$/, "") || "0").replace(".", ","));

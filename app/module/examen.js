@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207y";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207y";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207y";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207y";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207y";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207y";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207y";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207z";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207z";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207z";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207z";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207z";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207z";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207z";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -66,6 +66,7 @@ const nrf = (x) => String(Number(x)).replace(".", ",");
 // Notificările de corectare plecă și pe e-mail; dacă trimiterea eșuează, se reia la următoarea acțiune.
 const filtreCorectare = {}; // filtrul ales în fila Corectare, pe probă
 const functiiAlese = {}; // funcția aleasă de utilizator pe probă (administrator / evaluator / asistent)
+const SECTIUNI = [["organizare", "Organizare", "setari"], ["desfasurare", "Desfășurare", "calendar"], ["evaluare", "Evaluare", "bifa"], ["rezultate", "Rezultate", "stea"]]; // secțiunile probei, în ordine cronologică
 const emailExamen = () => { try { db.functions.invoke("trimite-notificari-examen", { body: {} }).catch(() => {}); } catch (_) { /* reluat mai târziu */ } };
 const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function itemiBarem(barem) {
@@ -219,7 +220,7 @@ export async function randeazaExamen(zona, tip) {
     if (!(d.randuri || []).length) { eroare(null, "Nu există încă nicio lucrare trimisă de acest evaluator."); return; }
     if (mod === "excel") { try { await exportaBorderouMinister(d); } catch (_) { eroare(null, "Exportul în Excel nu a putut porni. Verifică conexiunea la internet."); } } else tiparesteBorderouMinister(d);
   };
-  const inapoi = (text, f) => h("button", { class: "btn neutru mic ev-inapoi", type: "button", onclick: f }, svgIcon("inapoi", 16), text);
+  const inapoi = (text, f) => h("button", { class: "btn neutru mic ev-inapoi", type: "button", "aria-label": text, onclick: f }, svgIcon("inapoi", 16), text);
   let urlVizor = null;
   const libereazaUrl = () => { if (urlVizor) { URL.revokeObjectURL(urlVizor); urlVizor = null; } };
   const eliberez = () => { libereazaUrl(); document.body.classList.remove("ex-plin-corp"); };
@@ -343,14 +344,16 @@ export async function randeazaExamen(zona, tip) {
     if (p.rol_asistent) disponibile.push(["asistent", "Asistent"]);
     if (p.conducere) disponibile.push(["previzualizare", "Evaluator (previzualizare)"]);
     let functia = disponibile.some(([k]) => k === functiiAlese[p.id]) ? functiiAlese[p.id] : (disponibile[0] ? disponibile[0][0] : null);
-    const TABURI_FUNCTIE = {
-      conducere: [["sala", "Lucrări"], ["corectare", "Corectare"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["elevi", "Elevii"], ["sali", "Săli"], ["organizare", "Organizare"], ["comisia", "Comisia"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]],
-      evaluator: [["lucrari", "Lucrări de evaluat"], ["barem", "Barem"], ["rezultate", "Rezultate"], ["comisia", "Comisia"]],
-      asistent: [["sala", "Sala"], ["comisia", "Comisia"]],
-      previzualizare: [["previzualizare", "Lucrările evaluatorului"]],
+    // Fiecare funcție vede probea împărțită în secțiuni, în ordine cronologică; fiecare secțiune are butoanele (filele) ei.
+    const FILE_FUNCTIE = {
+      conducere: { organizare: [["organizare", "Proba"], ["comisia", "Comisia"], ["elevi", "Elevii"], ["sali", "Săli"]], desfasurare: [["sala", "Lucrări"]], evaluare: [["corectare", "Corectare"], ["barem", "Barem"]], rezultate: [["rezultate", "Rezultate"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]] },
+      evaluator: { organizare: [["comisia", "Comisia"]], evaluare: [["lucrari", "Lucrări de evaluat"], ["barem", "Barem"]], rezultate: [["rezultate", "Rezultate"]] },
+      asistent: { organizare: [["comisia", "Comisia"]], desfasurare: [["sala", "Sala"]] },
+      previzualizare: { evaluare: [["previzualizare", "Lucrările evaluatorului"]] },
     };
     // Documentele probei (barem, alte documente PDF) pentru evaluatori: le încarcă conducerea. Butonul „Barem” e permanent sus și deschide baremul în fereastră nouă.
     let documente = [];
+    let sectCurenta = null;
     const admDoc = () => functia === "conducere" && p.conducere;
     const citesteDocumente = async () => { const { data } = await db.rpc("examen_documente_lista", { p_proba: p.id }); documente = Array.isArray(data) ? data : []; };
     await citesteDocumente();
@@ -409,7 +412,7 @@ export async function randeazaExamen(zona, tip) {
         admDoc() ? h("div", { class: "card ex-form" }, erD, camp("Fișier PDF", fis), camp("Ce este", tipD), h("div", { class: "rand-btn" }, incarcaD)) : null));
     };
     const deseneazaDoc = () => {
-      if (functia !== "conducere" && functia !== "evaluator") { umple(barDoc); return; }
+      if (!((functia === "conducere" && sectCurenta === "desfasurare") || (functia === "evaluator" && sectCurenta === "evaluare"))) { umple(barDoc); return; }
       const barem = documente.find((d) => d.tip === "barem");
       umple(barDoc,
         h("button", { class: "btn", type: "button", title: barem ? "Deschide baremul într-o fereastră nouă" : "Baremul nu a fost încărcat încă", onclick: () => {
@@ -418,26 +421,47 @@ export async function randeazaExamen(zona, tip) {
         h("button", { class: "btn neutru", type: "button", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
     };
     const continut = h("div", { class: "ev-tab" });
-    const bara = h("div", { class: "segment ev-tabs", role: "tablist" });
+    const bara = h("div", { class: "segment ev-tabs ev-sub", role: "tablist" });
     const barFunctie = h("div", { class: "ev-functie" });
-    const zonaCap = h("div", { class: "ev-cap" }, h("h2", { text: p.titlu }), h("p", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina + " · " + (p.secretizate === false ? "lucrări nesecretizate" : "lucrări secretizate") + " · evaluatori: " + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") }));
+    const zonaCap = h("div", { class: "ev-cap ev-antet" }, h("div", { class: "ev-antet-t" }, h("h2", { text: p.titlu }), h("p", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina + " · " + (p.secretizate === false ? "lucrări nesecretizate" : "lucrări secretizate") + " · evaluatori: " + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") })));
     let tabCurent = null;
-    const randeaza = (tabDorit) => {
+    const sectBara = h("div", { class: "ev-sect", role: "tablist" });
+    // Secțiunea în care se deschide proba: înainte de dată, Organizare; în ziua probei, Desfășurare; după, Evaluare; după decodificare, Rezultate.
+    const sectiuneImplicita = (fisiere, decodificata) => {
+      const d = p.data_proba, a = azi();
+      let k = decodificata ? "rezultate" : !d || d > a ? "organizare" : d === a ? "desfasurare" : "evaluare";
+      if (functia === "evaluator" && k === "desfasurare") k = "evaluare";
+      return [k, "evaluare", "desfasurare", "organizare", "rezultate"].find((x) => fisiere[x]);
+    };
+    let decodificata = false;
+    if (tabInitial === undefined && p.data_proba && p.data_proba < azi() && (p.conducere || p.rol_evaluator)) {
+      try { const { data: ds } = await db.rpc("examen_decodificare_stare", { p_proba: p.id }); decodificata = !!(ds && ds.aprobata); } catch (_) { decodificata = false; }
+    }
+    const randeaza = (tabDorit, sectDorita) => {
       eliberez();
       // în funcția de evaluator sau asistent, un administrator lucrează ca ei: fără drepturile de administrare în ecranele respective
       const pe = functia === "evaluator" || functia === "asistent" ? Object.assign({}, p, { conducere: false, _admin: p.conducere }) : p;
-      let taburi = functia ? TABURI_FUNCTIE[functia].slice() : (p.rol_comisie ? [["comisia", "Comisia"]] : []);
-      if (functia === "conducere" && instructiuni("conducere", tip)) taburi.push(["instructiuni", "Instrucțiuni"]);
-      if (!taburi.length) { umple(corp, inapoi(titlu, lista)); arataMesaj(msg, "Cu rolul ales la „Vezi platforma ca” nu ai acces la această probă."); return; }
+      const fisiere = functia ? Object.assign({}, FILE_FUNCTIE[functia]) : (p.rol_comisie ? { organizare: [["comisia", "Comisia"]] } : {});
+      if (functia === "conducere" && instructiuni("conducere", tip)) fisiere.organizare = fisiere.organizare.concat([["instructiuni", "Instrucțiuni"]]);
+      const sectiuni = SECTIUNI.filter(([k]) => fisiere[k]);
+      if (!sectiuni.length) { umple(corp, inapoi(titlu, lista)); arataMesaj(msg, "Cu rolul ales la „Vezi platforma ca” nu ai acces la această probă."); return; }
+      let sect = sectiuni.map(([k]) => k).find((k) => fisiere[k].some(([c]) => c === tabDorit));
+      if (!sect && sectDorita && fisiere[sectDorita]) sect = sectDorita;
+      if (!sect) sect = sectiuneImplicita(fisiere, decodificata);
+      const taburi = fisiere[sect];
       const t = taburi.some(([k]) => k === tabDorit) ? tabDorit : taburi[0][0];
-      tabCurent = t;
-      umple(barFunctie, disponibile.length > 1 ? [h("span", { class: "mic", text: "Lucrezi ca:" }), h("div", { class: "segment", role: "tablist" }, disponibile.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === functia ? "true" : "false", text, onclick: () => { functia = k; functiiAlese[p.id] = k; randeaza(tabCurent); } })))] : null);
-      umple(bara, taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => randeaza(k) })));
+      tabCurent = t; sectCurenta = sect;
+      umple(barFunctie, disponibile.length > 1 ? [h("span", { class: "mic", text: "Lucrezi ca:" }), h("select", { "aria-label": "Lucrezi ca", onchange: (ev) => { functia = ev.target.value; functiiAlese[p.id] = functia; randeaza(tabCurent); } },
+        disponibile.map(([k, text]) => h("option", { value: k, text, selected: k === functia })))] : null);
+      umple(sectBara, sectiuni.map(([k, text, ic]) => h("button", { type: "button", role: "tab", class: "ev-sect-t", "aria-selected": k === sect ? "true" : "false", onclick: () => randeaza(null, k) },
+        h("span", { class: "ev-sect-ic" }, svgIcon(ic, 18)), h("span", { class: "ev-sect-n", text }))));
+      umple(bara, taburi.length > 1 ? taburi.map(([k, text]) => h("button", { type: "button", role: "tab", "aria-selected": k === t ? "true" : "false", text, onclick: () => randeaza(k) })) : null);
+      bara.style.display = taburi.length > 1 ? "" : "none";
       deseneazaDoc();
       arataMesaj(msg, "");
       if (t === "previzualizare") tabPrevizualizare(pe, continut); else if (t === "sala") tabSala(pe, continut); else if (t === "lucrari") tabLucrari(pe, continut); else if (t === "corectare") tabCorectare(pe, continut); else if (t === "instructiuni") tabInstructiuni("conducere", continut); else if (t === "barem") tabBarem(pe, continut); else if (t === "rezultate") tabRezultate(pe, continut); else if (t === "elevi") tabElevi(pe, continut); else if (t === "sali") tabSali(pe, continut); else if (t === "comisia") tabComisia(pe, continut); else if (t === "adeverinte") tabAdeverinte(pe, continut); else if (t === "inchidere") tabInchidere(pe, continut); else tabOrganizare(pe, continut);
     };
-    umple(corp, inapoi(titlu, lista), zonaCap, barDoc, barFunctie, bara, continut);
+    umple(corp, h("div", { class: "ev-sus" }, inapoi(titlu, lista), barFunctie), zonaCap, sectBara, bara, barDoc, continut);
     randeaza(tabInitial);
   }
 
@@ -731,7 +755,7 @@ export async function randeazaExamen(zona, tip) {
     const semn = { finala: "✓", trimisa: "✓", atentie: "!", nou: "" };
     const buton = (x) => {
       const st = stareCod(x);
-      const etichete = [x.necesita_nr ? "nu a scris încă numărul" : null, x.fara_scan ? "nescanată" : null, x.scanare_marcata_la ? "scanare de refăcut" : null, x.cerere ? "cere redeschidere" : null, x.cheie && !x.fara_scan ? x.pagini + (x.pagini === 1 ? " pagină" : " pagini") : null].filter(Boolean);
+      const etichete = [x.necesita_nr ? "număr nescris" : null, x.fara_scan ? "nescanată" : null, x.scanare_marcata_la ? "scanare de refăcut" : null, x.cerere ? "cere redeschidere" : null, x.cheie && !x.fara_scan ? x.pagini + (x.pagini === 1 ? " pagină" : " pagini") : null].filter(Boolean);
       return h("button", { class: "ex-cod ex-cod-" + st, type: "button", disabled: !x.cheie || x.fara_scan, onclick: () => arataComplet(x.cheie, "Lucrarea " + x.cod + " · cum o vede " + nume), "aria-label": "Lucrarea " + x.cod + ", " + stareText(x) },
         h("span", { class: "ex-cod-semn", "aria-hidden": "true", text: semn[st] }),
         h("span", { class: "ex-cod-mij" }, h("b", { text: x.cod }), h("span", { class: "ex-cod-s", text: stareText(x) }),
@@ -744,9 +768,9 @@ export async function randeazaExamen(zona, tip) {
         h("p", { class: "mic", text: "Vezi ce vede evaluatorul ales: aceleași coduri, aceleași stări și aceeași copie a lucrării (fără pagina de separare de la scanner). Doar vizualizare: nu poți completa borderoul, salva note sau marca scanări. Apasă o lucrare ca să o deschizi." }),
         camp("Evaluator", sel),
         h("p", { class: "bd-stare", text: l.length + (l.length === 1 ? " lucrare" : " lucrări") + " · " + ev.length + " trimise de " + (nume || "evaluator") })),
-      h("div", { class: "card ex-coduri" },
+      h("div", { class: "ex-doua ex-lista4" }, h("div", { class: "card ex-coduri" },
         h("p", { class: "bd-sec", text: "De evaluat (" + de.length + ")" }), de.length ? de.map(buton) : h("p", { class: "mic", text: "Nimic de evaluat." }),
-        h("p", { class: "bd-sec", text: "Evaluate (" + ev.length + ")" }), ev.length ? ev.map(buton) : h("p", { class: "mic", text: "Încă nicio lucrare." })));
+        h("p", { class: "bd-sec", text: "Evaluate (" + ev.length + ")" }), ev.length ? ev.map(buton) : h("p", { class: "mic", text: "Încă nicio lucrare." }))));
   }
 
   async function tabBarem(p, zonaTab) {
