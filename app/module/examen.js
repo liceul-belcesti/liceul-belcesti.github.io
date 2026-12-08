@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208g";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208g";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208g";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208g";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208g";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208g";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208g";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208h";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208h";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208h";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208h";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208h";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208h";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208h";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -350,7 +350,7 @@ export async function randeazaExamen(zona, tip) {
     let functia = disponibile.some(([k]) => k === functiiAlese[p.id]) ? functiiAlese[p.id] : (disponibile[0] ? disponibile[0][0] : null);
     // Fiecare funcție vede probea împărțită în secțiuni, în ordine cronologică; fiecare secțiune are butoanele (filele) ei.
     const FILE_FUNCTIE = {
-      conducere: { organizare: [["organizare", "Proba"], ["comisia", "Comisia"], ["elevi", "Elevii"], ["sali", "Săli"]], desfasurare: [["sala", "Lucrări"]], evaluare: [["corectare", "Corectare"], ["barem", "Barem"]], rezultate: [["rezultate", "Rezultate"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]] },
+      conducere: { organizare: [["organizare", "Proba"], ["comisia", "Comisia"], ["elevi", "Elevii"], ["sali", "Săli"]], desfasurare: [["sala", "Lucrări"], ["prezenta", "Prezență și scanare"]], evaluare: [["corectare", "Corectare"], ["barem", "Barem"]], rezultate: [["rezultate", "Rezultate"], ["adeverinte", "Adeverințe"], ["inchidere", "Închidere și note"]] },
       evaluator: { organizare: [["comisia", "Comisia"]], evaluare: [["lucrari", "Lucrări de evaluat"], ["barem", "Barem"]], rezultate: [["rezultate", "Rezultate"]] },
       asistent: { organizare: [["comisia", "Comisia"]], desfasurare: [["sala", "Sala"]] },
       previzualizare: { evaluare: [["previzualizare", "Lucrările evaluatorului"]] },
@@ -463,7 +463,7 @@ export async function randeazaExamen(zona, tip) {
       bara.style.display = taburi.length > 1 ? "" : "none";
       deseneazaDoc();
       arataMesaj(msg, "");
-      if (t === "previzualizare") tabPrevizualizare(pe, continut); else if (t === "sala") tabSala(pe, continut); else if (t === "lucrari") tabLucrari(pe, continut); else if (t === "corectare") tabCorectare(pe, continut); else if (t === "instructiuni") tabInstructiuni("conducere", continut); else if (t === "barem") tabBarem(pe, continut); else if (t === "rezultate") tabRezultate(pe, continut); else if (t === "elevi") tabElevi(pe, continut); else if (t === "sali") tabSali(pe, continut); else if (t === "comisia") tabComisia(pe, continut); else if (t === "adeverinte") tabAdeverinte(pe, continut); else if (t === "inchidere") tabInchidere(pe, continut); else tabOrganizare(pe, continut);
+      if (t === "previzualizare") tabPrevizualizare(pe, continut); else if (t === "sala") tabSala(pe, continut); else if (t === "lucrari") tabLucrari(pe, continut); else if (t === "corectare") tabCorectare(pe, continut); else if (t === "instructiuni") tabInstructiuni("conducere", continut); else if (t === "barem") tabBarem(pe, continut); else if (t === "rezultate") tabRezultate(pe, continut); else if (t === "elevi") tabElevi(pe, continut); else if (t === "sali") tabSali(pe, continut, "organizare"); else if (t === "prezenta") tabSali(pe, continut, "desfasurare"); else if (t === "comisia") tabComisia(pe, continut); else if (t === "adeverinte") tabAdeverinte(pe, continut); else if (t === "inchidere") tabInchidere(pe, continut); else tabOrganizare(pe, continut);
     };
     umple(corp, h("div", { class: "ev-sus" }, inapoi(titlu, lista), barFunctie), zonaCap, sectBara, bara, barDoc, continut);
     randeaza(tabInitial);
@@ -563,7 +563,7 @@ export async function randeazaExamen(zona, tip) {
         prez > 0 ? h("p", { class: "bd-stare", text: st.incarcate + " din " + prez + (prez === 1 ? " lucrare încărcată" : " lucrări încărcate") + (st.absenti === 0 ? " (niciun absent marcat) · " : " (elevi prezenți) · ") + (st.incarcate === prez ? "toate sunt încărcate" : st.incarcate < prez ? "mai lipsesc " + (prez - st.incarcate) : "sunt mai multe decât elevii prezenți") })
           : h("p", { class: "bd-stare", text: st.incarcate + (st.incarcate === 1 ? " lucrare încărcată" : " lucrări încărcate") + ". Elevii nu au fost repartizați în săli, deci nu pot compara cu prezența." }),
         prez > 0 ? barai(st.incarcate, prez) : null,
-        st.elevi > 0 && st.absenti === 0 ? h("p", { class: "mic", text: "Nu este marcat niciun absent. Dacă unii elevi au lipsit, marchează-i (conducerea, în fila Săli; asistenții, în sala lor), ca stadiul să fie corect." }) : null,
+        st.elevi > 0 && st.absenti === 0 ? h("p", { class: "mic", text: "Nu este marcat niciun absent. Dacă unii elevi au lipsit, marchează-i (conducerea, la Desfășurare, în fila Prezență și scanare; asistenții, în sala lor), ca stadiul să fie corect." }) : null,
         h("p", { class: "mic", text: [st.fara_sala ? st.fara_sala + " fără sală" : null, st.de_refacut ? st.de_refacut + " de refăcut" : null, st.neterminate ? st.neterminate + " cu încărcare neterminată" : null].filter(Boolean).join(" · ") }),
         randuri.length ? h("div", null, randuri) : null);
     })();
@@ -1456,7 +1456,7 @@ export async function randeazaExamen(zona, tip) {
   }
 
   // ----- Săli (conducere): sălile probei, asistenții din fiecare și repartizarea elevilor -----
-  async function tabSali(p, zonaTab) {
+  async function tabSali(p, zonaTab, mod) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
     const [sl, el, an] = await Promise.all([db.rpc("examen_sali_lista", { p_proba: p.id }), db.rpc("examen_sali_elevi", { p_proba: p.id }), db.rpc("examen_angajati_lista")]);
     const e0 = sl.error || el.error || an.error;
@@ -1464,7 +1464,8 @@ export async function randeazaExamen(zona, tip) {
     const sali = sl.data || [];
     const elevi = (el.data || []).slice().sort((a, b) => ro(a.nume, b.nume));
     const angajati = (an.data || []).slice().sort((a, b) => ro(a.nume, b.nume));
-    const reface = () => tabSali(p, zonaTab);
+    const desf = mod === "desfasurare";
+    const reface = () => tabSali(p, zonaTab, mod);
     const info = h("p", { class: "bd-stare" });
     const zonaSali = h("div", null), zonaLista = h("div", null);
     const nrIn = (id) => elevi.filter((e) => e.sala_id === id).length;
@@ -1517,7 +1518,7 @@ export async function randeazaExamen(zona, tip) {
     const fDoar = h("input", { type: "checkbox" });
     const actualizeazaInfo = () => { const n = norepartizati(); const na = elevi.filter((e) => e.absent).length; info.textContent = (elevi.length - n) + " din " + elevi.length + " elevi sunt repartizați" + (n ? " · " + n + " fără sală" : " · toți au sală") + " · " + na + (na === 1 ? " absent" : " absenți"); };
     function deseneazaLista() {
-      const v = elevi.filter((e) => (!fClasa.value || e.clasa === fClasa.value) && (!fDoar.checked || !e.sala_id));
+      const v = elevi.filter((e) => (!fClasa.value || e.clasa === fClasa.value) && (!fDoar.checked || (desf ? e.absent : !e.sala_id)));
       umple(zonaLista, v.length ? h("div", { class: "bd-tab" }, v.map((e, i) => {
         const sel = h("select", { class: "bd-sel", "aria-label": "Sala elevului " + e.nume }, [h("option", { value: "", text: "— fără sală —" })].concat(sali.map((s) => h("option", { value: s.id, text: s.nume, selected: s.id === e.sala_id }))));
         sel.addEventListener("change", async () => {
@@ -1532,7 +1533,9 @@ export async function randeazaExamen(zona, tip) {
           if (ea) { abs.checked = !abs.checked; eroare(ea, "Absența nu a putut fi salvată."); return; }
           e.absent = abs.checked; actualizeazaInfo(); deseneazaSali(); deseneazaLista();
         });
-        return h("div", { class: "ex-rep ex-rep-abs" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { class: e.absent ? "ex-bar" : "", text: e.nume }), h("span", { class: "mic", text: e.clasa }), sel, h("label", { class: "ex-bif" }, abs, h("span", { text: "Absent" })));
+        return desf
+          ? h("div", { class: "ex-rep ex-rep-abs" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { class: e.absent ? "ex-bar" : "", text: e.nume }), h("span", { class: "mic", text: e.clasa }), h("span", { class: "mic", text: (sali.find((x) => x.id === e.sala_id) || {}).nume || "fără sală" }), h("label", { class: "ex-bif" }, abs, h("span", { text: "Absent" })))
+          : h("div", { class: "ex-rep" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { text: e.nume }), h("span", { class: "mic", text: e.clasa }), sel);
       })) : h("p", { class: "mic", text: elevi.length ? "Niciun elev de arătat cu filtrul ales." : "Lista elevilor este goală. Completeaz-o mai întâi în fila Elevii." }));
     }
     fClasa.addEventListener("change", deseneazaLista); fDoar.addEventListener("change", deseneazaLista);
@@ -1675,11 +1678,20 @@ export async function randeazaExamen(zona, tip) {
           act("examen_scanare_incheie", { p_proba: p.id, p_inchisa: !inchisa }, inchisa ? "Scanarea a fost redeschisă." : "Scanarea a fost încheiată.");
         } }, inchisa ? "Redeschide scanarea" : "Încheie scanarea"))));
     }
-    incarcaScanare();
+    if (desf) incarcaScanare();
     deseneazaSali(); actualizeazaInfo(); deseneazaLista();
+    if (desf) {
+      umple(zonaTab,
+        h("p", { class: "mic", text: "În ziua probei: marchezi absenții și urmărești scanarea lucrărilor. Sălile și repartizarea elevilor se fac din Organizare, la fila Săli." }),
+        zonaScanare,
+        h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Prezența elevilor" }), fClasa),
+          info,
+          h("label", { class: "ex-bif" }, fDoar, h("span", { text: "Arată doar absenții" })), zonaLista));
+      return;
+    }
     umple(zonaTab,
-      h("p", { class: "mic", text: "Adaugă sălile în care se desfășoară proba, alege asistenții din fiecare și repartizează elevii. Fiecare asistent vede doar elevii din sala lui și poate încărca lucrări doar din sala lui. Repartizarea poate fi schimbată oricând, chiar în ziua probei." }),
-      zonaSali, zonaScanare,
+      h("p", { class: "mic", text: "Adaugă sălile în care se desfășoară proba, alege asistenții din fiecare și repartizează elevii. Fiecare asistent vede doar elevii din sala lui și poate încărca lucrări doar din sala lui. Repartizarea poate fi schimbată oricând, chiar în ziua probei. Absenții se marchează în ziua probei, din Desfășurare." }),
+      zonaSali,
       h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Repartizarea elevilor" }), fClasa),
         info,
         h("div", { class: "rand-btn" },

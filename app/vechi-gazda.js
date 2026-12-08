@@ -1,17 +1,17 @@
 // Gazda modulelor mutate din versiunea veche: montează motorul generat (vechi-motor.js) în pagina nouă.
-import { h, umple, rolurileVazute, titluModul, descriereModul } from "./core.js?v=20261208g";
-import { capPagina } from "./ui.js?v=20261208g";
+import { h, umple, rolurileVazute, titluModul, descriereModul } from "./core.js?v=20261208h";
+import { capPagina } from "./ui.js?v=20261208h";
 
 const stilul = () => new Promise((gata) => {
   if (document.getElementById("stil-vechi")) return gata();
-  const l = document.createElement("link"); l.id = "stil-vechi"; l.rel = "stylesheet"; l.href = "app/stil-vechi.css?v=20261208g";
+  const l = document.createElement("link"); l.id = "stil-vechi"; l.rel = "stylesheet"; l.href = "app/stil-vechi.css?v=20261208h";
   l.onload = l.onerror = () => gata(); document.head.append(l);
 });
 const naviga = (m) => { location.hash = m ? "#/m/" + m : "#/"; };
 
 // sectiune = ce secțiune din versiunea veche se afișează; id = modulul din meniu (pentru titlu)
 export async function monteaza(zona, sectiune, id, optiuni) {
-  const [, motor] = await Promise.all([stilul(), import("./vechi-motor.js?v=20261208g")]);
+  const [, motor] = await Promise.all([stilul(), import("./vechi-motor.js?v=20261208h")]);
   const roluri = rolurileVazute();
   const radacina = h("div", { class: "vz", "data-sectiune": sectiune });
   radacina.innerHTML = motor.HTML[sectiune];
