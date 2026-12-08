@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208d";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208d";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208d";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208d";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208d";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208d";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208d";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208e";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208e";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208e";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208e";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208e";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208e";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208e";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1941,6 +1941,12 @@ export async function randeazaExamen(zona, tip) {
       if (e3) { eroare(e3, "Nu s-a putut scoate funcția."); return; }
       reincarca("Funcția a fost scoasă.");
     };
+    const scoateAsistent = async (g) => {
+      if (!(await confirma("Scoți asistentul?", g.nume + " nu mai este asistent la această probă și dispare și din sala lui.", "Scoate", true))) return;
+      const { error: e4 } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: p.titlu, p_data: p.data_proba, p_evaluator: p.evaluator_id, p_evaluator2: p.evaluator2_id, p_asistenti: (p.asistenti || []).filter((x) => x !== g.angajat_id) });
+      if (e4) { eroare(e4, "Nu s-a putut scoate asistentul."); return; }
+      reincarca("Asistentul a fost scos.");
+    };
     // O persoană apare o singură dată, cu toate funcțiile ei.
     const grupuri = [];
     { const dupa = new Map();
@@ -1960,11 +1966,13 @@ export async function randeazaExamen(zona, tip) {
     const randSectiune = (titlu, g, mm) => h("div", { class: "ex-membru ex-membru-g" }, h("b", { text: g.nume }),
       h("div", { class: "ex-functii-chip" }, mm.map((m) => {
         const identic = normFct(m.functie) === normFct(titlu);
-        const scoate = p.conducere && m.sursa === "comisie";
-        if (identic) return scoate ? h("button", { class: "btn neutru mic", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "Scoate", onclick: () => scoateFunctia(g, m) }) : null;
+        const scoate = p.conducere && (m.sursa === "comisie" || m.sursa === "asistent");
+        const actiune = m.sursa === "asistent" ? () => scoateAsistent(g) : () => scoateFunctia(g, m);
+        if (identic) return scoate ? h("button", { class: "btn neutru mic", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "Scoate", onclick: actiune }) : null;
         return h("span", { class: "chip ex-chip-f" }, h("span", { text: m.functie }),
-          scoate ? h("button", { class: "ex-chip-x", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "×", onclick: () => scoateFunctia(g, m) }) : null);
+          scoate ? h("button", { class: "ex-chip-x", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "×", onclick: actiune }) : null);
       })),
+      p.conducere && fereastraEvAs && mm.some((m) => m.sursa === "evaluator") ? h("button", { class: "btn neutru mic", type: "button", text: "Schimbă evaluatorii", onclick: fereastraEvAs }) : null,
       p.conducere ? h("button", { class: "btn neutru mic", type: "button", text: "Adaugă funcție", onclick: () => fereastraFunctie(g) }) : null);
     const sectiuniComisie = () => {
       const folosite = new Set();
