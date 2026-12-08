@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208b";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208b";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208b";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208b";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208b";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208b";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208b";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208c";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208c";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208c";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208c";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208c";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208c";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208c";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1851,7 +1851,7 @@ export async function randeazaExamen(zona, tip) {
 
   // ----- Organizare (conducere): evaluatori, asistenți, ștergere -----
   // ----- Comisia: decizia de numire și membrii cu funcțiile lor (administrează directorul sau administratorul) -----
-  const FUNCTII = ["Președinte", "Vicepreședinte", "Membru", "Membru responsabil cu supravegherea audio-video", "Persoană de contact", "Secretar", "Asistent sală", "Asistent sală responsabil cu scanarea", "Asistent scanare", "Evaluator"];
+  const FUNCTII = ["Președinte", "Vicepreședinte", "Membru", "Membru responsabil cu supravegherea audio-video", "Persoană de contact", "Secretar", "Asistent sală", "Asistent sală responsabil cu scanarea", "Asistent scanare"];
   const normFct = (t) => String(t || "").toLowerCase().replace(/\s*\((primul|al doilea)\)\s*$/, "").trim();
   // Bife pentru funcțiile din comisie; funcțiile pe care persoana le are deja nu se mai oferă.
   function alegeFunctii(avute) {
@@ -1870,7 +1870,7 @@ export async function randeazaExamen(zona, tip) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
     const { data, error } = await db.rpc("examen_comisie_lista", { p_proba: p.id });
     if (error) { umple(zonaTab); eroare(error, "Comisia nu a putut fi încărcată."); return; }
-    const membri = data || [];
+    const membri = (data || []).map((m) => m.sursa === "asistent" ? Object.assign({}, m, { functie: "Asistent sală" }) : m);
     let angajati = [];
     if (p.conducere) { const { data: an } = await db.rpc("examen_angajati_lista"); angajati = (an || []).slice().sort((a, b) => ro(a.nume, b.nume)); }
     const reincarca = (t) => { proba(p.id, "comisia"); if (t) setTimeout(() => mesajOk(t), 50); };
@@ -1970,9 +1970,9 @@ export async function randeazaExamen(zona, tip) {
         if (!bine) { if (v.length > 1) reincarca(); return; }
         reincarca("Membrul a fost adăugat.");
       });
-      cardAdauga = h("div", { class: "card ex-form" }, h("b", { text: "Adaugă un membru" }), erA, camp("Persoana", per), camp("Funcțiile în comisie", alegereNoua.el, "Bifează toate funcțiile persoanei. Dacă membrul e deja în listă, îi adaugi funcții cu butonul „Adaugă funcție” din dreptul lui."), h("div", { class: "rand-btn" }, adauga));
+      cardAdauga = h("div", { class: "card ex-form" }, h("b", { text: "Adaugă un membru" }), erA, camp("Persoana", per), camp("Funcțiile în comisie", alegereNoua.el, "Bifează toate funcțiile persoanei. Dacă persoana e deja în listă, îi adaugi funcții cu butonul „Adaugă funcție” din dreptul ei."), h("div", { class: "rand-btn" }, adauga));
     }
-    let cardEvAs = null;
+    let fereastraEvAs = null;
     if (p.conducere) {
       const optiuni = (sel) => angajati.map((a) => h("option", { value: a.id, text: a.nume, selected: a.id === sel }));
       const ev1 = h("select", { "aria-label": "Primul evaluator" }, optiuni(p.evaluator_id)), ev2 = h("select", { "aria-label": "Al doilea evaluator" }, optiuni(p.evaluator2_id));
@@ -1983,23 +1983,24 @@ export async function randeazaExamen(zona, tip) {
       unuE.addEventListener("change", arataEv2); arataEv2();
       const bifaUnuE = h("label", { class: "ex-bif" }, unuE, h("span", { text: "Un singur evaluator la această probă" }));
       const erE = mesaj("", "");
-      const okE = h("button", { class: "btn", type: "button", text: "Salvează evaluatorii și asistenții" });
+      const okE = h("button", { class: "btn", type: "button", text: "Salvează" });
       okE.addEventListener("click", async () => {
         if (!unuE.checked && ev1.value === ev2.value) { arataMesaj(erE, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
         okE.disabled = true;
         const { error: e5 } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: p.titlu, p_data: p.data_proba, p_evaluator: ev1.value, p_evaluator2: unuE.checked ? null : ev2.value, p_asistenti: asist.alesi() });
         okE.disabled = false;
         if (e5) { arataMesaj(erE, e5.message || "Nu s-a putut salva."); return; }
-        reincarca("Evaluatorii și asistenții au fost salvați.");
+        inchideFereastra(); reincarca("Evaluatorii și asistenții au fost salvați.");
       });
-      cardEvAs = h("div", { class: "card ex-form" }, h("b", { text: "Evaluatori și asistenți" }), erE, camp("Primul evaluator", ev1), bifaUnuE, campEv2E,
+      fereastraEvAs = () => fereastra("Schimbă evaluatorii și asistenții", h("div", null, erE, camp("Primul evaluator", ev1), bifaUnuE, campEv2E,
         camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el, "Poți alege mai mulți și îi poți schimba oricând, chiar în ziua probei. Lucrările deja încărcate rămân. Împărțirea pe săli se face în fila Săli; dacă scoți un asistent de aici, dispare și din sala lui."),
-        h("div", { class: "rand-btn" }, okE));
+        h("div", { class: "rand-btn" }, okE, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     }
     const cardMea = h("div", { class: "card ex-form" }, h("b", { text: "Adeverința mea" }), h("p", { class: "mic", text: "Adeverința de participare, cu număr de înregistrare, se găsește și în Personal → Documentele mele." }),
       h("div", { class: "rand-btn" }, h("button", { class: "btn mic", type: "button", text: "Tipărește adeverința", onclick: () => tiparesteAdeverintaMea(p) })));
-    umple(zonaTab, cardDecizie, cardEvAs, p.rol_evaluator || p.rol_asistent || p.rol_comisie ? cardMea : null, h("div", { class: "card bd-card" }, h("b", { text: "Membrii comisiei (" + grupuri.length + ")" }),
-      h("p", { class: "mic", text: "Evaluatorii și asistenții se aleg în cardul de mai sus; ceilalți membri se adaugă aici. Toți au acces la această probă și primesc adeverința." }),
+    umple(zonaTab, cardDecizie, p.rol_evaluator || p.rol_asistent || p.rol_comisie ? cardMea : null, h("div", { class: "card bd-card" },
+      h("div", { class: "bd-cap" }, h("b", { text: "Comisia probei (" + grupuri.length + ")" }), fereastraEvAs ? h("button", { class: "btn neutru mic", type: "button", text: "Schimbă evaluatorii și asistenții", onclick: fereastraEvAs }) : null),
+      h("p", { class: "mic", text: "Fiecare persoană apare o singură dată, cu toate funcțiile ei. Toți membrii au acces la această probă și primesc adeverința." }),
       grupuri.length ? grupuri.map(randMembru) : h("p", { class: "mic", text: "Nu există încă niciun membru." })), cardAdauga);
   }
 
