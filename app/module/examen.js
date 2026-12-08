@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207u";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207u";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207u";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207u";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207u";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207u";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207u";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207v";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207v";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207v";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207v";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207v";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207v";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207v";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -818,7 +818,7 @@ export async function randeazaExamen(zona, tip) {
         const { error: e } = await db.rpc("examen_nr_neidentificat_marcheaza", { p_proba: p.id, p_cod: x.cod, p_marcat: true });
         marcheaza.disabled = false;
         if (e) { arataMesaj(er, e.message || "Marcarea nu s-a putut face."); return; }
-        await reincarcaLista(); const nou = lista3.find((y) => y.cod === x.cod) || { ...x, nr_neid: true }; if (curent === x.cod) poarta(nou);
+        emailExamen(); await reincarcaLista(); const nou = lista3.find((y) => y.cod === x.cod) || { ...x, nr_neid: true }; if (curent === x.cod) poarta(nou);
       });
       const formular = h("div", { class: "card bd-card" }, h("b", { text: "Numărul lucrării" }),
         h("p", { class: "mic", text: x.prima_scanata && !x.fara_scan ? "Prima pagină a lucrării este în fișier. Citește numărul de pe ea și scrie-l mai jos, ca să poți nota lucrarea." : "Prima pagină nu a fost scanată. Ia lucrarea de pe hârtie, găsește numărul de pe ea și scrie-l mai jos. Fără el nu poți nota lucrarea." }),
