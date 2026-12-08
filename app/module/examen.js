@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208c";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208c";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208c";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208c";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208c";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208c";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208c";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208d";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208d";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208d";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208d";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208d";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208d";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208d";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1950,10 +1950,40 @@ export async function randeazaExamen(zona, tip) {
         g.functii.push(m);
       }
       grupuri.sort((a, b) => ro(a.nume, b.nume)); }
-    const randMembru = (g) => h("div", { class: "ex-membru ex-membru-g" }, h("b", { text: g.nume }),
-      h("div", { class: "ex-functii-chip" }, g.functii.map((m) => h("span", { class: "chip ex-chip-f" }, h("span", { text: m.functie }),
-        p.conducere && m.sursa === "comisie" ? h("button", { class: "ex-chip-x", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "×", onclick: () => scoateFunctia(g, m) }) : null))),
+    // Membrii pe secțiuni, în ordinea din decizie; o secțiune apare doar dacă are persoane. O persoană cu mai multe funcții apare în fiecare secțiune a ei.
+    const SECTIUNI_COMISIE = [
+      ["Președinte", ["președinte"]], ["Vicepreședinte", ["vicepreședinte"]], ["Persoană de contact", ["persoană de contact"]], ["Secretar", ["secretar"]],
+      ["Membri", ["membru", "membru responsabil cu supravegherea audio-video"]],
+      ["Asistenți", ["asistent sală", "asistent sală responsabil cu scanarea", "asistent scanare"]],
+      ["Evaluatori", ["evaluator"]]];
+    const grupDe = new Map(grupuri.map((g) => [g.angajat_id, g]));
+    const randSectiune = (titlu, g, mm) => h("div", { class: "ex-membru ex-membru-g" }, h("b", { text: g.nume }),
+      h("div", { class: "ex-functii-chip" }, mm.map((m) => {
+        const identic = normFct(m.functie) === normFct(titlu);
+        const scoate = p.conducere && m.sursa === "comisie";
+        if (identic) return scoate ? h("button", { class: "btn neutru mic", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "Scoate", onclick: () => scoateFunctia(g, m) }) : null;
+        return h("span", { class: "chip ex-chip-f" }, h("span", { text: m.functie }),
+          scoate ? h("button", { class: "ex-chip-x", type: "button", "aria-label": "Scoate funcția " + m.functie, text: "×", onclick: () => scoateFunctia(g, m) }) : null);
+      })),
       p.conducere ? h("button", { class: "btn neutru mic", type: "button", text: "Adaugă funcție", onclick: () => fereastraFunctie(g) }) : null);
+    const sectiuniComisie = () => {
+      const folosite = new Set();
+      const iesire = [];
+      const adauga = (titlu, mm) => {
+        if (!mm.length) return;
+        const persoane = [];
+        for (const m of mm) { let x = persoane.find((q) => q.id === m.angajat_id); if (!x) { x = { id: m.angajat_id, mm: [] }; persoane.push(x); } x.mm.push(m); }
+        persoane.sort((a, b) => ro(grupDe.get(a.id).nume, grupDe.get(b.id).nume));
+        iesire.push(h("div", { class: "ex-comisie-sect" }, h("h3", { text: titlu + " (" + persoane.length + ")" }), persoane.map((x) => randSectiune(titlu, grupDe.get(x.id), x.mm))));
+      };
+      for (const [titlu, chei] of SECTIUNI_COMISIE) {
+        const mm = membri.filter((m) => chei.includes(normFct(m.functie)));
+        mm.forEach((m) => folosite.add(m));
+        adauga(titlu, mm);
+      }
+      adauga("Alte funcții", membri.filter((m) => !folosite.has(m)));
+      return iesire;
+    };
     let cardAdauga = null;
     if (p.conducere) {
       const per = h("select", { "aria-label": "Persoana" }, h("option", { value: "", text: "— alege persoana —" }), angajati.map((a) => h("option", { value: a.id, text: a.nume })));
@@ -2000,8 +2030,8 @@ export async function randeazaExamen(zona, tip) {
       h("div", { class: "rand-btn" }, h("button", { class: "btn mic", type: "button", text: "Tipărește adeverința", onclick: () => tiparesteAdeverintaMea(p) })));
     umple(zonaTab, cardDecizie, p.rol_evaluator || p.rol_asistent || p.rol_comisie ? cardMea : null, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Comisia probei (" + grupuri.length + ")" }), fereastraEvAs ? h("button", { class: "btn neutru mic", type: "button", text: "Schimbă evaluatorii și asistenții", onclick: fereastraEvAs }) : null),
-      h("p", { class: "mic", text: "Fiecare persoană apare o singură dată, cu toate funcțiile ei. Toți membrii au acces la această probă și primesc adeverința." }),
-      grupuri.length ? grupuri.map(randMembru) : h("p", { class: "mic", text: "Nu există încă niciun membru." })), cardAdauga);
+      h("p", { class: "mic", text: "Membrii sunt grupați pe funcții; o persoană cu mai multe funcții apare în fiecare secțiune a ei. Toți au acces la această probă și primesc adeverința." }),
+      grupuri.length ? sectiuniComisie() : h("p", { class: "mic", text: "Nu există încă niciun membru." })), cardAdauga);
   }
 
   // ----- Adeverințe (administrează directorul sau administratorul) -----

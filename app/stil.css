@@ -912,3 +912,5 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-asist.ex-functii + input { margin-top:8px; }
 @media (max-width:760px) { .ex-membru.ex-membru-g { grid-template-columns:minmax(0,1fr); } .ex-membru.ex-membru-g > .btn { justify-self:start; } }
 .ex-asist.ex-functii + input { width:100%; box-sizing:border-box; }
+.ex-comisie-sect { margin-top:14px; }
+.ex-comisie-sect h3 { margin:0 0 4px; font-size:.82rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-text); }
