@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209c";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209c";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209c";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209c";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209c";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209c";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209c";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209d";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209d";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209d";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209d";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209d";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209d";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209d";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -67,6 +67,55 @@ const nrf = (x) => String(Number(x)).replace(".", ",");
 const filtreCorectare = {}; // filtrul ales în fila Corectare, pe probă
 const functiiAlese = {}; // funcția aleasă de utilizator pe probă (administrator / evaluator / asistent)
 const SECTIUNI = [["organizare", "Organizare", "setari"], ["desfasurare", "Desfășurare", "calendar"], ["evaluare", "Evaluare", "bifa"], ["rezultate", "Rezultate", "stea"]]; // secțiunile probei, în ordine cronologică
+// ---------- Import barem din fișier (PDF, Word, Excel): extragerea textului în browser, structura o face asistentul AI de pe server ----------
+const MAX_IMPORT_MB = 10;
+async function bytesInflate(octeti) {
+  const fl = new Blob([octeti]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(fl).arrayBuffer());
+}
+async function textDocx(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+  if (e < 0) throw new Error("docx");
+  let p = dv.getUint32(e + 16, true);
+  const n = dv.getUint16(e + 10, true);
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const met = dv.getUint16(p + 10, true), cs = dv.getUint32(p + 20, true), ln = dv.getUint16(p + 28, true), ex = dv.getUint16(p + 30, true), co = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const nume = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + ln));
+    if (nume === "word/document.xml") {
+      const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+      const brut = u8.subarray(start, start + cs);
+      const xml = new TextDecoder().decode(met === 0 ? brut : await bytesInflate(brut));
+      return xml.replace(/<\/w:p>\s*<\/w:tc>/g, "</w:tc>").replace(/<w:tab\/>/g, "\t").replace(/<\/w:tc>/g, " | ").replace(/<\/w:tr>/g, "\n").replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, "")
+        .replace(/&#(\d+);/g, (_, c) => String.fromCharCode(Number(c))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&")
+        .replace(/[ \t]*\|[ \t]*\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+    }
+    p += 46 + ln + ex + co;
+  }
+  throw new Error("docx");
+}
+function bytesBase64(buf) {
+  const u8 = new Uint8Array(buf); let r = "";
+  for (let i = 0; i < u8.length; i += 0x8000) r += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(r);
+}
+// Întoarce { pdf } sau { text } pentru serverul de import
+async function continutImport(f) {
+  const nm = f.name.toLowerCase();
+  if (f.size > MAX_IMPORT_MB * 1024 * 1024) throw new Error("Fișierul depășește " + MAX_IMPORT_MB + " MB.");
+  const buf = await f.arrayBuffer();
+  if (f.type === "application/pdf" || nm.endsWith(".pdf")) return { pdf: bytesBase64(buf) };
+  if (nm.endsWith(".docx")) { try { return { text: await textDocx(buf) }; } catch (_) { throw new Error("Fișierul Word nu a putut fi citit. Salvează-l ca .docx sau ca PDF."); } }
+  if (nm.endsWith(".xlsx") || nm.endsWith(".xls") || nm.endsWith(".csv")) {
+    const X = await incarcaXlsx();
+    const carte = X.read(buf, { type: "array" });
+    return { text: carte.SheetNames.map((nume) => "Foaia „" + nume + "”\n" + X.utils.sheet_to_csv(carte.Sheets[nume], { FS: " | " })).join("\n\n") };
+  }
+  throw new Error("Alege un fișier PDF, Word (.docx) sau Excel.");
+}
+
 const emailExamen = () => { try { db.functions.invoke("trimite-notificari-examen", { body: {} }).catch(() => {}); } catch (_) { /* reluat mai târziu */ } };
 const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function itemiBarem(barem) {
@@ -449,12 +498,7 @@ export async function randeazaExamen(zona, tip) {
     };
     const deseneazaDoc = () => {
       if (!((functia === "conducere" && (sectCurenta === "desfasurare" || sectCurenta === "evaluare")) || ((functia === "evaluator" || functia === "previzualizare") && sectCurenta === "evaluare"))) { umple(barDoc); return; }
-      const barem = documente.find((d) => d.tip === "barem");
-      umple(barDoc,
-        h("button", { class: "btn", type: "button", title: barem ? "Deschide baremul într-o fereastră nouă" : "Baremul nu a fost încărcat încă", onclick: () => {
-          if (barem) deschideDocument(barem); else if (admDoc()) documenteFereastra(); else arataMesaj(msg, "Baremul nu a fost încărcat încă. Îl încarcă conducerea.");
-        } }, "Barem"),
-        h("button", { class: "btn neutru", type: "button", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
+      umple(barDoc, h("button", { class: "btn", type: "button", title: "Baremul și celelalte documente ale probei", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
     };
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs ev-sub", role: "tablist" });
@@ -816,7 +860,38 @@ export async function randeazaExamen(zona, tip) {
     const aprobata = !liber && st && st.stare === "aprobata";
     const asteptare = !liber && st && st.stare === "asteptare";
     const reincarca = (t) => { tabBarem(p, zonaTab); if (t) setTimeout(() => mesajOk(t), 50); };
-    const b = JSON.parse(JSON.stringify(p.barem || baremSablon(tip, p.disciplina)));
+    const importat = liber && p._baremImportat ? p._baremImportat : null;
+    const b = JSON.parse(JSON.stringify(importat ? importat.barem : (p.barem || baremSablon(tip, p.disciplina))));
+
+    // Importul din fișier (conducerea): umple editorul, nu salvează nimic
+    let cardImport = null;
+    if (liber) {
+      const erI = mesaj("", "");
+      const fisI = h("input", { type: "file", accept: "application/pdf,.pdf,.docx,.xlsx,.xls,.csv", "aria-label": "Fișierul cu baremul" });
+      const btnI = h("button", { class: "btn", type: "button", text: "Importă baremul" });
+      btnI.addEventListener("click", async () => {
+        const f = fisI.files && fisI.files[0];
+        if (!f) { arataMesaj(erI, "Alege fișierul cu baremul (PDF, Word sau Excel)."); return; }
+        if (p.barem && !importat && !(await confirma("Înlocuiești structura din editor?", "Structura importată apare în editor, pentru verificare, și nu se salvează până nu apeși „Salvează baremul”.", "Importă"))) return;
+        btnI.disabled = true; arataMesaj(erI, "Se citește fișierul… poate dura până la două minute.", "ok");
+        try {
+          const corp = await continutImport(f);
+          const { data: rez, error: eI } = await db.functions.invoke("barem-importa", { body: Object.assign({ tip, disciplina: p.disciplina, clasa: p.clasa }, corp) });
+          let mesajE = rez && rez.eroare;
+          if (eI && !mesajE) { try { const j = eI.context && eI.context.json ? await eI.context.json() : null; mesajE = j && j.eroare; } catch (_) { /* fără detalii */ } }
+          if (eI || !rez || !rez.barem) { btnI.disabled = false; arataMesaj(erI, mesajE || "Importul nu a reușit. Încearcă din nou."); return; }
+          p._baremImportat = { barem: rez.barem, total: rez.total, observatii: rez.observatii || [], fisier: f.name };
+          tabBarem(p, zonaTab);
+        } catch (e2) { btnI.disabled = false; arataMesaj(erI, (e2 && e2.message) || "Fișierul nu a putut fi citit."); }
+      });
+      cardImport = h("div", { class: "card ex-form" }, erI, h("b", { text: "Importă baremul din fișier" }),
+        h("p", { class: "mic", text: "Alegi baremul (PDF, Word sau Excel) și asistentul AI îl transformă în structura de mai jos: subiecte, itemi, puncte, tip și răspunsurile la grile. Tu verifici și corectezi, apoi salvezi." }),
+        fisI, h("div", { class: "rand-btn" }, btnI));
+    }
+    const notaImport = importat ? h("div", { class: "card ex-form" }, h("b", { text: "Structură importată din „" + importat.fisier + "” (nesalvată)" }),
+      h("p", { class: "mic", text: "Total " + String(importat.total).replace(".", ",") + " puncte. Verifică fiecare subiect, item și punctaj cu baremul original, completează ce lipsește, apoi apasă „Salvează baremul”." }),
+      (importat.observatii || []).length ? h("ul", { class: "mic" }, importat.observatii.map((x) => h("li", { text: x }))) : null,
+      h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Renunță la import", onclick: () => { delete p._baremImportat; tabBarem(p, zonaTab); } }))) : null;
 
     // Cererile profesorilor, la administrator
     let cardCereri = null;
@@ -872,13 +947,13 @@ export async function randeazaExamen(zona, tip) {
       const { error: e } = await db.rpc("examen_barem_salveaza", { p_id: p.id, p_barem: b });
       salv.disabled = false;
       if (e) { eroare(e, "Baremul nu a putut fi salvat. Încearcă din nou."); return; }
-      p.barem = JSON.parse(JSON.stringify(b));
+      p.barem = JSON.parse(JSON.stringify(b)); delete p._baremImportat;
       const lipsa = b.subiecte.reduce((n, x) => n + x.itemi.filter((it) => it.tip === "grila" && !String(it.raspuns || "").trim()).length, 0);
       if (aprobata) { reincarca(lipsa ? "Baremul a fost salvat, dar la " + lipsa + (lipsa === 1 ? " grilă lipsește" : " grile lipsește") + " răspunsul corect. Pentru completare trimite o nouă cerere." : "Baremul a fost salvat. Baremul este din nou blocat."); return; }
       if (lipsa) arataMesaj(msg, "Baremul a fost salvat, dar la " + lipsa + (lipsa === 1 ? " grilă" : " grile") + " lipsește răspunsul corect. Fără el nu se poate salva nota.");
       else mesajOk("Baremul a fost salvat.");
     });
-    umple(zonaTab, cardCereri, aprobata ? h("p", { class: "cr-nota", text: "Administratorul ți-a aprobat modificarea baremului. Aprobarea se folosește o singură dată: după ce salvezi, baremul se blochează din nou." }) : null,
+    umple(zonaTab, cardCereri, cardImport, notaImport, aprobata ? h("p", { class: "cr-nota", text: "Administratorul ți-a aprobat modificarea baremului. Aprobarea se folosește o singură dată: după ce salvezi, baremul se blochează din nou." }) : null,
       h("p", { class: "cr-nota", text: "Structura urmează modelul oficial. Verific-o cu baremul primit pentru această probă și completează răspunsul corect (a, b, c, d) la fiecare item de tip grilă; fără el nota nu se poate calcula. Dacă modifici baremul după ce s-au salvat note, redeschide și salvează din nou notele afectate." }),
       zona, total, h("div", { class: "rand-btn" }, salv));
   }
