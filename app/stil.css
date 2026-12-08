@@ -901,3 +901,14 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-bara-prog { height:12px; }
 .ev-sus .ev-inapoi { flex:none; white-space:nowrap; }
 @media (max-width:520px) { .ev-sus .ev-inapoi { font-size:0; gap:0; padding:0 14px; } .ev-sus .ev-functie select { width:222px; max-width:60vw; } }
+.ex-cr.ex-cr-unu { grid-template-columns:minmax(110px,.9fr) minmax(0,1.3fr) minmax(0,1.2fr); }
+@media (max-width:760px) { .ex-cr.ex-cr-unu { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+.ex-membru.ex-membru-g { grid-template-columns:minmax(0,1fr) auto; }
+.ex-membru-g > b { grid-column:1 / -1; }
+.ex-functii-chip { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ex-chip-f { display:inline-flex; align-items:center; gap:6px; }
+.ex-chip-x { border:0; background:transparent; color:inherit; font-size:1.1rem; line-height:1; padding:0 2px; cursor:pointer; min-width:24px; min-height:24px; }
+.ex-asist.ex-functii { max-height:none; }
+.ex-asist.ex-functii + input { margin-top:8px; }
+@media (max-width:760px) { .ex-membru.ex-membru-g { grid-template-columns:minmax(0,1fr); } .ex-membru.ex-membru-g > .btn { justify-self:start; } }
+.ex-asist.ex-functii + input { width:100%; box-sizing:border-box; }
