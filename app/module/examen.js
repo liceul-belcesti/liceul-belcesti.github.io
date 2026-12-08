@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209b";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209b";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209b";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209b";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209b";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209b";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209b";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209c";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209c";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209c";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209c";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209c";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209c";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209c";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -454,8 +454,7 @@ export async function randeazaExamen(zona, tip) {
         h("button", { class: "btn", type: "button", title: barem ? "Deschide baremul într-o fereastră nouă" : "Baremul nu a fost încărcat încă", onclick: () => {
           if (barem) deschideDocument(barem); else if (admDoc()) documenteFereastra(); else arataMesaj(msg, "Baremul nu a fost încărcat încă. Îl încarcă conducerea.");
         } }, "Barem"),
-        documente.filter((d) => d.tip !== "barem").map((d) => h("button", { class: "btn", type: "button", title: "Deschide documentul într-o fereastră nouă", onclick: () => deschideDocument(d) }, etichetaDoc(d))),
-        h("button", { class: "btn neutru", type: "button", onclick: documenteFereastra }, admDoc() ? "Secțiuni" + (documente.length ? " (" + documente.length + ")" : "") : "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
+        h("button", { class: "btn neutru", type: "button", onclick: documenteFereastra }, "Documente" + (documente.length ? " (" + documente.length + ")" : "")));
     };
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs ev-sub", role: "tablist" });
