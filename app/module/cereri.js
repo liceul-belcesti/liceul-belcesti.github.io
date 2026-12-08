@@ -1,8 +1,8 @@
 // Cereri de învoire, partea profesorului: cererile mele (cu detalii, istoric, retragere, ștergere)
 // și cererile de suplinire primite de la colegi. Formularul de cerere nouă, panoul conducerii și tipărirea
 // sunt în pagina „cereriform” (motorul mutat din versiunea veche, vezi vechi-gazda.js).
-import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261209a";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209a";
+import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261209b";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209b";
 
 const ST = { in_asteptare: ["În așteptare", "att"], aprobata: ["Aprobată", "ok"], respinsa: ["Respinsă", "rau"], anulata: ["Retrasă", "nul"] };
 const ACC = { in_asteptare: ["așteaptă răspunsul", "att"], acceptat: ["a acceptat", "ok"], refuzat: ["a refuzat", "rau"] };
