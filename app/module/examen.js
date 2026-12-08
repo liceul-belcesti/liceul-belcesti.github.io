@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208e";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208e";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261208e";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261208e";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208e";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208e";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208e";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261208f";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261208f";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261208f";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261208f";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261208f";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261208f";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261208f";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1718,7 +1718,7 @@ export async function randeazaExamen(zona, tip) {
       if (e) { eroare(e, "Lista elevilor nu a putut fi încărcată."); return; }
       const l = (el || []).slice().sort((a, b) => ro(a.nume, b.nume));
       umple(lista2, l.length ? h("div", { class: "card ev-elevi" }, h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") }),
-        l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n" }, x.nume, " ", h("span", { class: "mic", text: "· " + x.clasa })),
+        l.map((x, i) => h("div", { class: "ev-elev" }, h("span", { class: "ev-elev-nr", text: String(i + 1) }), h("span", { class: "ev-elev-n", text: x.nume }), h("span", { class: "ev-elev-cl", text: x.clasa || "" }),
           h("button", { class: "btn text mic", type: "button", onclick: () => redenumeste(x, incarca) }, "Modifică"),
           h("button", { class: "btn text mic", type: "button", onclick: async () => {
             if (!(await confirma("Ștergi elevul?", "„" + x.nume + "” dispare din lista elevilor.", "Șterge", true))) return;

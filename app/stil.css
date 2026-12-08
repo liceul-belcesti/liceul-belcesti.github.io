@@ -914,3 +914,5 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-asist.ex-functii + input { width:100%; box-sizing:border-box; }
 .ex-comisie-sect { margin-top:14px; }
 .ex-comisie-sect h3 { margin:0 0 4px; font-size:.82rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-text); }
+
+.ev-elev-cl { flex:1 1 0; min-width:56px; text-align:center; color:var(--muted); font-weight:600; font-size:.92rem; }
