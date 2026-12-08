@@ -1,8 +1,9 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare, prenumeSalut } from "./core.js?v=20261207v";
-import * as auth from "./auth.js?v=20261207v";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207v";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261207v";
+import { db, $, stare, prenumeSalut } from "./core.js?v=20261207w";
+import * as auth from "./auth.js?v=20261207w";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261207w";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261207w";
+import { pornesteActualizarea } from "./versiune.js?v=20261207w";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -23,7 +24,7 @@ async function verificaAcces(sesiune) {
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207v").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261207w").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));
@@ -61,3 +62,4 @@ db.auth.onAuthStateChange((_ev, sesiune) => setTimeout(() => {
   ultimaVerificare = Date.now();
   verificaAcces(sesiune);
 }, 0));
+pornesteActualizarea();
