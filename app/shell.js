@@ -1,30 +1,30 @@
 // Cadrul aplicației: bară laterală (laptop), bară de jos (telefon), rute, meniul contului, clopoțel.
-import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261207z";
-import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261207z";
-import { temaAleasa, aplicaTema } from "./tema.js?v=20261207z";
+import { db, h, umple, $, stare, modulePentruVedere, moduleleMele, MODULE, titluModul, descriereModul, ETICHETE_ROL, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261208a";
+import { svgIcon, icon, fereastra, inchideFereastra, capPagina } from "./ui.js?v=20261208a";
+import { temaAleasa, aplicaTema } from "./tema.js?v=20261208a";
 
 // Modulele platformei (fiecare se încarcă doar când este deschis).
 const RESCRISE = {
-  calendar: () => import("./module/calendar.js?v=20261207z"),
-  orarmeu: () => import("./module/orarmeu.js?v=20261207z"),
-  anunturi: () => import("./module/anunturi.js?v=20261207z"),
-  cereri: () => import("./module/cereri.js?v=20261207z"),
-  evaluare: () => import("./module/evaluare.js?v=20261207z"),
-  evnat: () => import("./module/evnat.js?v=20261207z"),
-  bacalaureat: () => import("./module/bacalaureat.js?v=20261207z"),
-  registru: () => import("./module/registru.js?v=20261207z"),
-  documente: () => import("./module/documente.js?v=20261207z"),
-  ecrane: () => import("./module/ecrane.js?v=20261207z"),
-  wifi: () => import("./module/wifi.js?v=20261207z"),
-  utilizatori: () => import("./module/utilizatori.js?v=20261207z"),
-  azi: () => import("./module/azi.js?v=20261207z"),
-  orar: () => import("./module/orar.js?v=20261207z"),
-  pontaj: () => import("./module/pontaj.js?v=20261207z"),
-  administrare: () => import("./module/administrare.js?v=20261207z"),
-  structura: () => import("./module/structura.js?v=20261207z"),
-  altfel: () => import("./module/altfel.js?v=20261207z"),
-  serviciu: () => import("./module/serviciu.js?v=20261207z"),
-  cereriform: () => import("./module/cereriform.js?v=20261207z")
+  calendar: () => import("./module/calendar.js?v=20261208a"),
+  orarmeu: () => import("./module/orarmeu.js?v=20261208a"),
+  anunturi: () => import("./module/anunturi.js?v=20261208a"),
+  cereri: () => import("./module/cereri.js?v=20261208a"),
+  evaluare: () => import("./module/evaluare.js?v=20261208a"),
+  evnat: () => import("./module/evnat.js?v=20261208a"),
+  bacalaureat: () => import("./module/bacalaureat.js?v=20261208a"),
+  registru: () => import("./module/registru.js?v=20261208a"),
+  documente: () => import("./module/documente.js?v=20261208a"),
+  ecrane: () => import("./module/ecrane.js?v=20261208a"),
+  wifi: () => import("./module/wifi.js?v=20261208a"),
+  utilizatori: () => import("./module/utilizatori.js?v=20261208a"),
+  azi: () => import("./module/azi.js?v=20261208a"),
+  orar: () => import("./module/orar.js?v=20261208a"),
+  pontaj: () => import("./module/pontaj.js?v=20261208a"),
+  administrare: () => import("./module/administrare.js?v=20261208a"),
+  structura: () => import("./module/structura.js?v=20261208a"),
+  altfel: () => import("./module/altfel.js?v=20261208a"),
+  serviciu: () => import("./module/serviciu.js?v=20261208a"),
+  cereriform: () => import("./module/cereriform.js?v=20261208a")
 };
 // Pagini care nu apar în meniu și folosesc dreptul altui modul
 const DREPT_DE_LA = { cereriform: "cereri" };
@@ -108,7 +108,7 @@ async function ruteaza() {
   umple(zona); window.scrollTo(0, 0);
   document.title = (id ? titluModul(DREPT_DE_LA[id] || id, rolurileVazute()) + " · " : "") + "Spațiul digital al școlii";
   try {
-    if (!id) { const m = await import("./acasa.js?v=20261207z"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
+    if (!id) { const m = await import("./acasa.js?v=20261208a"); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else if (RESCRISE[id]) { const m = await RESCRISE[id](); if (v !== versiune) return; curat = (await m.randeaza(zona)) || null; }
     else { location.hash = "#/"; return; }
   } catch (e) {
@@ -136,7 +136,7 @@ export function deschideContul() {
   [["auto", "Automat"], ["luminos", "Luminos"], ["intunecat", "Întunecat"]].forEach(([k, t]) => segT.append(h("button", { type: "button", "aria-pressed": String(tema === k), text: t, onclick: (ev) => { aplicaTema(k); segT.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === ev.currentTarget))); } })));
   corp.append(segT, h("h3", { text: "Cont" }),
     h("div", { class: "rand-btn", style: "flex-direction:column" },
-      stare.roluri.includes("administrator") ? h("button", { class: "btn neutru", type: "button", text: "Ajutor (asistentul platformei)", onclick: async () => { inchideFereastra(); (await import("./ajutor.js?v=20261207z")).deschideAjutor(); } }) : null,
+      stare.roluri.includes("administrator") ? h("button", { class: "btn neutru", type: "button", text: "Ajutor (asistentul platformei)", onclick: async () => { inchideFereastra(); (await import("./ajutor.js?v=20261208a")).deschideAjutor(); } }) : null,
       h("button", { class: "btn neutru", type: "button", text: "Reîmprospătează pagina", onclick: () => location.reload() }),
       h("button", { class: "btn pericol", type: "button", text: "Ieși din cont", onclick: () => { inchideFereastra(); iesire(); } })));
   fereastra(stare.nume || "Contul meu", corp);
