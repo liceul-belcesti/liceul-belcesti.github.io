@@ -859,3 +859,9 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .instaleaza .sub { margin:10px 0 0; }
 .instaleaza-pasi ol { margin:6px 0 0; padding-left:22px; color:var(--text); font-size:.92rem; }
 .instaleaza-pasi li { margin:4px 0; }
+
+/* Teze marcate „număr neidentificat” (conducere, fila Lucrări) */
+.ex-neid { border-left:4px solid var(--warn); }
+.ex-neid-rand { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:10px 0; border-top:1px solid var(--line-soft); }
+.ex-neid-t { display:flex; flex-direction:column; gap:2px; flex:1 1 200px; min-width:0; }
+.ex-neid-nr { width:8.5rem; min-height:40px; box-sizing:border-box; text-align:center; font-weight:800; letter-spacing:.08em; }

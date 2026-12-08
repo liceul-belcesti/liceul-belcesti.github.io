@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207t";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207t";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261207t";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261207t";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207t";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207t";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207t";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261207u";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261207u";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261207u";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261207u";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261207u";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261207u";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261207u";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -443,7 +443,8 @@ export async function randeazaExamen(zona, tip) {
   // La lucrări secretizate lucrările apar după numărul de pe foaie; la cele nesecretizate, asistentul încarcă lucrarea în dreptul fiecărui elev.
   async function tabSala(p, zonaTab) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
-    const [rl, rm] = await Promise.all([db.rpc("examen_sala_lista", { p_proba: p.id }), p.rol_asistent ? db.rpc("examen_sala_mea", { p_proba: p.id }) : Promise.resolve({ data: null })]);
+    const [rl, rm, rn] = await Promise.all([db.rpc("examen_sala_lista", { p_proba: p.id }), p.rol_asistent ? db.rpc("examen_sala_mea", { p_proba: p.id }) : Promise.resolve({ data: null }),
+      p.conducere && p.secretizate !== false ? db.rpc("examen_nr_neidentificat_lista", { p_proba: p.id }) : Promise.resolve({ data: [] })]);
     if (rl.error) { umple(zonaTab); eroare(rl.error, "Lista din sală nu a putut fi încărcată."); return; }
     const l = rl.data || [];
     const mea = rm && !rm.error ? rm.data : null;
@@ -495,7 +496,25 @@ export async function randeazaExamen(zona, tip) {
     };
     desenSala();
     const arataLista = sec || p.conducere;
-    umple(zonaTab, zonaSala,
+    // Teze marcate de evaluatori „fără număr”: conducerea stabilește numărul și lucrarea se deblochează la evaluatori.
+    const neid = rn && !rn.error && Array.isArray(rn.data) ? rn.data : [];
+    const cardNeid = !neid.length ? null : h("div", { class: "card ex-neid" }, h("b", { text: "Teze cu număr neidentificat (" + neid.length + ")" }),
+      h("p", { class: "mic", text: "Evaluatorul nu a găsit numărul pe aceste lucrări. Previzualizează lucrarea, stabilește numărul și apasă „Stabilește numărul”: lucrarea se deblochează la ambii evaluatori." }),
+      neid.map((x) => {
+        const nrI = h("input", { type: "text", class: "ex-neid-nr", maxLength: 12, autocomplete: "off", value: x.nr_lucrare || "", "aria-label": "Numărul lucrării " + x.nr_lucrare });
+        const ok = h("button", { class: "btn mic", type: "button", text: "Stabilește numărul" });
+        ok.addEventListener("click", async () => {
+          const v = nrI.value.trim(); if (!v) { eroare(null, "Scrie numărul lucrării."); return; }
+          ok.disabled = true;
+          const { error: e } = await db.rpc("examen_nr_neidentificat_rezolva", { p_proba: p.id, p_cod: x.cod, p_nr: v });
+          ok.disabled = false;
+          if (e) { eroare(e, "Numărul nu a putut fi stabilit."); return; }
+          mesajOk("Numărul a fost stabilit, iar lucrarea s-a deblocat la evaluatori."); reincarca();
+        });
+        return h("div", { class: "ex-neid-rand" }, h("span", { class: "ex-neid-t" }, h("b", { text: "Lucrarea nr. " + x.nr_lucrare }), h("span", { class: "mic", text: "marcată de evaluatorul " + x.marcat_de + (x.sala ? " · " + x.sala : "") + " · " + dataOra(x.marcat_la) })),
+          x.cheie_completa ? h("button", { class: "btn neutru mic", type: "button", onclick: () => arataComplet(x.cheie_completa, "Toate paginile · lucrarea nr. " + x.nr_lucrare) }, "Previzualizează") : null, nrI, ok);
+      }));
+    umple(zonaTab, zonaSala, cardNeid,
       h("div", { class: "card ex-sumar" }, h("b", { text: inc.length + (inc.length === 1 ? " lucrare încărcată" : " lucrări încărcate") }),
         h("span", { class: "mic", text: l.length > inc.length ? (l.length - inc.length) + " cu încărcare neterminată" : sec ? "Fiecare lucrare apare după numărul de pe foaie" : "Fiecare lucrare este legată de elevul ei" })),
       sec && p.rol_asistent && !faraSala ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: () => incarcare(p, {}, reincarca) }, svgIcon("plus", 18), "Încarcă o lucrare")) : (p.rol_asistent ? null : h("p", { class: "mic", text: "Vezi starea sălilor. Încărcarea o fac doar profesorii asistenți." })),
@@ -742,7 +761,7 @@ export async function randeazaExamen(zona, tip) {
       const semn = { finala: "✓", trimisa: "✓", atentie: "!", nou: "" };
       const buton = (x) => {
         const st = stareCod(x);
-        const etichete = [x.necesita_nr ? "introdu numărul" : null, x.fara_scan ? "nescanată" : null, x.scanare_marcata_la ? "scanare de refăcut" : null].filter(Boolean);
+        const etichete = [x.necesita_nr ? (x.nr_neid ? "număr neidentificat" : "introdu numărul") : null, x.fara_scan ? "nescanată" : null, x.scanare_marcata_la ? "scanare de refăcut" : null].filter(Boolean);
         return h("button", { class: "ex-cod ex-cod-" + st + (curent === x.cod ? " activ" : ""), type: "button", onclick: () => deschide(x), "aria-label": "Lucrarea " + x.cod + ", " + stareText(x) },
           h("span", { class: "ex-cod-semn", "aria-hidden": "true", text: semn[st] }),
           h("span", { class: "ex-cod-mij" }, h("b", { text: x.cod }), h("span", { class: "ex-cod-s", text: stareText(x) }),
@@ -753,9 +772,10 @@ export async function randeazaExamen(zona, tip) {
         h("p", { class: "bd-sec", text: "Evaluate (" + ev.length + ")" }), ev.length ? ev.map(buton) : h("p", { class: "mic", text: "Încă nicio lucrare." }));
     };
     const reincarcaLista = async () => {
-      const { data, error } = await db.rpc("examen_lucrari_evaluator", { p_proba: p.id });
+      const [{ data, error }, { data: ne }] = await Promise.all([db.rpc("examen_lucrari_evaluator", { p_proba: p.id }), p.secretizate !== false ? db.rpc("examen_nr_neidentificat_mele", { p_proba: p.id }) : Promise.resolve({ data: [] })]);
       if (error) { eroare(error, "Lucrările nu au putut fi încărcate."); return false; }
-      lista3 = data || []; desenLista(); return true;
+      const marcate = new Set((Array.isArray(ne) ? ne : []).map((r) => r.cod));
+      lista3 = (data || []).map((x) => ({ ...x, nr_neid: !!x.necesita_nr && marcate.has(x.cod) })); desenLista(); return true;
     };
     // Lucrarea se deschide pe tot ecranul: 5/6 pagina lucrării, 1/6 borderoul; sus, bara cu salvarea automată și „Salvează și trimite”.
     const deseneazaBara = () => {
@@ -790,9 +810,43 @@ export async function randeazaExamen(zona, tip) {
       };
       ok.addEventListener("click", verifica);
       nr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); verifica(); } });
+      // „Teză fără număr”: evaluatorul o marchează, apare la conducere, care stabilește numărul; apoi lucrarea se deblochează aici.
+      const marcheaza = h("button", { class: "btn neutru lat", type: "button", text: "Marchează teză fără număr / Număr neidentificat" });
+      marcheaza.addEventListener("click", async () => {
+        if (!(await confirma("Marchezi teza fără număr?", "Lucrarea " + x.cod + " apare la conducere, care stabilește numărul. Până atunci nu o poți nota; o redeschizi singur după ce numărul este stabilit.", "Marchează"))) return;
+        marcheaza.disabled = true;
+        const { error: e } = await db.rpc("examen_nr_neidentificat_marcheaza", { p_proba: p.id, p_cod: x.cod, p_marcat: true });
+        marcheaza.disabled = false;
+        if (e) { arataMesaj(er, e.message || "Marcarea nu s-a putut face."); return; }
+        await reincarcaLista(); const nou = lista3.find((y) => y.cod === x.cod) || { ...x, nr_neid: true }; if (curent === x.cod) poarta(nou);
+      });
       const formular = h("div", { class: "card bd-card" }, h("b", { text: "Numărul lucrării" }),
         h("p", { class: "mic", text: x.prima_scanata && !x.fara_scan ? "Prima pagină a lucrării este în fișier. Citește numărul de pe ea și scrie-l mai jos, ca să poți nota lucrarea." : "Prima pagină nu a fost scanată. Ia lucrarea de pe hârtie, găsește numărul de pe ea și scrie-l mai jos. Fără el nu poți nota lucrarea." }),
-        er, nr, h("div", { class: "rand-btn" }, ok));
+        marcheaza, er, nr, h("div", { class: "rand-btn" }, ok));
+      // Teză marcată de evaluator: ecran de așteptare până când conducerea stabilește numărul.
+      const erA = mesaj("", "");
+      const verificaStare = async (manual) => {
+        if (!(await reincarcaLista())) return;
+        const nou = lista3.find((y) => y.cod === x.cod);
+        if (nou && !nou.necesita_nr) { if (curent === x.cod) deschide(nou); return; }
+        if (manual) arataMesaj(erA, "Numărul nu a fost stabilit încă. Revino peste puțin timp.");
+      };
+      const retrage = h("button", { class: "btn neutru", type: "button", text: "Retrage marcarea" });
+      retrage.addEventListener("click", async () => {
+        retrage.disabled = true;
+        const { error: e } = await db.rpc("examen_nr_neidentificat_marcheaza", { p_proba: p.id, p_cod: x.cod, p_marcat: false });
+        retrage.disabled = false;
+        if (e) { arataMesaj(erA, e.message || "Marcarea nu s-a putut retrage."); return; }
+        await reincarcaLista(); const nou = lista3.find((y) => y.cod === x.cod) || { ...x, nr_neid: false }; if (curent === x.cod) poarta(nou);
+      });
+      const asteptare = h("div", { class: "card bd-card" }, h("b", { text: "Număr neidentificat" }),
+        h("p", { class: "mic", text: "Ai marcat lucrarea " + x.cod + " ca fiind fără număr. Conducerea o vede și stabilește numărul; imediat după aceea lucrarea se deblochează aici. Pagina se actualizează singură." }),
+        erA, h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", text: "Verifică din nou", onclick: () => verificaStare(true) }), retrage));
+      if (x.nr_neid) {
+        umple(vizor, capPlin(x), h("div", { class: "ex-plin-card" }, asteptare));
+        const urmator = () => setTimeout(async () => { if (curent !== x.cod || !asteptare.isConnected) return; await verificaStare(false); if (curent === x.cod && asteptare.isConnected) urmator(); }, 30000 + Math.random() * 6000);
+        urmator(); return;
+      }
       if (x.prima_scanata && !x.fara_scan) { arataPdf(x); umple(panou, formular); } else umple(vizor, capPlin(x), h("div", { class: "ex-plin-card" }, formular));
       setTimeout(() => nr.focus(), 50);
     };
