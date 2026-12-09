@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209l";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209l";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209l";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209l";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209l";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209l";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209l";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209m";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209m";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209m";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209m";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209m";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209m";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209m";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -442,15 +442,20 @@ export async function randeazaExamen(zona, tip) {
     };
     const documenteFereastra = () => {
       const cont = h("div", null);
-      const sugestii = h("datalist", { id: "ex-doc-sugestii" }, ["Barem", "Subiect", "Rezolvare", "Erată"].concat(documente.map((d) => etichetaDoc(d))).filter((x, i, v) => v.indexOf(x) === i).map((x) => h("option", { value: x })));
+      // Secțiunile se aleg dintr-o listă; „Altă secțiune” permite un nume nou.
+      const optiuniSectiuni = ["Barem", "Subiect", "Rezolvare", "Erată", "Anexă", "Instrucțiuni"].concat(documente.map((d) => etichetaDoc(d))).filter((x, i, v) => x && v.indexOf(x) === i);
       const randuri = [];
       const zonaRanduri = h("div", null);
       const scoateRand = (r) => { const i = randuri.indexOf(r); if (i < 0) return; randuri.splice(i, 1); r.el.remove(); actualizeazaRanduri(); };
       const actualizeazaRanduri = () => randuri.forEach((r, i) => { r.titlu.textContent = randuri.length > 1 ? "Secțiunea " + (i + 1) : ""; r.scoate.hidden = randuri.length < 2; });
       const adaugaRand = () => {
-        const r = { fis: h("input", { type: "file", accept: "application/pdf,.pdf", "aria-label": "Document PDF" }), tip: h("input", { type: "text", maxLength: 40, list: "ex-doc-sugestii", placeholder: "De exemplu Subiect, Erată, Anexă", "aria-label": "Numele secțiunii" }), titlu: h("b", { class: "mic" }), scoate: h("button", { class: "btn neutru", type: "button", text: "Scoate rândul" }) };
+        const sel = h("select", { "aria-label": "Secțiunea" }, h("option", { value: "", text: "— alege secțiunea —" }), optiuniSectiuni.map((x) => h("option", { value: x, text: x })), h("option", { value: "__alta", text: "Altă secțiune (scrie numele)…" }));
+        const alt = h("input", { type: "text", maxLength: 40, placeholder: "Numele noii secțiuni", "aria-label": "Numele noii secțiuni", style: "display:none;margin-top:6px" });
+        sel.addEventListener("change", () => { alt.style.display = sel.value === "__alta" ? "" : "none"; if (sel.value === "__alta") alt.focus(); });
+        const alegere = h("div", null, sel, alt);
+        const r = { fis: h("input", { type: "file", accept: "application/pdf,.pdf", "aria-label": "Document PDF" }), tip: { get value() { return sel.value === "__alta" ? alt.value : sel.value; } }, titlu: h("b", { class: "mic" }), scoate: h("button", { class: "btn neutru", type: "button", text: "Scoate rândul" }) };
         r.scoate.addEventListener("click", () => scoateRand(r));
-        r.el = h("div", { class: "ex-doc-rand" }, r.titlu, camp("Numele secțiunii", r.tip, randuri.length ? "" : "Scrie un nume nou ca să adaugi o secțiune (Subiect, Erată, Anexă…) sau numele uneia existente ca să o înlocuiești. Fiecare secțiune are butonul ei, pe același rând cu Barem, și se vede și la evaluatori."), camp("Fișier PDF", r.fis), r.scoate);
+        r.el = h("div", { class: "ex-doc-rand" }, r.titlu, camp("Secțiunea", alegere, randuri.length ? "" : "Alege secțiunea din listă. Dacă alegi una care există deja, documentul ei se înlocuiește. La „Altă secțiune” scrii un nume nou. Se vede și la evaluatori."), camp("Fișier PDF", r.fis), r.scoate);
         randuri.push(r); zonaRanduri.appendChild(r.el); actualizeazaRanduri();
       };
       const altaSectiune = h("button", { class: "btn neutru", type: "button", text: "+ Altă secțiune" });
@@ -475,9 +480,9 @@ export async function randeazaExamen(zona, tip) {
         const lista = randuri.map((r) => ({ r, tip: r.tip.value.trim(), f: r.fis.files && r.fis.files[0] }));
         const goale = lista.filter((x) => !x.tip && !x.f);
         const de = lista.filter((x) => x.tip || x.f);
-        if (!de.length) { arataMesaj(erD, "Scrie numele secțiunii și alege fișierul PDF."); return; }
+        if (!de.length) { arataMesaj(erD, "Alege secțiunea și fișierul PDF."); return; }
         for (const x of de) {
-          if (!x.tip) { arataMesaj(erD, "Scrie numele fiecărei secțiuni."); return; }
+          if (!x.tip) { arataMesaj(erD, "Alege secțiunea pentru fiecare document."); return; }
           if (!x.f) { arataMesaj(erD, "Alege fișierul PDF pentru secțiunea „" + x.tip + "”."); return; }
           if (x.f.type !== "application/pdf" && !/\.pdf$/i.test(x.f.name)) { arataMesaj(erD, "„" + x.tip + "”: documentul trebuie să fie un fișier PDF."); return; }
           if (x.f.size > MAX_MB * 1024 * 1024) { arataMesaj(erD, "„" + x.tip + "”: fișierul depășește " + MAX_MB + " MB."); return; }
@@ -511,7 +516,7 @@ export async function randeazaExamen(zona, tip) {
       fereastra("Documente pentru evaluatori", h("div", null,
         h("p", { class: "mic", text: admDoc() ? "Încarci baremul, subiectul sau orice alt document, fiecare ca secțiune cu numele ei (doar PDF, până la " + MAX_MB + " MB). Evaluatorii probei le pot deschide și descărca. Scoți o secțiune cu „Scoate”. Un document nou cu același nume îl înlocuiește pe cel vechi." : "Documentele puse de conducere pentru evaluatorii acestei probe." }),
         cont,
-        admDoc() ? h("div", { class: "card ex-form" }, erD, h("b", { text: "Secțiune nouă sau înlocuire" }), zonaRanduri, sugestii, h("div", { class: "rand-btn" }, altaSectiune, incarcaD)) : null));
+        admDoc() ? h("div", { class: "card ex-form" }, erD, h("b", { text: "Secțiune nouă sau înlocuire" }), zonaRanduri, h("div", { class: "rand-btn" }, altaSectiune, incarcaD)) : null));
     };
     // Butonul „Documente” stă în același rând cu filele (Lucrări, Prezență și scanare…), la fel ca ele
     const btnDoc = h("button", { type: "button", title: "Baremul și celelalte documente ale probei", onclick: () => documenteFereastra() });
