@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209h";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209h";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209h";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209h";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209h";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209h";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209h";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209i";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209i";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209i";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209i";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209i";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209i";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209i";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -1207,7 +1207,7 @@ export async function randeazaExamen(zona, tip) {
       itemi.forEach((it, ix) => {
         if (it.subiect !== subiect) {
           subiect = it.subiect; randuri.push(h("p", { class: "bd-sj", text: subiect }));
-          if (itemi.some((z) => z.subiect === subiect && z.tip === "grila")) randuri.push(h("p", { class: "mic bd-ghid", text: "Grile: alege din căsuță litera aleasă de elev (a, b, c, d). Dacă elevul nu a răspuns, alege n." }));
+          if (itemi.some((z) => z.subiect === subiect && z.tip === "grila")) randuri.push(h("p", { class: "mic bd-ghid", text: "Grile: scrie litera aleasă de elev (A, B, C, D). Dacă elevul nu a răspuns, scrie N." }));
         }
         { const lt = literaItem(it), pr = itemi[ix - 1]; if (lt && !(pr && pr.subiect === it.subiect && literaItem(pr) === lt)) randuri.push(h("p", { class: "bd-litera", text: lt })); }
         const clasaIn = "bd-in" + (reverif.has(etichetaItem(it)) ? " bd-reverif" : "");
@@ -1219,8 +1219,11 @@ export async function randeazaExamen(zona, tip) {
           const litere = ["a", "b", "c", "d"];
           [String(it.raspuns || "").toLowerCase(), curent].forEach((l) => { if (/^[ef]$/.test(l) && !litere.includes(l)) litere.push(l); });
           litere.push("n");
-          inp = h("select", { class: clasaIn, disabled: blocat, "aria-label": etichetaIn }, h("option", { value: "", text: "—" }), litere.map((l) => h("option", { value: l, text: l })));
-          inp.value = litere.includes(curent) ? curent : "";
+          // Litera se scrie (nu se alege): o singură literă, a–d (sau n dacă elevul nu a răspuns).
+          inp = h("input", { type: "text", class: clasaIn, maxLength: 1, autocomplete: "off", autocapitalize: "characters", spellcheck: "false", placeholder: "litera", disabled: blocat, "aria-label": etichetaIn, value: litere.includes(curent) ? curent.toUpperCase() : "" });
+          inp.addEventListener("input", () => {
+            inp.value = inp.value.toUpperCase();
+          });
         } else {
           inp = h("input", { type: "text", class: clasaIn, inputMode: "decimal", maxLength: 6, autocomplete: "off", spellcheck: "false",
             value: intrari[it.cheie] === undefined ? "" : String(intrari[it.cheie]).replace(".", ","), placeholder: "0–" + nrf(it.puncte), disabled: blocat, "aria-label": etichetaIn });
@@ -1240,7 +1243,7 @@ export async function randeazaExamen(zona, tip) {
           coada = coada.then(async () => {
             inp.classList.remove("bd-gresit", "bd-lipsa"); msgI.textContent = "";
             seteazaInd("Se salvează…");
-            const { data: r, error: er } = await db.rpc("examen_borderou_salveaza", { p_proba: p.id, p_cod: x.cod, p_item: it.cheie, p_val: v });
+            const { data: r, error: er } = await db.rpc("examen_borderou_salveaza", { p_proba: p.id, p_cod: x.cod, p_item: it.cheie, p_val: it.tip === "grila" ? forma : v });
             if (er) { inp.classList.add("bd-gresit"); msgI.textContent = er.message || "Valoarea nu a putut fi salvată."; nota = null; actNota(); seteazaInd("Nu s-a salvat: verifică câmpul marcat", true); return; }
             ultim = forma; if (forma) intrari[it.cheie] = forma; else delete intrari[it.cheie];
             nota = r ? r.nota : null; actNota(); seteazaInd("Salvat automat la " + ora());
