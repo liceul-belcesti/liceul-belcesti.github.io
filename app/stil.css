@@ -1006,3 +1006,9 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
   .info-et { font-size:.92rem; }
   .info-ef { font-size:.95rem; }
 }
+
+/* Dirigenție */
+.dg-cauta { width:100%; max-width:420px; margin:0 0 12px; }
+.dg-sect { display:grid; gap:10px; }
+.dg-sect h3 { margin:0; }
+.dg-sect > .mic { margin:0; }
