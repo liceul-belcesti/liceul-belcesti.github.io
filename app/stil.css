@@ -945,3 +945,12 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .nc-sterge-toate { justify-self:start; }
 .ex-notif .ex-notif-act { grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; }
 .ex-sterge-toate { margin:0 0 6px; }
+.ex-sortare { min-height:36px; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:0 8px; max-width:100%; }
+.ex-stat-filtre { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+.ex-stat-filtre select { min-height:40px; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:0 8px; max-width:100%; }
+.ex-tabst { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.ex-tabst table { border-collapse:collapse; width:100%; min-width:max-content; font-size:.9rem; }
+.ex-tabst th, .ex-tabst td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+.ex-tabst th.n, .ex-tabst td.n { text-align:center; }
+.ex-tabst thead th { background:color-mix(in srgb, var(--text) 8%, transparent); }
+.ex-stat-th { background:none; border:0; padding:0; font:inherit; font-weight:700; cursor:pointer; text-align:inherit; color:inherit; }

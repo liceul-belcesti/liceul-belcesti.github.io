@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209p";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209p";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209p";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209p";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209p";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209p";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209p";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209q";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209q";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209q";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209q";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209q";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209q";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209q";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -292,6 +292,93 @@ export async function randeazaExamen(zona, tip) {
   };
 
   // ---------- 1. Lista probelor ----------
+  // ----- Statistici (conducere): note pe discipline, medie, sortări, statistici de bază -----
+  async function statistici() {
+    eliberez(); arataMesaj(msg, "");
+    const inapoi = h("button", { class: "btn neutru mic", type: "button", text: "← Înapoi la probe", onclick: () => lista() });
+    umple(corp, h("p", { class: "mic", text: "Se încarcă statisticile…" }));
+    const { data, error } = await db.rpc("examen_statistici", { p_tip: tip });
+    if (error) { umple(corp, inapoi); eroare(error, "Statisticile nu au putut fi încărcate."); return; }
+    const rows = data || [];
+    if (!rows.length) { umple(corp, inapoi, h("div", { class: "card" }, h("p", { text: "Statisticile apar după ce cel puțin o probă are rezultatele aprobate (fila Rezultate → „Aprobă rezultatele” sau „Aprobă decodificarea”)." }))); return; }
+    const probe = [], pm = new Map();
+    rows.forEach((r) => { if (!pm.has(r.proba_id)) { const o = { id: r.proba_id, disciplina: r.disciplina, data: r.data_proba }; pm.set(o.id, o); probe.push(o); } });
+    probe.forEach((q) => { q.eticheta = probe.filter((x) => x.disciplina === q.disciplina).length > 1 ? q.disciplina + " (" + fmtData(q.data) + ")" : q.disciplina; });
+    const em = new Map();
+    rows.forEach((r) => {
+      let e = em.get(r.elev_id);
+      if (!e) { e = { id: r.elev_id, nume: r.nume || "", clasa: r.clasa || "", note: new Map() }; em.set(r.elev_id, e); }
+      e.note.set(r.proba_id, r.stare === "incarcat" && r.nota !== null ? Number(r.nota) : null);
+    });
+    const elevi = [...em.values()];
+    // Media: doar dacă elevul are notă la toate probele care i se aplică
+    elevi.forEach((e) => { const v = [...e.note.values()]; e.media = v.length && v.every((x) => x !== null) ? v.reduce((a, b) => a + b, 0) / v.length : null; });
+    const clase = [...new Set(elevi.map((e) => e.clasa))].sort(ro);
+    const st = { clasa: "", col: "media", dir: -1 };
+    const valoare = (e, col) => col === "nume" ? e.nume : col === "clasa" ? e.clasa : col === "media" ? e.media : (e.note.has(col) ? e.note.get(col) : null);
+    const sortate = () => {
+      const l = elevi.filter((e) => !st.clasa || e.clasa === st.clasa);
+      l.sort((a, b) => {
+        const x = valoare(a, st.col), y = valoare(b, st.col);
+        if (typeof x === "string" || typeof y === "string") return (ro(String(x || ""), String(y || "")) * st.dir) || ro(a.nume, b.nume);
+        if (x === null || y === null) return x === y ? ro(a.nume, b.nume) : (x === null ? 1 : -1);
+        return (x - y) * st.dir || ro(a.nume, b.nume);
+      });
+      return l;
+    };
+    const calc = (v) => {
+      const n = v.length;
+      if (!n) return { n: 0 };
+      return { n, medie: v.reduce((a, b) => a + b, 0) / n, min: Math.min(...v), max: Math.max(...v), p5: v.filter((x) => x >= 5).length, i1: v.filter((x) => x < 5).length, i2: v.filter((x) => x >= 5 && x < 7).length, i3: v.filter((x) => x >= 7 && x < 9).length, i4: v.filter((x) => x >= 9).length };
+    };
+    const pct = (a, n) => n ? Math.round(a * 100 / n) + "%" : "";
+    const linieStat = (nume, v, aplicabili) => { const c = calc(v); return [nume, c.n, aplicabili - c.n, c.n ? nz(c.medie) : "", c.n ? nz(c.min) : "", c.n ? nz(c.max) : "", c.n ? c.p5 + " (" + pct(c.p5, c.n) + ")" : "", c.n ? c.i1 : "", c.n ? c.i2 : "", c.n ? c.i3 : "", c.n ? c.i4 : ""]; };
+    const GOL_STAT = ["Disciplina", "Prezenți", "Absenți / fără lucrare", "Media", "Min.", "Max.", "Note ≥ 5", "sub 5", "5–6,99", "7–8,99", "9–10"];
+    const statistica = (l) => probe.map((q) => { const ap = l.filter((e) => e.note.has(q.id)); return linieStat(q.eticheta, ap.map((e) => e.note.get(q.id)).filter((x) => x !== null), ap.length); })
+      .concat(probe.length > 1 ? [linieStat("Media (elevi cu toate notele)", l.filter((e) => e.media !== null).map((e) => e.media), l.length)] : []);
+    const coloane = () => [["nume", "Elev"], ["clasa", "Clasa"]].concat(probe.map((q) => [q.id, q.eticheta])).concat([["media", probe.length > 1 ? "Media" : "Nota"]]);
+    const celula = (e, q) => !e.note.has(q.id) ? "" : (e.note.get(q.id) === null ? "—" : nz(e.note.get(q.id)));
+    const zona = h("div", null);
+    const excel = async () => {
+      let X;
+      try { X = await incarcaXlsx(); } catch (_) { eroare(null, "Biblioteca Excel nu a putut fi încărcată. Verifică conexiunea."); return; }
+      const l = sortate(), wb = X.utils.book_new();
+      const ws = X.utils.aoa_to_sheet([["Nr.", "Elev", "Clasa"].concat(probe.map((q) => q.eticheta), ["Media"])].concat(l.map((e, i) => [i + 1, e.nume, e.clasa].concat(probe.map((q) => !e.note.has(q.id) ? "" : (e.note.get(q.id) === null ? "" : e.note.get(q.id))), [e.media === null ? "" : Math.round(e.media * 100) / 100]))));
+      ws["!cols"] = [{ wch: 5 }, { wch: 32 }, { wch: 8 }].concat(probe.map(() => ({ wch: 16 })), [{ wch: 10 }]);
+      X.utils.book_append_sheet(wb, ws, "Note");
+      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([GOL_STAT].concat(statistica(l))), "Statistici");
+      X.writeFile(wb, "statistici-" + (tip === "en" ? "evaluarea-nationala" : "bacalaureat") + (st.clasa ? "-" + st.clasa : "") + ".xlsx");
+    };
+    const tipar = () => {
+      const l = sortate();
+      tipareste("<h2>" + esc(titlu) + " · statistici" + (st.clasa ? " · clasa " + esc(st.clasa) : "") + "</h2>" +
+        "<table><tr>" + GOL_STAT.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + statistica(l).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>" +
+        "<table><tr><th>Nr.</th><th>Elev</th><th>Clasa</th>" + probe.map((q) => "<th>" + esc(q.eticheta) + "</th>").join("") + "<th>Media</th></tr>" +
+        l.map((e, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(e.nume) + "</td><td>" + esc(e.clasa) + "</td>" + probe.map((q) => "<td>" + esc(celula(e, q)) + "</td>").join("") + "<td>" + (e.media === null ? "" : nz(e.media)) + "</td></tr>").join("") + "</table>");
+    };
+    const deseneaza = () => {
+      const l = sortate();
+      const optiuniCol = coloane().map(([v, t]) => h("option", { value: v, text: t, selected: v === st.col }));
+      const capTab = coloane().map(([v, t]) => h("th", { class: v === "nume" || v === "clasa" ? "" : "n", "aria-sort": st.col === v ? (st.dir > 0 ? "ascending" : "descending") : "none" },
+        h("button", { class: "ex-stat-th", type: "button", onclick: () => { if (st.col === v) st.dir = -st.dir; else { st.col = v; st.dir = (v === "nume" || v === "clasa") ? 1 : -1; } deseneaza(); } }, t + (st.col === v ? (st.dir > 0 ? " ▲" : " ▼") : ""))));
+      umple(zona,
+        h("div", { class: "ex-stat-filtre" },
+          h("select", { "aria-label": "Clasa", onchange: (ev) => { st.clasa = ev.target.value; deseneaza(); } }, [h("option", { value: "", text: "Toate clasele" })].concat(clase.map((c) => h("option", { value: c, text: "Clasa " + c, selected: c === st.clasa })))),
+          h("select", { "aria-label": "Sortează după", onchange: (ev) => { st.col = ev.target.value; st.dir = (st.col === "nume" || st.col === "clasa") ? 1 : -1; deseneaza(); } }, optiuniCol),
+          h("select", { "aria-label": "Ordine", onchange: (ev) => { st.dir = Number(ev.target.value); deseneaza(); } },
+            [h("option", { value: "-1", text: "Mare → mică (Z → A)", selected: st.dir < 0 }), h("option", { value: "1", text: "Mică → mare (A → Z)", selected: st.dir > 0 })])),
+        h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Statistici pe disciplină · " + l.length + (l.length === 1 ? " elev" : " elevi") })),
+          h("div", { class: "ex-tabst" }, h("table", null, h("thead", null, h("tr", null, GOL_STAT.map((c, i) => h("th", { class: i ? "n" : "", text: c })))),
+            h("tbody", null, statistica(l).map((r) => h("tr", null, r.map((c, i) => h(i ? "td" : "th", { class: i ? "n" : "", text: String(c) })))))))),
+        h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Note" })),
+          h("div", { class: "ex-tabst" }, h("table", null, h("thead", null, h("tr", null, h("th", { class: "n", text: "Nr." }), capTab)),
+            h("tbody", null, l.map((e, i) => h("tr", null, h("td", { class: "n", text: String(i + 1) }), h("td", { text: e.nume }), h("td", { text: e.clasa }),
+              probe.map((q) => h("td", { class: "n", text: celula(e, q) })), h("td", { class: "n" }, h("b", { text: e.media === null ? "" : nz(e.media) }))))))),
+          h("p", { class: "mic", text: "„—” = absent sau fără lucrare. Media apare doar pentru elevii cu notă la toate disciplinele care li se aplică. Sunt incluse doar probele cu rezultatele aprobate." })));
+    };
+    umple(corp, h("div", { class: "rand-btn" }, inapoi, h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }), h("button", { class: "btn neutru mic", type: "button", text: "Tipărește", onclick: tipar })), zona);
+    deseneaza();
+  }
   async function lista() {
     eliberez(); arataMesaj(msg, "");
     umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
@@ -302,6 +389,7 @@ export async function randeazaExamen(zona, tip) {
     if (!vedeGest) for (let i = (data || []).length - 1; i >= 0; i--) if (!data[i].rol_evaluator && !data[i].rol_asistent && !data[i].rol_comisie) data.splice(i, 1);
     const conducere = (data || []).some((p) => p.conducere) || (vedeGest && await esteConducere());
     const acte = conducere ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: probaNoua }, svgIcon("plus", 18), "Probă nouă"),
+      h("button", { class: "btn neutru", type: "button", onclick: statistici }, "Statistici"),
       h("button", { class: "btn neutru", type: "button", onclick: () => fereastra("Instrucțiuni · administrator și director", instructiuniCorp("conducere")) }, "Instrucțiuni")) : null;
     // Venit din clopoțel: se deschide direct proba și fila cu notificarea.
     if (stare.deschideProba) { const t = stare.deschideProba; stare.deschideProba = null; if ((data || []).some((p) => p.id === t.id)) { proba(t.id, t.tab); return; } }
@@ -1467,6 +1555,13 @@ export async function randeazaExamen(zona, tip) {
       const { data: l, error: e2 } = await db.rpc("examen_rezultate_lista", { p_proba: p.id });
       if (e2) { umple(zonaRez); eroare(e2, "Rezultatele nu au putut fi încărcate."); return; }
       const r = l || [];
+      // Sortarea listei (și a Excel-ului / tipăririi, care citesc aceeași listă)
+      let sortare = "nume";
+      const notaDe = (x) => (x.stare === "incarcat" && x.nota_finala !== null ? Number(x.nota_finala) : null);
+      const dupaNume = (a, b) => ro(a.nume || "", b.nume || "");
+      const dupaNota = (d) => (a, b) => { const x = notaDe(a), y = notaDe(b); if (x === null || y === null) return x === y ? dupaNume(a, b) : (x === null ? 1 : -1); return (x - y) * d || dupaNume(a, b); };
+      const nrDe = (x) => (Number(x.nr_lucrare) > 0 ? Number(x.nr_lucrare) : 1e9);
+      const aplicaSortarea = () => r.sort(sortare === "nota-desc" ? dupaNota(-1) : sortare === "nota-asc" ? dupaNota(1) : sortare === "clasa" ? (a, b) => ro(a.clasa || "", b.clasa || "") || dupaNume(a, b) : sortare === "nr" ? (a, b) => nrDe(a) - nrDe(b) || dupaNume(a, b) : dupaNume);
       const text = (x) => x.stare === "incarcat" ? (x.nota_finala === null ? "Fără notă finală" : nz(x.nota_finala)) : (p.secretizate === false ? "Fără lucrare încărcată" : "Fără lucrare legată");
       const excel = async () => {
         let X;
@@ -1477,10 +1572,14 @@ export async function randeazaExamen(zona, tip) {
         X.utils.book_append_sheet(wb, ws, "Rezultate");
         X.writeFile(wb, "rezultate-" + (tip === "en" ? "evaluarea-nationala" : "bacalaureat") + ".xlsx");
       };
-      umple(zonaRez, h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Rezultate · " + r.length + (r.length === 1 ? " elev" : " elevi") }), h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }),
+      const deseneaza = () => { aplicaSortarea(); umple(zonaRez, h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Rezultate · " + r.length + (r.length === 1 ? " elev" : " elevi") }),
+        h("select", { class: "ex-sortare", "aria-label": "Sortează rezultatele", onchange: (ev) => { sortare = ev.target.value; deseneaza(); } },
+          [["nume", "Sortare: nume"], ["nota-desc", "Sortare: nota finală, mare → mică"], ["nota-asc", "Sortare: nota finală, mică → mare"], ["clasa", "Sortare: clasă"], ["nr", "Sortare: număr lucrare"]].map(([v, t]) => h("option", { value: v, text: t, selected: v === sortare }))),
+        h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }),
         h("button", { class: "btn neutru mic", type: "button", text: "Tipărește", onclick: () => tipareste("<h2>" + esc(p.titlu) + "</h2><p>" + esc(fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina) + "</p><table><tr><th>Nr.</th><th>Elev</th><th>Clasa</th><th>Nr. lucrare</th><th>Cod</th><th>Nota finală</th></tr>" +
           r.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nume) + "</td><td>" + esc(x.clasa) + "</td><td>" + esc(x.nr_lucrare || "") + "</td><td>" + esc(x.cod || "") + "</td><td>" + esc(text(x)) + "</td></tr>").join("") + "</table>") })),
-        h("div", { class: "bd-tab" }, r.map((x, i) => h("div", { class: "bd-tr" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { text: x.nume }), h("span", { class: "mic", text: x.clasa }), h("span", { class: "mic", text: x.nr_lucrare ? "nr. " + x.nr_lucrare : "" }), h("b", { text: text(x) }))))));
+        h("div", { class: "bd-tab" }, r.map((x, i) => h("div", { class: "bd-tr" }, h("span", { class: "mic", text: String(i + 1) }), h("span", { text: x.nume }), h("span", { class: "mic", text: x.clasa }), h("span", { class: "mic", text: x.nr_lucrare ? "nr. " + x.nr_lucrare : "" }), h("b", { text: text(x) })))))); };
+      deseneaza();
     };
     if (!p.conducere || p.secretizate === false) { rezultate(); return; }
     // ---- legarea numerelor de elevi (conducere) ----

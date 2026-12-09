@@ -1,8 +1,8 @@
 // Evaluare: clasele și disciplinele profesorului, lucrările (cu barem după modelele oficiale),
 // lista elevilor clasei și codurile de secretizare (4 cifre) cu tabelul cod–nume sigilat.
 // Corectarea pe cod (borderoul), decodificarea cu acordul directorului și încărcarea lucrărilor urmează în pașii următori.
-import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261209p";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209p";
+import { db, h, umple, azi, fmtData, stare } from "../core.js?v=20261209q";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209q";
 
 const ETICHETA_SABLON = { en: "Evaluare Națională", bac: "Bacalaureat", nou: "Șablon nou" };
 const SABLOANE = [
