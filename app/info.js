@@ -1,16 +1,18 @@
-// Butonul „i” din cerc: lângă butoanele cunoscute apare un „i”; la click se deschide o explicație (ce face butonul și care e efectul).
+// Butonul „i” din cerc: câte unul pe secțiune (lângă titlu); la click se deschide o explicație cu ce face fiecare buton de acolo și care e efectul.
 // Explicațiile stau în fișiere separate (info-*.js), ca să se poată completa fără să se atingă modulele.
 // Formatul unei intrări: [potrivire, ceFace, efect?, { in: /context/, titlu: "…" }?]
 //  - potrivire: text exact (fără diferență între litere mari/mici) sau expresie regulată, comparată cu textul butonului
 //  - unde: opțional, selector CSS al unui element-părinte în care trebuie să fie butonul (de exemplu „.ex-pregatire”)
 //  - in: opțional, se potrivește cu titlul ferestrei în care e butonul sau cu titlul cardului lui (pentru butoane cu același nume și efecte diferite)
-import { h } from "./core.js?v=20261209v";
+import { h } from "./core.js?v=20261209w";
 
 const MODULE_FISIERE = {
   evnat: ["info-examen"], bacalaureat: ["info-examen"],
   cereri: ["info-cereri"], calendar: ["info-calendar"], anunturi: ["info-anunturi"], documente: ["info-documente"],
   ecrane: ["info-ecrane"], registru: ["info-registru"], utilizatori: ["info-utilizatori"], wifi: ["info-wifi"],
-  evaluare: ["info-evaluare"], orarmeu: ["info-orarmeu"]
+  evaluare: ["info-evaluare"], orarmeu: ["info-orarmeu"],
+  azi: ["info-azi"], orar: ["info-orar"], cereriform: ["info-cereriform"], pontaj: ["info-vechi"], administrare: ["info-vechi"],
+  structura: ["info-structura", "info-vechi"], altfel: ["info-altfel"], serviciu: ["info-serviciu"]
 };
 const dictionare = new Map(); // fișier → intrări
 let intrari = [];
@@ -25,7 +27,7 @@ async function incarcaDictionare() {
   for (const f of fisiere) {
     if (dictionare.has(f)) continue;
     dictionare.set(f, []);
-    try { const m = await import("./" + f + ".js?v=20261209v"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
+    try { const m = await import("./" + f + ".js?v=20261209w"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
   }
   intrari = fisiere.flatMap((f) => dictionare.get(f) || []);
   gen++;
@@ -37,9 +39,9 @@ const eliminaCifre = (t) => t.replace(/\s*\(\d+\)\s*$/, "");
 // Titlul ferestrei sau al cardului în care se află elementul
 function context(el) {
   const foaie = el.closest(".foaie");
-  if (foaie) { const t = foaie.querySelector("h2"); return t ? norm(t.textContent) : ""; }
-  const card = el.closest(".card, .bd-card");
-  if (card) { const t = card.querySelector("b, h2, h3"); return t ? norm(t.textContent) : ""; }
+  if (foaie) { const t = foaie.querySelector("h2"); return t ? textAntet(t) : ""; }
+  const card = el.closest(".cutie, .card, .bd-card");
+  if (card) { const t = card.querySelector("h2, h3, b"); return t ? textAntet(t) : ""; }
   return "";
 }
 
@@ -59,46 +61,64 @@ function gaseste(el) {
   return null;
 }
 
-const perechi = new Map(); // [„i”, butonul lui]
+// Un singur „i” pe secțiune (pagină, card sau fereastră): stă lângă titlul secțiunii, iar explicația listează butoanele de acolo.
 const vizibil = (el) => !!(el.offsetParent || getComputedStyle(el).position === "fixed") && el.getClientRects().length > 0;
+const SEC = ".foaie, .card, .bd-card, .cutie, section, article, fieldset";
+const ANTET = "h1, h2, h3";
+const textAntet = (t) => { const c = t.cloneNode(true); c.querySelectorAll(".info-i").forEach((x) => x.remove()); return norm(c.textContent); };
 
-// „i” nu intră niciodată în fluxul paginii (ca să nu strice aranjarea): stă deasupra, în dreapta butonului.
-// Butoanele late (de la 140 px) îl au înăuntru, în dreapta; cele mici îl au pe colțul de sus-dreapta.
-const lat = (el) => el.offsetWidth >= 140;
-function plaseaza(b, el) {
-  if (!el.isConnected) { b.remove(); perechi.delete(b); return; }
-  b.hidden = !vizibil(el);
-  if (b.hidden) return;
-  if (lat(el)) {
-    b.style.left = (el.offsetLeft + el.offsetWidth - 28) + "px";
-    b.style.top = (el.offsetTop + Math.max(4, (el.offsetHeight - 20) / 2)) + "px";
-  } else {
-    b.style.left = (el.offsetLeft + el.offsetWidth - 13) + "px";
-    b.style.top = (el.offsetTop - 7) + "px";
+// Titlul secțiunii în care se află butonul: cel mai apropiat strămoș-secțiune care are un titlu propriu
+function sectiuneaButonului(el, radacina) {
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const radacinaAcum = a === radacina;
+    if (!radacinaAcum && !a.matches(SEC)) continue;
+    for (const t of a.querySelectorAll(ANTET)) {
+      const parinte = t.parentElement ? t.parentElement.closest(SEC) : null;
+      if (radacinaAcum ? (parinte && radacina.contains(parinte)) : parinte !== a) continue;
+      return { sec: a, t };
+    }
+    if (radacinaAcum) break;
   }
+  return null;
 }
-function reposiționeaza() { perechi.forEach((el, b) => plaseaza(b, el)); }
 
 function adaugaInfo(radacina) {
   if (!radacina) return;
+  const grupuri = new Map(); // titlu → { elemente: Map(intrare → { texte }) }
   radacina.querySelectorAll(SELECTOR).forEach((el) => {
-    if (el.dataset.info === "ok" || el.dataset.info === String(gen) || el.closest(".info-pop") || el.classList.contains("info-i") || el.closest("[data-fara-info]")) return;
+    if (el.closest(".info-pop") || el.classList.contains("info-i") || el.closest("[data-fara-info]")) return;
     if (el.closest(".bl-nav, .nav-jos, .bara-laterala")) return; // meniul principal are descrierile pe pagina Acasă
     if (el.getAttribute("role") === "tab" && !el.classList.contains("ev-sect-t")) return; // filele mici doar schimbă vizualizarea
     if (!vizibil(el)) return;
     const g = gaseste(el);
-    el.dataset.info = g ? "ok" : String(gen);
     if (!g) { if (window.__infoLipsa) window.__infoLipsa.add(modulCurent() + " | " + g_text(el) + " @ " + (el.parentElement ? el.parentElement.className : "") + " / " + (el.closest(".foaie") ? "dialog:" + ((el.closest(".foaie").querySelector("h2") || {}).textContent || "") : (context(el) || "-"))); return; }
-    const [, ceFace, efect, o] = g.e;
-    const titlu = (o && o.titlu) || eliminaCifre(g.text);
-    if (lat(el)) el.classList.add("info-cu-i");
-    const b = h("button", { class: "info-i", type: "button", "aria-label": "Ce face: " + titlu, "aria-haspopup": "dialog", "aria-expanded": "false", title: "Ce face acest buton" }, h("span", { "aria-hidden": "true", text: "i" }));
-    b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); deschide(b, titlu, ceFace, efect); });
-    b.addEventListener("pointerdown", (ev) => ev.stopPropagation());
-    el.after(b);
-    perechi.set(b, el);
-    plaseaza(b, el);
+    const s = sectiuneaButonului(el, radacina);
+    if (!s) { if (window.__infoLipsa) window.__infoLipsa.add(modulCurent() + " | fără titlu: " + g.text); return; }
+    let grup = grupuri.get(s.t);
+    if (!grup) { grup = new Map(); grupuri.set(s.t, grup); }
+    const titlu = (g.e[3] && g.e[3].titlu) || eliminaCifre(g.text);
+    const cur = grup.get(g.e) || { e: g.e, texte: [] };
+    if (!cur.texte.includes(titlu)) cur.texte.push(titlu);
+    grup.set(g.e, cur);
   });
+  const pastrate = new Set();
+  grupuri.forEach((grup, t) => {
+    const elemente = [...grup.values()];
+    const sig = elemente.map((x) => x.texte.join("/")).join("|");
+    let b = t.querySelector(":scope > .info-i");
+    if (!b) {
+      b = h("button", { class: "info-i", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", title: "Ce fac butoanele de aici" }, h("span", { "aria-hidden": "true", text: "i" }));
+      b.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); deschide(b, b.__titlu, b.__elemente); });
+      b.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      t.append(b);
+    }
+    if (b.__sig !== sig) {
+      b.__sig = sig; b.__elemente = elemente; b.__titlu = textAntet(t) || "Explicații";
+      b.setAttribute("aria-label", "Ce fac butoanele din: " + b.__titlu);
+    }
+    pastrate.add(b);
+  });
+  radacina.querySelectorAll(".info-i").forEach((b) => { if (!pastrate.has(b)) b.remove(); });
 }
 const g_text = (el) => norm(el.getAttribute("aria-label") && !norm(el.textContent) ? el.getAttribute("aria-label") : el.textContent).slice(0, 80);
 
@@ -108,16 +128,18 @@ function inchide() {
   if (ancora) { ancora.setAttribute("aria-expanded", "false"); try { ancora.focus({ preventScroll: true }); } catch (_) { /* nimic */ } ancora = null; }
 }
 
-function deschide(b, titlu, ceFace, efect) {
+function deschide(b, titlu, elemente) {
   if (popup && ancora === b) { inchide(); return; }
   inchide();
   ancora = b; b.setAttribute("aria-expanded", "true");
   const paragrafe = (t) => String(t).split("\n").map((x) => h("p", { text: x }));
   const x = h("button", { class: "info-x", type: "button", "aria-label": "Închide explicația", onclick: (ev) => { ev.stopPropagation(); inchide(); } }, "×");
-  popup = h("div", { class: "info-pop", role: "dialog", "aria-label": "Explicație: " + titlu },
+  popup = h("div", { class: "info-pop", role: "dialog", "aria-label": "Explicații: " + titlu },
     h("div", { class: "info-cap" }, h("b", { text: titlu }), x),
-    h("div", { class: "info-sec" }, h("span", { class: "info-et", text: "Ce face" }), paragrafe(ceFace)),
-    efect ? h("div", { class: "info-sec" }, h("span", { class: "info-et", text: "Efect" }), paragrafe(efect)) : null);
+    elemente.map((it) => h("div", { class: "info-sec" },
+      h("span", { class: "info-et", text: it.texte.slice(0, 3).join(" / ") }),
+      paragrafe(it.e[1]),
+      it.e[2] ? h("p", { class: "info-ef" }, h("b", { text: "Efect: " }), it.e[2]) : null)));
   document.body.append(popup);
   pozitioneaza();
   x.focus({ preventScroll: true });
@@ -138,7 +160,7 @@ function pozitioneaza() {
 
 document.addEventListener("pointerdown", (ev) => { if (popup && !popup.contains(ev.target) && !(ancora && ancora.contains(ev.target))) inchide(); }, true);
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && popup) { ev.stopImmediatePropagation(); inchide(); } }, true);
-window.addEventListener("resize", () => { pozitioneaza(); reposiționeaza(); });
+window.addEventListener("resize", () => { pozitioneaza(); });
 window.addEventListener("scroll", (ev) => { if (popup && !popup.contains(ev.target) && window.innerWidth >= 640) inchide(); }, true);
 window.addEventListener("hashchange", () => { inchide(); incarcaDictionare().then(programeaza); });
 
@@ -148,8 +170,6 @@ function programeaza() {
     programat = false;
     adaugaInfo(document.getElementById("continut"));
     adaugaInfo(document.getElementById("fereastra-activa"));
-    reposiționeaza();
-    setTimeout(reposiționeaza, 300);
   });
 }
 
@@ -157,6 +177,5 @@ export async function porneste() {
   if (window.__infoPornit) return; window.__infoPornit = true;
   await incarcaDictionare();
   new MutationObserver(programeaza).observe(document.body, { childList: true, subtree: true });
-  if (window.ResizeObserver) new ResizeObserver(() => reposiționeaza()).observe(document.body);
   programeaza();
 }
