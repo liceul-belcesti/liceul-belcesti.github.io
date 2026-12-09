@@ -4,7 +4,7 @@
 //  - potrivire: text exact (fără diferență între litere mari/mici) sau expresie regulată, comparată cu textul butonului
 //  - unde: opțional, selector CSS al unui element-părinte în care trebuie să fie butonul (de exemplu „.ex-pregatire”)
 //  - in: opțional, se potrivește cu titlul ferestrei în care e butonul sau cu titlul cardului lui (pentru butoane cu același nume și efecte diferite)
-import { h } from "./core.js?v=20261209w";
+import { h } from "./core.js?v=20261209x";
 
 const MODULE_FISIERE = {
   evnat: ["info-examen"], bacalaureat: ["info-examen"],
@@ -27,7 +27,7 @@ async function incarcaDictionare() {
   for (const f of fisiere) {
     if (dictionare.has(f)) continue;
     dictionare.set(f, []);
-    try { const m = await import("./" + f + ".js?v=20261209w"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
+    try { const m = await import("./" + f + ".js?v=20261209x"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
   }
   intrari = fisiere.flatMap((f) => dictionare.get(f) || []);
   gen++;
@@ -125,6 +125,7 @@ const g_text = (el) => norm(el.getAttribute("aria-label") && !norm(el.textConten
 function inchide() {
   if (!popup) return;
   popup.remove(); popup = null;
+  document.querySelectorAll(".info-fundal").forEach((x) => x.remove());
   if (ancora) { ancora.setAttribute("aria-expanded", "false"); try { ancora.focus({ preventScroll: true }); } catch (_) { /* nimic */ } ancora = null; }
 }
 
@@ -135,12 +136,15 @@ function deschide(b, titlu, elemente) {
   const paragrafe = (t) => String(t).split("\n").map((x) => h("p", { text: x }));
   const x = h("button", { class: "info-x", type: "button", "aria-label": "Închide explicația", onclick: (ev) => { ev.stopPropagation(); inchide(); } }, "×");
   popup = h("div", { class: "info-pop", role: "dialog", "aria-label": "Explicații: " + titlu },
+    h("div", { class: "info-maner", "aria-hidden": "true" }),
     h("div", { class: "info-cap" }, h("b", { text: titlu }), x),
-    elemente.map((it) => h("div", { class: "info-sec" },
+    h("div", { class: "info-lista" }, elemente.map((it) => h("div", { class: "info-sec" },
       h("span", { class: "info-et", text: it.texte.slice(0, 3).join(" / ") }),
-      paragrafe(it.e[1]),
-      it.e[2] ? h("p", { class: "info-ef" }, h("b", { text: "Efect: " }), it.e[2]) : null)));
+      h("div", { class: "info-ce" }, paragrafe(it.e[1])),
+      it.e[2] ? h("p", { class: "info-ef" }, h("b", { text: "Efect: " }), it.e[2]) : null))));
+  if (window.innerWidth < 640) document.body.append(h("div", { class: "info-fundal" }));
   document.body.append(popup);
+  const lista = popup.querySelector(".info-lista"); if (lista) lista.scrollTop = 0;
   pozitioneaza();
   x.focus({ preventScroll: true });
 }

@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209w";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209w";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209w";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209w";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209w";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209w";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209w";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209x";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209x";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209x";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209x";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209x";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209x";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209x";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
