@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209i";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209i";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209i";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209i";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209i";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209i";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209i";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209j";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209j";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209j";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209j";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209j";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209j";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209j";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -139,23 +139,18 @@ const CSS_BORDEROU = "body{font-family:Arial,Helvetica,sans-serif;font-size:12px
 const antetBorderou = () => "<div class=\"cap\"><img src=\"" + esc(location.origin + "/logo-scoala.jpg") + "\" alt=\"\" style=\"height:56px\"><div><b>LICEUL TEHNOLOGIC „VICTOR MIHĂILESCU CRAIU” BELCEȘTI</b></div></div>";
 // Itemii cu nume ca „A1”, „C3” se adună pe literă (A, B, C…) în fiecare subiect, ca în baremul oficial.
 const literaItem = (it) => { const m = /^([A-Za-z])\d*$/.exec(String(it.nume || "")); return m ? m[1].toUpperCase() : null; };
-const grupItem = (itemi, it) => { const l = literaItem(it); return l ? itemi.filter((z) => z.subiect === it.subiect && literaItem(z) === l) : []; };
-const sfarsitGrup = (itemi, ix) => { const it = itemi[ix], z = itemi[ix + 1]; return !!literaItem(it) && grupItem(itemi, it).length > 1 && !(z && z.subiect === it.subiect && literaItem(z) === literaItem(it)); };
 // Borderoul pe lucrare: punctajul fiecărui item, totaluri pe subiecte, nota; evaluatorul semnează.
 function tiparesteBorderou(p, cod, itemi, intrari, nota, ev) {
   const oficiu = Number(p.barem && p.barem.oficiu) || 0;
   let total = oficiu, subiect = null, subTot = 0, subMax = 0, corp = "";
   const inchideSubiect = () => { if (subiect !== null) corp += "<tr class=\"tot\"><td colspan=\"3\">Total " + esc(subiect) + "</td><td class=\"n\">" + nrf(subTot) + " / " + nrf(subMax) + "</td></tr>"; };
-  const totGrup = {};
   itemi.forEach((it, ix) => {
     if (it.subiect !== subiect) { inchideSubiect(); subiect = it.subiect; subTot = 0; subMax = 0; corp += "<tr class=\"sj\"><td colspan=\"4\">" + esc(subiect) + "</td></tr>"; }
     { const lt = literaItem(it), pr = itemi[ix - 1]; if (lt && !(pr && pr.subiect === it.subiect && literaItem(pr) === lt)) corp += "<tr class=\"lt\"><td colspan=\"4\"><b>" + esc(lt) + "</b></td></tr>"; }
     const v = intrari[it.cheie];
     const pct = v === undefined ? 0 : it.tip === "grila" ? (String(v).toLowerCase() === it.raspuns ? it.puncte : 0) : Number(v);
     total += pct; subTot += pct; subMax += it.puncte;
-    const lg = literaItem(it); if (lg) { const k = it.subiect + "|" + lg; totGrup[k] = (totGrup[k] || 0) + pct; }
-    const cap = () => sfarsitGrup(itemi, ix) ? "<tr class=\"gr\"><td colspan=\"3\"><i>Total " + esc(lg) + "</i></td><td class=\"n\"><i>" + nrf(totGrup[it.subiect + "|" + lg]) + " / " + nrf(grupItem(itemi, it).reduce((a, z) => a + z.puncte, 0)) + "</i></td></tr>" : "";
-    corp += "<tr><td>Itemul " + esc(it.nume) + "</td><td class=\"n\">" + (it.tip === "grila" ? "grilă" : "rezolvare") + "</td><td class=\"n\">" + esc(it.tip === "grila" ? String(v === undefined ? "" : v).toUpperCase() : "") + "</td><td class=\"n\">" + nrf(pct) + " / " + nrf(it.puncte) + "</td></tr>" + cap();
+    corp += "<tr><td>Itemul " + esc(it.nume) + "</td><td class=\"n\">" + (it.tip === "grila" ? "grilă" : "rezolvare") + "</td><td class=\"n\">" + esc(it.tip === "grila" ? String(v === undefined ? "" : v).toUpperCase() : "") + "</td><td class=\"n\">" + nrf(pct) + " / " + nrf(it.puncte) + "</td></tr>";
   });
   inchideSubiect();
   corp += "<tr><td colspan=\"3\">Din oficiu</td><td class=\"n\">" + nrf(oficiu) + "</td></tr><tr class=\"tot\"><td colspan=\"3\">TOTAL PUNCTE</td><td class=\"n\">" + nrf(total) + "</td></tr><tr class=\"tot\"><td colspan=\"3\">NOTA</td><td class=\"n\">" + nz(nota) + "</td></tr>";
@@ -1199,15 +1194,10 @@ export async function randeazaExamen(zona, tip) {
       if (!blocat) seteazaInd("Salvare automată activă"); else seteazaInd("");
       const campuri = [];
       const randuri = [];
-      const totaluriLitere = [];
-      // Totalul pe literă (A, B, C…) se recalculează din ce scrie corectorul în câmpuri.
-      const valoareCamp = (c) => { const v = c.inp.value.trim().replace(",", "."); if (!v) return 0; return c.it.tip === "grila" ? (v.toLowerCase() === String(c.it.raspuns || "").toLowerCase() ? c.it.puncte : 0) : (Number(v) || 0); };
-      const actLitere = () => totaluriLitere.forEach((t) => { const s = campuri.filter((c) => t.membri.includes(c.it)).reduce((a, c) => a + valoareCamp(c), 0); t.el.textContent = "Total " + t.litera + ": " + nrf(s) + " / " + nrf(t.max); });
       let subiect = null;
       itemi.forEach((it, ix) => {
         if (it.subiect !== subiect) {
           subiect = it.subiect; randuri.push(h("p", { class: "bd-sj", text: subiect }));
-          if (itemi.some((z) => z.subiect === subiect && z.tip === "grila")) randuri.push(h("p", { class: "mic bd-ghid", text: "Grile: scrie litera aleasă de elev (A, B, C, D). Dacă elevul nu a răspuns, scrie N." }));
         }
         { const lt = literaItem(it), pr = itemi[ix - 1]; if (lt && !(pr && pr.subiect === it.subiect && literaItem(pr) === lt)) randuri.push(h("p", { class: "bd-litera", text: lt })); }
         const clasaIn = "bd-in" + (reverif.has(etichetaItem(it)) ? " bd-reverif" : "");
@@ -1253,15 +1243,8 @@ export async function randeazaExamen(zona, tip) {
         inp.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); treciMai(); } });
         inp.addEventListener("input", () => { inp.classList.remove("bd-lipsa"); clearTimeout(temporizator); temporizator = setTimeout(salveazaItem, 500); if (it.tip === "grila" && /^[a-fnA-FN]$/.test(inp.value)) treciMai(); });
         inp.addEventListener("change", salveazaItem);
-        inp.addEventListener("input", actLitere); inp.addEventListener("change", actLitere);
         randuri.push(h("div", { class: "bd-rand" }, h("label", { class: "bd-et" }, h("span", { text: it.nume }), h("span", { class: "mic", text: it.tip === "grila" ? "grilă" : "max " + nrf(it.puncte) }), inp), msgI));
-        if (sfarsitGrup(itemi, ix)) {
-          const membri = grupItem(itemi, it), el = h("p", { class: "mic bd-total-litera", "aria-live": "polite" });
-          totaluriLitere.push({ el, membri, litera: literaItem(it), max: membri.reduce((a, z) => a + z.puncte, 0) });
-          randuri.push(el);
-        }
       });
-      actLitere();
 
       const lipsesc = () => campuri.filter((c) => !c.inp.value.trim() || c.inp.classList.contains("bd-gresit"));
       const arataLipsa = (nume) => {
