@@ -548,6 +548,12 @@ a { color:var(--accent-text); }
 .ex-cod b{font-size:1.15em;letter-spacing:.05em}
 .ex-vizor{min-width:0}
 .ex-vizor-cap{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.ex-pdf-wrap{display:flex;flex-direction:column;gap:6px;height:70vh;min-height:0}
+.ex-pdf-zoom{display:flex;gap:8px;align-items:center}
+.ex-pdf-pagini{flex:1 1 auto;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#e3e7e8;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:8px}
+.ex-pdf-pag{display:block;height:auto;max-width:none;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.ex-lucru.ex-plin .ex-pdf-wrap{flex:1 1 auto;height:auto;padding:6px;background:#1f2326}
+.ex-lucru.ex-plin .ex-pdf-zoom .btn{background:#2f3a3d;color:#fff}
 .ex-pdf{width:100%;height:70vh;border:1px solid var(--linie,#d9dedf);border-radius:10px;background:#fff}
 @media (max-width:760px){.ex-doua{grid-template-columns:minmax(0,1fr)}.ex-coduri{max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))}.ex-pdf{height:60vh}.ex-act{margin-left:0}}
 

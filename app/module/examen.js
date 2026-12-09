@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209j";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209j";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209j";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209j";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209j";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209j";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209j";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209k";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209k";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209k";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209k";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209k";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209k";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209k";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -34,6 +34,60 @@ function incarcaPdfLib() {
     });
   }
   return promisiunePdf;
+}
+// ---------- PDF pe telefon: browserul de telefon arată în cadru doar prima pagină, deci paginile se desenează aici ----------
+let promisiunePdfJs = null;
+function incarcaPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!promisiunePdfJs) {
+    promisiunePdfJs = new Promise((ok, nu) => {
+      const baza = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+      const s = document.createElement("script");
+      s.src = baza + "pdf.min.js";
+      s.onload = async () => {
+        try {
+          const t = await (await fetch(baza + "pdf.worker.min.js")).text();
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([t], { type: "text/javascript" }));
+          ok(window.pdfjsLib);
+        } catch (e) { promisiunePdfJs = null; nu(e); }
+      };
+      s.onerror = () => { promisiunePdfJs = null; nu(new Error("PDF")); };
+      document.head.append(s);
+    });
+  }
+  return promisiunePdfJs;
+}
+const telefonTactil = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+// Arată un PDF: pe calculator în cadru, pe telefon toate paginile una sub alta, cu butoane de mărire.
+function vizorPdf(blob, url, titlu, hash) {
+  const cadru = () => h("iframe", { class: "ex-pdf", src: url + (hash || ""), title: titlu });
+  if (!telefonTactil()) return cadru();
+  const zona = h("div", { class: "ex-pdf-pagini", role: "document", "aria-label": titlu }, h("p", { class: "mic", text: "Se încarcă paginile…" }));
+  let zoom = 1;
+  const seteaza = (z) => { zoom = Math.max(1, Math.min(4, z)); zona.querySelectorAll("canvas").forEach((c) => { c.style.width = (zoom * 100) + "%"; }); };
+  const mai = h("button", { class: "btn neutru mic", type: "button", "aria-label": "Mărește", text: "+", onclick: () => seteaza(zoom + 0.5) });
+  const mic = h("button", { class: "btn neutru mic", type: "button", "aria-label": "Micșorează", text: "−", onclick: () => seteaza(zoom - 0.5) });
+  const el = h("div", { class: "ex-pdf-wrap" }, h("div", { class: "ex-pdf-zoom" }, mic, mai, h("a", { class: "btn neutru mic", href: url, target: "_blank", rel: "noopener", text: "Deschide separat" })), zona);
+  (async () => {
+    try {
+      const lib = await incarcaPdfJs();
+      const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+      zona.textContent = "";
+      const dpr = Math.min(window.devicePixelRatio || 2, 3);
+      const lat = Math.max(320, zona.clientWidth || window.innerWidth || 360);
+      for (let i = 1; i <= doc.numPages; i++) {
+        const pg = await doc.getPage(i);
+        const v1 = pg.getViewport({ scale: 1 });
+        const scara = Math.min((lat * dpr * 2) / v1.width, 3.5);
+        const v = pg.getViewport({ scale: scara });
+        const c = document.createElement("canvas");
+        c.width = Math.floor(v.width); c.height = Math.floor(v.height); c.style.width = (zoom * 100) + "%"; c.className = "ex-pdf-pag";
+        zona.append(c);
+        await pg.render({ canvasContext: c.getContext("2d"), viewport: v }).promise;
+      }
+    } catch (_) { el.replaceWith(cadru()); }
+  })();
+  return el;
 }
 // ---------- Excel (șablon și import): biblioteca se încarcă doar când e nevoie ----------
 let promisiuneXlsx = null;
@@ -704,9 +758,10 @@ export async function randeazaExamen(zona, tip) {
     try {
       const r = await fetch(adresaFisier(cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
       if (!r.ok) { eroare(null, await raspunsEroare(r)); return; }
-      const url = URL.createObjectURL(await r.blob());
+      const blobC = await r.blob();
+      const url = URL.createObjectURL(blobC);
       arataMesaj(msg, "");
-      fereastra(titluF, h("div", null, h("iframe", { class: "ex-pdf", src: url, title: titluF }),
+      fereastra(titluF, h("div", null, vizorPdf(blobC, url, titluF, ""),
         h("div", { class: "rand-btn" }, h("a", { class: "btn neutru mic", href: url, target: "_blank", rel: "noopener", text: "Deschide separat" }))));
     } catch (_) { eroare(null, "Lucrarea nu a putut fi încărcată. Verifică conexiunea."); }
   }
@@ -1153,9 +1208,10 @@ export async function randeazaExamen(zona, tip) {
         const r = await fetch(adresaFisier(x.cheie), { headers: { "Authorization": "Bearer " + (await jeton()) } });
         if (curent !== x.cod) return;
         if (!r.ok) { umple(vizor, h("p", { class: "ex-atentie", text: await raspunsEroare(r) })); return; }
-        urlVizor = URL.createObjectURL(await r.blob());
+        const blobL = await r.blob();
+        urlVizor = URL.createObjectURL(blobL);
         umple(vizor, capPlin(x, h("button", { class: "btn neutru mic", type: "button", onclick: () => marcheaza(x) }, "Scanare necorespunzătoare")),
-          h("iframe", { class: "ex-pdf", src: urlVizor + "#toolbar=0&navpanes=0&view=FitH", title: "Lucrarea " + x.cod }));
+          vizorPdf(blobL, urlVizor, "Lucrarea " + x.cod, "#toolbar=0&navpanes=0&view=FitH"));
       } catch (_) { umple(vizor, h("p", { class: "ex-atentie", text: "Lucrarea nu a putut fi încărcată. Verifică conexiunea." })); }
     };
     const marcheaza = (x) => {
