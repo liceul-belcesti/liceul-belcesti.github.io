@@ -938,3 +938,10 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .nc-rand.nou { border-left:4px solid var(--accent, #0e9aa0); font-weight:700; }
 .nc-meta { font-size:.8rem; font-weight:500; color:color-mix(in srgb, var(--text) 70%, transparent); }
 .nc-de-facut { font-weight:700; }
+
+.nc-linie { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:stretch; }
+.nc-linie > .nc-rand:only-child { grid-column:1 / -1; }
+.nc-sterge { border:1px solid var(--line); border-radius:12px; background:transparent; padding:0 12px; min-height:44px; font-weight:600; }
+.nc-sterge-toate { justify-self:start; }
+.ex-notif .ex-notif-act { grid-column:1 / -1; display:flex; gap:8px; flex-wrap:wrap; }
+.ex-sterge-toate { margin:0 0 6px; }

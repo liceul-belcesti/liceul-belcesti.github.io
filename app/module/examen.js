@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209n";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209n";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209n";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209n";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209n";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209n";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209n";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209o";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209o";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209o";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209o";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209o";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209o";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209o";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -312,15 +312,24 @@ export async function randeazaExamen(zona, tip) {
       redeschis_admin: ["lucrari", "Deschide lucrarea"], redeschis_nota: ["lucrari", "Deschide lucrarea"], cerere_respinsa: ["lucrari", "Deschide lucrările"], barem_aprobat: ["barem", "Deschide baremul"], barem_respins: ["barem", "Deschide baremul"] };
     const deschide = (n) => proba(n.proba_id, (DESTINATIE[n.tip] || [])[0]);
     // Notificările rămân în listă: cele noi la „Nevăzute”, restul la „Văzute”. La afișare se marchează ca văzute (la următoarea deschidere trec la „Văzute”).
+    const stergeNotif = async (l) => {
+      const { error } = await db.rpc("notificari_sterge", { p_elemente: l.map((n) => ({ sursa: "examen", id: n.id })) });
+      if (error) { arataMesaj(msg, "Notificările nu au putut fi șterse. Încearcă din nou.", "err"); return; }
+      actualizeazaNotificari(); lista();
+    };
     const randNotif = (n) => h("div", { class: "ex-notif" + (n.citit ? "" : " nou") },
       h("span", { text: n.mesaj }), h("span", { class: "mic", text: dataOra(n.creat_la) }),
-      h("button", { class: "btn neutru mic", type: "button", text: (DESTINATIE[n.tip] || [])[1] || "Deschide proba", onclick: () => deschide(n) }));
+      h("div", { class: "ex-notif-act" },
+        h("button", { class: "btn neutru mic", type: "button", text: (DESTINATIE[n.tip] || [])[1] || "Deschide proba", onclick: () => deschide(n) }),
+        n.citit ? h("button", { class: "btn neutru mic", type: "button", text: "Șterge", onclick: () => stergeNotif([n]) }) : null));
     const nevazute = notif.filter((n) => !n.citit), vazute = notif.filter((n) => n.citit);
     const cardNotif = notif.length ? h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Notificări" })),
       h("p", { class: "mic ex-notif-sect", text: "Nevăzute (" + nevazute.length + ")" }),
       nevazute.length ? nevazute.map(randNotif) : h("p", { class: "mic", text: "Nu ai notificări nevăzute." }),
       h("p", { class: "mic ex-notif-sect", text: "Văzute (" + vazute.length + ")" }),
+      vazute.length > 1 ? (() => { const b = h("button", { class: "btn neutru mic ex-sterge-toate", type: "button", text: "Șterge toate cele văzute" }); let gata = false;
+        b.onclick = () => { if (!gata) { gata = true; b.textContent = "Sigur? Apasă încă o dată pentru a șterge"; b.classList.add("pericol"); return; } stergeNotif(vazute.slice()); }; return b; })() : null,
       vazute.length ? vazute.map(randNotif) : h("p", { class: "mic", text: "Nicio notificare văzută încă." })) : null;
     if (nevazute.length) db.rpc("examen_notificari_citeste", { p_ids: nevazute.map((n) => n.id) }).then(() => actualizeazaNotificari());
     umple(corp, cardNotif, acte, !data || !data.length
