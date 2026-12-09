@@ -954,3 +954,10 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-tabst th.n, .ex-tabst td.n { text-align:center; }
 .ex-tabst thead th { background:color-mix(in srgb, var(--text) 8%, transparent); }
 .ex-stat-th { background:none; border:0; padding:0; font:inherit; font-weight:700; cursor:pointer; text-align:inherit; color:inherit; }
+.ex-tabst-filtre { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 10px; }
+.ex-tabst-filtre select { min-height:40px; border:1px solid var(--line); border-radius:10px; background:var(--card); padding:0 8px; max-width:100%; }
+.ex-tabst tr.ex-it-sj th { background:var(--text); color:var(--card); }
+.ex-tabst tr.ex-it-lt th, .ex-tabst tr.ex-it-lt td { background:color-mix(in srgb, var(--text) 6%, transparent); }
+.ex-tabst tr.ex-it-tot th, .ex-tabst tr.ex-it-tot td { background:color-mix(in srgb, var(--text) 14%, transparent); border-top:2px solid var(--text); }
+.ex-dest { display:flex; flex-wrap:wrap; gap:14px; margin:6px 0 10px; }
+.ex-dest label { display:flex; align-items:center; gap:6px; font-weight:600; }
