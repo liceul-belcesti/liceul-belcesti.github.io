@@ -137,7 +137,7 @@ async function incarcaNotificari() {
     areCereri ? db.rpc("cereri_decise_nevazute") : { data: 0 },
     areDoc ? db.rpc("registru_nevazute") : { data: 0 },
     gestUtil ? db.from("profiluri").select("id", { count: "exact", head: true }).eq("activ", false).eq("completat", true).is("sters_la", null) : { count: 0 },
-    m.includes("evnat") ? db.rpc("examen_notificari_necitite") : { data: 0 },
+    (m.includes("evnat") || m.includes("bacalaureat")) ? db.rpc("examen_notificari_necitite_pe_tip") : { data: null },
     areDoc ? db.rpc("adeverinte_necitite") : { data: 0 }
   ]);
   if (an.error || ci.error) return;
@@ -149,7 +149,7 @@ async function incarcaNotificari() {
   const cereri = deDecis + deRaspuns + decise;
   const documente = (dn.error || typeof dn.data !== "number" ? 0 : dn.data) + (ad.error || typeof ad.data !== "number" ? 0 : ad.data);
   const utilizatori = ut.error ? 0 : ut.count || 0;
-  const examen = ex.error || typeof ex.data !== "number" ? 0 : ex.data;
-  stare.notif = { anunturi, cereri, documente, utilizatori, examen, total: anunturi + cereri + documente + examen };
+  const examenEn = ex.error || !ex.data || typeof ex.data.en !== "number" ? 0 : ex.data.en, examenBac = ex.error || !ex.data || typeof ex.data.bac !== "number" ? 0 : ex.data.bac, examen = examenEn + examenBac;
+  stare.notif = { anunturi, cereri, documente, utilizatori, examen, examenEn, examenBac, total: anunturi + cereri + documente + examen };
   window.dispatchEvent(new CustomEvent("notificari"));
 }

@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209m";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209m";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209m";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209m";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209m";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209m";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209m";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209n";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209n";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209n";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209n";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209n";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209n";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209n";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -303,22 +303,26 @@ export async function randeazaExamen(zona, tip) {
     const conducere = (data || []).some((p) => p.conducere) || (vedeGest && await esteConducere());
     const acte = conducere ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: probaNoua }, svgIcon("plus", 18), "Probă nouă"),
       h("button", { class: "btn neutru", type: "button", onclick: () => fereastra("Instrucțiuni · administrator și director", instructiuniCorp("conducere")) }, "Instrucțiuni")) : null;
+    // Venit din clopoțel: se deschide direct proba și fila cu notificarea.
+    if (stare.deschideProba) { const t = stare.deschideProba; stare.deschideProba = null; if ((data || []).some((p) => p.id === t.id)) { proba(t.id, t.tab); return; } }
     const { data: nots } = await db.rpc("examen_notificari_mele");
     const notif = (nots || []).filter((n) => n.tip_proba === tip).slice(0, 20);
     // Fiecare notificare duce direct unde se rezolvă: fila, nu doar proba
     const DESTINATIE = { cerere_redeschidere: ["corectare", "Deschide cererea"], fara_consens: ["corectare", "Deschide lucrările"], cerere_barem: ["barem", "Deschide baremul"], nr_neidentificat: ["sala", "Deschide lucrările"],
       redeschis_admin: ["lucrari", "Deschide lucrarea"], redeschis_nota: ["lucrari", "Deschide lucrarea"], cerere_respinsa: ["lucrari", "Deschide lucrările"], barem_aprobat: ["barem", "Deschide baremul"], barem_respins: ["barem", "Deschide baremul"] };
-    const deschide = async (n) => {
-      if (!n.citit) { await db.rpc("examen_notificari_citeste", { p_ids: [n.id] }); actualizeazaNotificari(); }
-      proba(n.proba_id, (DESTINATIE[n.tip] || [])[0]);
-    };
-    const necitite = notif.filter((n) => !n.citit).length;
+    const deschide = (n) => proba(n.proba_id, (DESTINATIE[n.tip] || [])[0]);
+    // Notificările rămân în listă: cele noi la „Nevăzute”, restul la „Văzute”. La afișare se marchează ca văzute (la următoarea deschidere trec la „Văzute”).
+    const randNotif = (n) => h("div", { class: "ex-notif" + (n.citit ? "" : " nou") },
+      h("span", { text: n.mesaj }), h("span", { class: "mic", text: dataOra(n.creat_la) }),
+      h("button", { class: "btn neutru mic", type: "button", text: (DESTINATIE[n.tip] || [])[1] || "Deschide proba", onclick: () => deschide(n) }));
+    const nevazute = notif.filter((n) => !n.citit), vazute = notif.filter((n) => n.citit);
     const cardNotif = notif.length ? h("div", { class: "card bd-card" },
-      h("div", { class: "bd-cap" }, h("b", { text: "Notificări" + (necitite ? " (" + necitite + " noi)" : "") }),
-        necitite ? h("button", { class: "btn neutru mic", type: "button", text: "Marchează toate ca citite", onclick: async () => { await db.rpc("examen_notificari_citeste"); actualizeazaNotificari(); lista(); } }) : null),
-      notif.map((n) => h("div", { class: "ex-notif" + (n.citit ? "" : " nou") },
-        h("span", { text: n.mesaj }), h("span", { class: "mic", text: dataOra(n.creat_la) }),
-        h("button", { class: "btn neutru mic", type: "button", text: (DESTINATIE[n.tip] || [])[1] || "Deschide proba", onclick: () => deschide(n) })))) : null;
+      h("div", { class: "bd-cap" }, h("b", { text: "Notificări" })),
+      h("p", { class: "mic ex-notif-sect", text: "Nevăzute (" + nevazute.length + ")" }),
+      nevazute.length ? nevazute.map(randNotif) : h("p", { class: "mic", text: "Nu ai notificări nevăzute." }),
+      h("p", { class: "mic ex-notif-sect", text: "Văzute (" + vazute.length + ")" }),
+      vazute.length ? vazute.map(randNotif) : h("p", { class: "mic", text: "Nicio notificare văzută încă." })) : null;
+    if (nevazute.length) db.rpc("examen_notificari_citeste", { p_ids: nevazute.map((n) => n.id) }).then(() => actualizeazaNotificari());
     umple(corp, cardNotif, acte, !data || !data.length
       ? h("div", { class: "card" }, h("p", { text: conducere ? "Nu există încă nicio probă. Creează prima probă și alege evaluatorii și asistenții." : "Nu ești desemnat evaluator sau asistent la nicio probă." }))
       : h("div", { class: "ev-lista" }, data.map((p) => h("div", { class: "card ev-lucr" },

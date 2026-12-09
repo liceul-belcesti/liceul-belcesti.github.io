@@ -1,7 +1,7 @@
 // Grila orarului, blocul „Serviciu pe școală”, legenda și tipărirea (A4 pe lățime, alb-negru).
 // Folosit de „Orarul meu” și, mai târziu, de ecranul de orar al administratorului.
-import { h } from "./core.js?v=20261209m";
-import { hm, intervalOra, locSv, ordClasa } from "./orar-logic.js?v=20261209m";
+import { h } from "./core.js?v=20261209n";
+import { hm, intervalOra, locSv, ordClasa } from "./orar-logic.js?v=20261209n";
 
 const ZILE5 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri"];
 const nuanta = (c) => { let n = 0; for (const ch of String(c)) n = (n * 31 + ch.charCodeAt(0)) % 360; return n; };
