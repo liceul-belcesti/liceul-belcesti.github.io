@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209f";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209f";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209f";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209f";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209f";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209f";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209f";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209g";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209g";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209g";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209g";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209g";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209g";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209g";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -2035,25 +2035,32 @@ export async function randeazaExamen(zona, tip) {
   const FUNCTII = ["Președinte", "Vicepreședinte", "Membru", "Membru responsabil cu supravegherea audio-video", "Persoană de contact", "Secretar", "Asistent sală", "Asistent sală responsabil cu scanarea", "Asistent scanare"];
   const normFct = (t) => String(t || "").toLowerCase().replace(/\s*\((primul|al doilea)\)\s*$/, "").trim();
   // Bife pentru funcțiile din comisie; funcțiile pe care persoana le are deja nu se mai oferă.
-  function alegeFunctii(avute) {
+  function alegeFunctii(avute, sali) {
     const aveam = new Set((avute || []).map(normFct));
     const alese = new Set();
+    // „Asistent scanare” are efect real: persoana devine scannerul unei săli, deci se alege sala.
+    const selSala = h("select", { "aria-label": "Sala în care scanează" }, h("option", { value: "", text: "— alege sala —" }), (sali || []).map((z) => h("option", { value: z.id, text: z.nume })));
+    const campSala = h("div", { class: "ex-scan-sala", style: "display:none" }, h("p", { class: "mic", text: (sali || []).length ? "Sala în care scanează lucrările. Încarcă doar lucrările acestei săli; dacă nu e asistent în ea, este adăugat." : "Adaugă întâi sălile probei (fila Săli), apoi alege sala scannerului." }), selSala);
+    const arataSala = () => { campSala.style.display = [...alese].some((x) => normFct(x) === "asistent scanare") ? "" : "none"; };
     const rest = FUNCTII.filter((x) => !aveam.has(normFct(x)));
     const altele = h("input", { type: "text", maxLength: 60, placeholder: "Altă funcție (opțional)", "aria-label": "Altă funcție" });
     const el = h("div", null, h("div", { class: "ex-asist ex-functii" }, rest.map((x) => {
       const c = h("input", { type: "checkbox" });
-      c.addEventListener("change", () => { if (c.checked) alese.add(x); else alese.delete(x); });
+      c.addEventListener("change", () => { if (c.checked) alese.add(x); else alese.delete(x); arataSala(); });
       return h("label", { class: "ex-asist-r" }, c, h("span", { text: x }));
-    })), altele);
-    return { el, alese: () => { const v = [...alese]; const a = altele.value.trim(); if (a && !aveam.has(normFct(a)) && !v.some((y) => normFct(y) === normFct(a))) v.push(a); return v; } };
+    })), campSala, altele);
+    return { el, sala: () => selSala.value, alese: () => { const v = [...alese]; const a = altele.value.trim(); if (a && !aveam.has(normFct(a)) && !v.some((y) => normFct(y) === normFct(a))) v.push(a); return v; } };
   }
   async function tabComisia(p, zonaTab) {
     umple(zonaTab, h("p", { class: "mic", text: "Se încarcă…" }));
     const { data, error } = await db.rpc("examen_comisie_lista", { p_proba: p.id });
     if (error) { umple(zonaTab); eroare(error, "Comisia nu a putut fi încărcată."); return; }
     const membri = (data || []).map((m) => m.sursa === "asistent" ? Object.assign({}, m, { functie: "Asistent sală" }) : m);
-    let angajati = [];
-    if (p.conducere) { const { data: an } = await db.rpc("examen_angajati_lista"); angajati = (an || []).slice().sort((a, b) => ro(a.nume, b.nume)); }
+    let angajati = [], sali = [];
+    if (p.conducere) {
+      const { data: an } = await db.rpc("examen_angajati_lista"); angajati = (an || []).slice().sort((a, b) => ro(a.nume, b.nume));
+      const { data: st } = await db.rpc("examen_scanare_setari", { p_proba: p.id }); sali = (st && st.sali) || [];
+    }
     const reincarca = (t) => { proba(p.id, "comisia"); if (t) setTimeout(() => mesajOk(t), 50); };
     const deschideDecizia = async () => {
       arataMesaj(msg, "Se deschide decizia…", "ok");
@@ -2093,22 +2100,25 @@ export async function randeazaExamen(zona, tip) {
       p.decizie_cheie ? h("div", { class: "rand-btn" }, h("button", { class: "btn mic", type: "button", text: "Deschide decizia", onclick: deschideDecizia })) : null,
       p.conducere ? h("div", null, erD, camp("Fișier PDF", fis), h("div", { class: "rand-btn" }, incarcaD, scoateD)) : null);
     // Adaugă una sau mai multe funcții unei persoane (câte un rând în comisie pentru fiecare funcție).
-    const adaugaFunctii = async (angajat, lista, er) => {
+    const adaugaFunctii = async (angajat, lista, er, sala) => {
+      if (lista.some((x) => normFct(x) === "asistent scanare") && !sala) { arataMesaj(er, "Alege sala în care scanează."); return false; }
       for (const fn of lista) {
-        const { error: e4 } = await db.rpc("examen_comisie_adauga", { p_proba: p.id, p_angajat: angajat, p_functie: fn });
+        const scanner = normFct(fn) === "asistent scanare";
+        const { error: e4 } = scanner ? await db.rpc("examen_comisie_scanner_adauga", { p_proba: p.id, p_angajat: angajat, p_sala: sala })
+          : await db.rpc("examen_comisie_adauga", { p_proba: p.id, p_angajat: angajat, p_functie: fn });
         if (e4) { arataMesaj(er, "„" + fn + "”: " + (e4.message || "nu s-a putut adăuga.")); return false; }
       }
       return true;
     };
     const fereastraFunctie = (g) => {
-      const alegere = alegeFunctii(g.functii.map((m) => m.functie));
+      const alegere = alegeFunctii(g.functii.map((m) => m.functie), sali);
       const er = mesaj("", "");
       const ok = h("button", { class: "btn", type: "button", text: "Adaugă" });
       ok.addEventListener("click", async () => {
         const v = alegere.alese();
         if (!v.length) { arataMesaj(er, "Bifează cel puțin o funcție."); return; }
         ok.disabled = true;
-        const bine = await adaugaFunctii(g.angajat_id, v, er);
+        const bine = await adaugaFunctii(g.angajat_id, v, er, alegere.sala());
         ok.disabled = false;
         if (!bine) return;
         inchideFereastra(); reincarca(v.length === 1 ? "Funcția a fost adăugată." : "Funcțiile au fost adăugate.");
@@ -2117,7 +2127,8 @@ export async function randeazaExamen(zona, tip) {
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     };
     const scoateFunctia = async (g, m) => {
-      if (!(await confirma("Scoți funcția?", g.nume + " nu mai are funcția „" + m.functie + "” în această probă și nu va mai primi adeverința pentru ea.", "Scoate", true))) return;
+      const esteScan = normFct(m.functie) === "asistent scanare";
+      if (!(await confirma("Scoți funcția?", g.nume + " nu mai are funcția „" + m.functie + "” în această probă și nu va mai primi adeverința pentru ea." + (esteScan ? " Nu va mai putea încărca lucrări." : ""), "Scoate", true))) return;
       const { error: e3 } = await db.rpc("examen_comisie_scoate", { p_id: m.id });
       if (e3) { eroare(e3, "Nu s-a putut scoate funcția."); return; }
       reincarca("Funcția a fost scoasă.");
@@ -2176,7 +2187,7 @@ export async function randeazaExamen(zona, tip) {
     let cardAdauga = null;
     if (p.conducere) {
       const per = h("select", { "aria-label": "Persoana" }, h("option", { value: "", text: "— alege persoana —" }), angajati.map((a) => h("option", { value: a.id, text: a.nume })));
-      const alegereNoua = alegeFunctii([]);
+      const alegereNoua = alegeFunctii([], sali);
       const erA = mesaj("", "");
       const adauga = h("button", { class: "btn", type: "button", text: "Adaugă în comisie" });
       adauga.addEventListener("click", async () => {
@@ -2184,7 +2195,7 @@ export async function randeazaExamen(zona, tip) {
         const v = alegereNoua.alese();
         if (!v.length) { arataMesaj(erA, "Bifează cel puțin o funcție."); return; }
         adauga.disabled = true;
-        const bine = await adaugaFunctii(per.value, v, erA);
+        const bine = await adaugaFunctii(per.value, v, erA, alegereNoua.sala());
         adauga.disabled = false;
         if (!bine) { if (v.length > 1) reincarca(); return; }
         reincarca("Membrul a fost adăugat.");
