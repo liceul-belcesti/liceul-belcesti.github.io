@@ -1,0 +1,25 @@
+// Evaluare (teste ale profesorilor, cu secretizare) – explicațiile butoanelor.
+export default [
+  ["Lucrare nouă", "Creează o lucrare nouă (test, teză) pentru clasa aleasă, pornind de la un șablon de barem.", "Lucrarea apare în lista clasei; urmează baremul și codurile de secretizare."],
+  ["Creează lucrarea", "Salvează lucrarea nouă cu titlul, data și șablonul ales.", "Lucrarea apare în listă, gata de completat baremul."],
+  ["Elevii clasei", "Deschide lista elevilor clasei: îi adaugi, îi modifici sau îi scoți.", "Lista se folosește la generarea codurilor de secretizare."],
+  ["Adaugă elevii clasei", "Deschide lista elevilor clasei ca să-i adaugi.", "Doar deschizi pagina; elevii se adaugă acolo."],
+  ["Deschide", "Deschide lucrarea: baremul și codurile ei.", "Doar o deschizi; nu se schimbă nimic.", { unde: ".ev-lucr-b" }],
+  ["Șterge", "Șterge lucrarea cu tot cu barem și coduri.", "Lucrarea dispare definitiv. Se cere confirmare.", { unde: ".ev-lucr-b" }],
+  ["Adaugă", "Adaugă în clasă elevul al cărui nume l-ai scris.", "Elevul apare în lista clasei.", { unde: ".ev-adauga-r" }],
+  ["Lipește lista din Excel", "Deschide un câmp în care lipești o listă de nume copiată din Excel.", "Elevii recunoscuți se adaugă în clasă, după ce vezi rezumatul."],
+  ["Adaugă elevii", "Adaugă în clasă elevii recunoscuți din lista lipită.", "Elevii apar în lista clasei."],
+  ["Modifică", "Schimbă numele elevului.", "Numele se actualizează în listă.", { unde: ".ev-elev" }],
+  ["Șterge", "Scoate elevul din lista clasei.", "Elevul dispare din listă. Se cere confirmare.", { unde: ".ev-elev" }],
+  ["Salvează", "Salvează numele modificat.", "Numele se actualizează în listă.", { in: /Modifică numele/ }],
+  [/^Șterge subiectul$/, "Șterge subiectul din barem, cu toți itemii lui.", "Punctajul total se recalculează. Se cere confirmare."],
+  [/^Șterge itemul/, "Scoate itemul din subiect.", "Punctajul subiectului și totalul se recalculează."],
+  ["Item", "Adaugă un item nou la subiect, copiind punctajul și tipul ultimului.", "Punctajul subiectului și totalul se recalculează."],
+  ["Subiect nou", "Adaugă un subiect nou în barem, cu un prim item.", "Se recalculează totalul punctajului."],
+  ["Salvează baremul", "Salvează subiectele, itemii și punctajele.", "Baremul rămâne salvat pentru lucrare."],
+  [/^Generează codurile pentru/, "Atribuie fiecărui elev prezent un cod aleator de 4 cifre.", "Elevii bifați absenți nu primesc cod. Codurile se pot genera din nou până se sigilează tabelul."],
+  ["Generează din nou", "Șterge codurile de acum și le generează altele.", "Dacă ai tipărit deja etichetele, trebuie să le tipărești din nou. Se cere confirmare."],
+  ["Tipărește tabelul cod–nume", "Tipărește tabelul de corespondență între coduri și nume.", "Document confidențial; se păstrează separat de lucrări."],
+  ["Sigilează tabelul", "Sigilează tabelul cod–nume.", "Numele elevilor nu se mai văd în platformă, iar codurile nu se mai pot genera din nou. Se poate anula doar prin decodificare."],
+  ["Tipărește etichetele", "Tipărește etichetele cu codurile, câte una, două sau trei pe cod, după alegerea ta.", "Se deschide fereastra de tipărire."]
+];

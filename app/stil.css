@@ -975,3 +975,20 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 /* Repartizarea pe evaluatori (grup) */
 .ex-grup-rand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 0; border-top: 1px solid var(--linie, #e3e6ea); }
 .ex-grup-rand:first-of-type { border-top: 0; }
+
+/* Butonul „i” cu explicații */
+.info-i { position:absolute; z-index:2; display:inline-flex; align-items:center; justify-content:center; flex:none; width:20px; height:20px; min-width:20px; min-height:20px; padding:0; margin:0; border-radius:50%; border:1.5px solid var(--accent-text); background:transparent; color:var(--accent-text); font:italic 700 12px/1 Georgia,"Times New Roman",serif; cursor:pointer; vertical-align:middle; box-shadow:none; }
+.info-i[hidden] { display:none; }
+.info-cu-i { padding-right:36px !important; }
+.info-i { background:var(--card); }
+.info-i:hover, .info-i[aria-expanded="true"] { background:var(--accent-soft); }
+.info-i:focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+.info-pop { position:fixed; z-index:10000; width:min(340px, calc(100vw - 20px)); max-height:min(70vh, 420px); overflow:auto; padding:14px 16px 16px; background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); font-size:.92rem; line-height:1.45; }
+.info-pop.info-jos { left:0; right:0; bottom:0; top:auto; width:auto; max-width:none; max-height:75vh; border-radius:22px 22px 0 0; padding:16px 18px calc(18px + env(safe-area-inset-bottom)); }
+.info-cap { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.info-cap b { font-size:1rem; overflow-wrap:anywhere; }
+.info-x { flex:none; width:30px; height:30px; padding:0; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--text); font-size:20px; line-height:1; cursor:pointer; }
+.info-x:hover { background:var(--accent-soft); }
+.info-sec { margin-top:8px; }
+.info-sec p { margin:2px 0 0; }
+.info-et { display:block; font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--accent-text); }
