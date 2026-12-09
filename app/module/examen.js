@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209e";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209e";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209e";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209e";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209e";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209e";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209e";
+import { db, h, umple, azi, fmtData, poate, actualizeazaNotificari } from "../core.js?v=20261209f";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209f";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209f";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209f";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209f";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209f";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209f";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -69,6 +69,7 @@ const functiiAlese = {}; // funcția aleasă de utilizator pe probă (administra
 const SECTIUNI = [["organizare", "Organizare", "setari"], ["desfasurare", "Desfășurare", "calendar"], ["evaluare", "Evaluare", "bifa"], ["rezultate", "Rezultate", "stea"]]; // secțiunile probei, în ordine cronologică
 // ---------- Import barem din fișier (PDF, Word, Excel): extragerea textului în browser, structura o face asistentul AI de pe server ----------
 const MAX_IMPORT_MB = 10;
+const dolari = (x) => Number(x || 0).toFixed(2).replace(".", ",") + " $";
 async function bytesInflate(octeti) {
   const fl = new Blob([octeti]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(fl).arrayBuffer());
@@ -295,12 +296,21 @@ export async function randeazaExamen(zona, tip) {
     const acte = conducere ? h("div", { class: "rand-btn" }, h("button", { class: "btn", type: "button", onclick: probaNoua }, svgIcon("plus", 18), "Probă nouă"),
       h("button", { class: "btn neutru", type: "button", onclick: () => fereastra("Instrucțiuni · administrator și director", instructiuniCorp("conducere")) }, "Instrucțiuni")) : null;
     const { data: nots } = await db.rpc("examen_notificari_mele");
-    const notif = (nots || []).filter((n) => n.tip_proba === tip).slice(0, 12);
-    const cardNotif = notif.length ? h("div", { class: "card bd-card" }, h("b", { text: "Notificări" }),
+    const notif = (nots || []).filter((n) => n.tip_proba === tip).slice(0, 20);
+    // Fiecare notificare duce direct unde se rezolvă: fila, nu doar proba
+    const DESTINATIE = { cerere_redeschidere: ["corectare", "Deschide cererea"], fara_consens: ["corectare", "Deschide lucrările"], cerere_barem: ["barem", "Deschide baremul"], nr_neidentificat: ["sala", "Deschide lucrările"],
+      redeschis_admin: ["lucrari", "Deschide lucrarea"], redeschis_nota: ["lucrari", "Deschide lucrarea"], cerere_respinsa: ["lucrari", "Deschide lucrările"], barem_aprobat: ["barem", "Deschide baremul"], barem_respins: ["barem", "Deschide baremul"] };
+    const deschide = async (n) => {
+      if (!n.citit) { await db.rpc("examen_notificari_citeste", { p_ids: [n.id] }); actualizeazaNotificari(); }
+      proba(n.proba_id, (DESTINATIE[n.tip] || [])[0]);
+    };
+    const necitite = notif.filter((n) => !n.citit).length;
+    const cardNotif = notif.length ? h("div", { class: "card bd-card" },
+      h("div", { class: "bd-cap" }, h("b", { text: "Notificări" + (necitite ? " (" + necitite + " noi)" : "") }),
+        necitite ? h("button", { class: "btn neutru mic", type: "button", text: "Marchează toate ca citite", onclick: async () => { await db.rpc("examen_notificari_citeste"); actualizeazaNotificari(); lista(); } }) : null),
       notif.map((n) => h("div", { class: "ex-notif" + (n.citit ? "" : " nou") },
         h("span", { text: n.mesaj }), h("span", { class: "mic", text: dataOra(n.creat_la) }),
-        h("button", { class: "btn neutru mic", type: "button", text: "Deschide proba", onclick: () => proba(n.proba_id) })))) : null;
-    if (notif.some((n) => !n.citit)) db.rpc("examen_notificari_citeste").then(() => actualizeazaNotificari());
+        h("button", { class: "btn neutru mic", type: "button", text: (DESTINATIE[n.tip] || [])[1] || "Deschide proba", onclick: () => deschide(n) })))) : null;
     umple(corp, cardNotif, acte, !data || !data.length
       ? h("div", { class: "card" }, h("p", { text: conducere ? "Nu există încă nicio probă. Creează prima probă și alege evaluatorii și asistenții." : "Nu ești desemnat evaluator sau asistent la nicio probă." }))
       : h("div", { class: "ev-lista" }, data.map((p) => h("div", { class: "card ev-lucr" },
@@ -876,11 +886,11 @@ export async function randeazaExamen(zona, tip) {
         btnI.disabled = true; arataMesaj(erI, "Se citește fișierul… poate dura până la două minute.", "ok");
         try {
           const corp = await continutImport(f);
-          const { data: rez, error: eI } = await db.functions.invoke("barem-importa", { body: Object.assign({ tip, disciplina: p.disciplina, clasa: p.clasa }, corp) });
+          const { data: rez, error: eI } = await db.functions.invoke("barem-importa", { body: Object.assign({ tip, disciplina: p.disciplina, clasa: p.clasa, proba: p.id }, corp) });
           let mesajE = rez && rez.eroare;
           if (eI && !mesajE) { try { const j = eI.context && eI.context.json ? await eI.context.json() : null; mesajE = j && j.eroare; } catch (_) { /* fără detalii */ } }
           if (eI || !rez || !rez.barem) { btnI.disabled = false; arataMesaj(erI, mesajE || "Importul nu a reușit. Încearcă din nou."); return; }
-          p._baremImportat = { barem: rez.barem, total: rez.total, observatii: rez.observatii || [], fisier: f.name };
+          p._baremImportat = { barem: rez.barem, total: rez.total, observatii: rez.observatii || [], fisier: f.name, cost: rez.cost_usd };
           tabBarem(p, zonaTab);
         } catch (e2) { btnI.disabled = false; arataMesaj(erI, (e2 && e2.message) || "Fișierul nu a putut fi citit."); }
       });
@@ -888,8 +898,38 @@ export async function randeazaExamen(zona, tip) {
         h("p", { class: "mic", text: "Alegi baremul (PDF, Word sau Excel) și asistentul AI îl transformă în structura de mai jos: subiecte, itemi, puncte, tip și răspunsurile la grile. Tu verifici și corectezi, apoi salvezi." }),
         fisI, h("div", { class: "rand-btn" }, btnI));
     }
+    // Creditul asistentului AI (estimare după consumul înregistrat de platformă), doar administratorul
+    let cardCredit = null;
+    if (liber && poate("administrator")) {
+      const { data: cs } = await db.rpc("ai_credit_stare");
+      if (cs) {
+        const putin = cs.incarcat > 0 && cs.ramas < cs.prag;
+        const adauga = () => {
+          const suma = h("input", { type: "number", min: 0.5, max: 1000, step: 0.5, inputMode: "decimal", placeholder: "De exemplu 5", "aria-label": "Suma încărcată, în dolari" });
+          const er = mesaj("", "");
+          const ok = h("button", { class: "btn", type: "button", text: "Adaugă" });
+          ok.addEventListener("click", async () => {
+            const v = Number(String(suma.value).replace(",", "."));
+            if (!(v > 0)) { arataMesaj(er, "Scrie suma încărcată, în dolari."); return; }
+            ok.disabled = true;
+            const { error: e } = await db.rpc("ai_credit_adauga", { p_suma: v });
+            if (e) { ok.disabled = false; arataMesaj(er, e.message || "Suma nu a putut fi adăugată."); return; }
+            inchideFereastra(); reincarca("Creditul a fost actualizat.");
+          });
+          fereastra("Am încărcat credit", h("div", null, er, h("p", { class: "mic", text: "Scrie suma pe care ai încărcat-o acum la platform.claude.com, Billing, în dolari. Se adaugă la ce ai încărcat până acum." }), camp("Suma încărcată (dolari)", suma),
+            h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+        };
+        cardCredit = h("div", { class: "card ex-form" }, h("b", { text: "Credit pentru asistentul AI" }),
+          cs.incarcat > 0
+            ? h("p", { text: "Rămas (estimat): " + dolari(cs.ramas) + " · consumat " + dolari(cs.consumat) + " din " + dolari(cs.incarcat) + " încărcați · " + cs.importuri + (cs.importuri === 1 ? " import" : " importuri") })
+            : h("p", { text: "Consumat până acum: " + dolari(cs.consumat) + " (" + cs.importuri + (cs.importuri === 1 ? " import" : " importuri") + "). Apasă „Am încărcat credit” și scrie suma, ca să calculez creditul rămas." }),
+          putin ? h("p", { class: "cr-nota", text: "Creditul e aproape terminat. Încarcă credit la platform.claude.com, Billing, apoi apasă „Am încărcat credit”." }) : null,
+          h("p", { class: "mic", text: "Estimare după consumul înregistrat de platformă; soldul exact îl vezi la platform.claude.com, Billing." }),
+          h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Am încărcat credit", onclick: adauga })));
+      }
+    }
     const notaImport = importat ? h("div", { class: "card ex-form" }, h("b", { text: "Structură importată din „" + importat.fisier + "” (nesalvată)" }),
-      h("p", { class: "mic", text: "Total " + String(importat.total).replace(".", ",") + " puncte. Verifică fiecare subiect, item și punctaj cu baremul original, completează ce lipsește, apoi apasă „Salvează baremul”." }),
+      h("p", { class: "mic", text: "Total " + String(importat.total).replace(".", ",") + " puncte." + (importat.cost ? " Importul a costat aproximativ " + dolari(importat.cost) + "." : "") + " Verifică fiecare subiect, item și punctaj cu baremul original, completează ce lipsește, apoi apasă „Salvează baremul”." }),
       (importat.observatii || []).length ? h("ul", { class: "mic" }, importat.observatii.map((x) => h("li", { text: x }))) : null,
       h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Renunță la import", onclick: () => { delete p._baremImportat; tabBarem(p, zonaTab); } }))) : null;
 
@@ -953,7 +993,7 @@ export async function randeazaExamen(zona, tip) {
       if (lipsa) arataMesaj(msg, "Baremul a fost salvat, dar la " + lipsa + (lipsa === 1 ? " grilă" : " grile") + " lipsește răspunsul corect. Fără el nu se poate salva nota.");
       else mesajOk("Baremul a fost salvat.");
     });
-    umple(zonaTab, cardCereri, cardImport, notaImport, aprobata ? h("p", { class: "cr-nota", text: "Administratorul ți-a aprobat modificarea baremului. Aprobarea se folosește o singură dată: după ce salvezi, baremul se blochează din nou." }) : null,
+    umple(zonaTab, cardCereri, cardImport, cardCredit, notaImport, aprobata ? h("p", { class: "cr-nota", text: "Administratorul ți-a aprobat modificarea baremului. Aprobarea se folosește o singură dată: după ce salvezi, baremul se blochează din nou." }) : null,
       h("p", { class: "cr-nota", text: "Structura urmează modelul oficial. Verific-o cu baremul primit pentru această probă și completează răspunsul corect (a, b, c, d) la fiecare item de tip grilă; fără el nota nu se poate calcula. Dacă modifici baremul după ce s-au salvat note, redeschide și salvează din nou notele afectate." }),
       zona, total, h("div", { class: "rand-btn" }, salv));
   }
@@ -1352,10 +1392,31 @@ export async function randeazaExamen(zona, tip) {
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     };
     const admin = poate("administrator");
+    const { data: cereriLista } = await db.rpc("examen_cereri_redeschidere_lista", { p_proba: p.id });
     const fc = l.filter((x) => x.fara_consens), cer = l.filter((x) => x.cereri && x.cereri.length);
     // Fiecare lucrare încărcată: cine o corectează (ambii evaluatori ai probei), stadiul fiecăruia și stadiul general.
     const unu = !p.evaluator2;
     const nume1 = p.evaluator || (unu ? "Evaluator" : "Primul evaluator"), nume2 = p.evaluator2 || "Al doilea evaluator";
+    const respinge = (r) => {
+      const motiv = h("input", { type: "text", maxLength: 200, placeholder: "De exemplu: punctajul este corect" });
+      const er = mesaj("", "");
+      const ok = h("button", { class: "btn", type: "button", text: "Respinge cererea" });
+      ok.addEventListener("click", async () => {
+        ok.disabled = true;
+        const { error: e2 } = await db.rpc("examen_cerere_respinge", { p_proba: p.id, p_cod: r.cod, p_evaluator: r.evaluator, p_motiv: motiv.value });
+        if (e2) { ok.disabled = false; arataMesaj(er, e2.message || "Cererea nu a putut fi respinsă."); return; }
+        inchideFereastra(); emailExamen(); actualizeazaNotificari(); tabCorectare(p, zonaTab);
+      });
+      fereastra("Respingi cererea pentru lucrarea " + (r.nr_lucrare || r.cod) + "?", h("div", null, er,
+        h("p", { class: "mic", text: "Lucrarea rămâne trimisă. Evaluatorul primește o notificare, pe e-mail și în aplicație." }), camp("Motiv (opțional)", motiv),
+        h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+    };
+    const cardCereri = (cereriLista || []).length ? h("div", { class: "card bd-card ex-cereri" }, h("b", { text: "Cereri de redeschidere (" + cereriLista.length + ")" }),
+      cereriLista.map((r) => h("div", { class: "ex-cerere" },
+        h("span", { text: "Lucrarea nr. " + r.nr_lucrare + " (cod " + r.cod + "): " + (r.evaluator === 1 ? nume1 : nume2) + " cere să o poată modifica." + (r.motiv ? " Motiv: " + r.motiv : "") }),
+        h("span", { class: "mic", text: dataOra(r.creat_la) }),
+        admin ? h("span", { class: "ex-butoane" }, h("button", { class: "btn mic", type: "button", text: "Redeschide lucrarea", onclick: () => redeschide({ cod: r.cod, nr_lucrare: r.nr_lucrare }, r.evaluator) }), h("button", { class: "btn neutru mic", type: "button", text: "Respinge", onclick: () => respinge(r) }))
+          : h("span", { class: "mic", text: "Doar administratorul poate decide." })))) : null;
     const stadiu = (x) => {
       if (x.nota_finala !== null) return { k: "final", t: "Notă finală " + nz(x.nota_finala) + (x.acceptata ? " (media acceptată)" : "") };
       if (unu) return x.stare1 === "neinceput" ? { k: "gol", t: "Neîncepută" } : { k: "curs", t: "În corectare" };
@@ -1403,11 +1464,10 @@ export async function randeazaExamen(zona, tip) {
             h("button", { class: "btn neutru mic", type: "button", disabled: !ok, onclick: () => borderouMinister(p, n, "excel") }, "Exportă Excel"),
             ok ? null : h("span", { class: "mic ex-bm-nota", text: "După ce trimite toate lucrările (acum " + gata + " din " + l.length + ")." })];
         })())));
-    umple(zonaTab, h("div", { class: "card bd-card" },
+    umple(zonaTab, cardCereri, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Progresul corectării" }), h("button", { class: "btn neutru mic", type: "button", text: "Reîmprospătează", onclick: () => tabCorectare(p, zonaTab) })),
       h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), unu ? null : stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), stat(fin + " / " + l.length, "cu notă finală")),
       fc.length ? h("p", { class: "bd-stare alt", text: fc.length + (fc.length === 1 ? " lucrare nu are" : " lucrări nu au") + " consens între evaluatori. Poți redeschide lucrarea pentru un evaluator" + (admin ? "" : " (doar administratorul)") + " sau, la diferență de punctaj, poți accepta media." }) : null,
-      cer.length ? h("p", { class: "bd-stare", text: cer.length + (cer.length === 1 ? " cerere" : " cereri") + " de redeschidere așteaptă răspunsul administratorului." }) : null,
       rean.length ? h("p", { class: "bd-stare alt", text: rean.length + (rean.length === 1 ? " lucrare are" : " lucrări au") + " diferența peste limită și așteaptă reanalizarea." }) : null,
       bordMin,
       !l.length ? h("p", { class: "mic", text: "Nu a fost încărcată încă nicio lucrare." }) : cadru));

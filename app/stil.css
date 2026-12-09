@@ -917,3 +917,4 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 
 .ev-elev-cl { flex:1 1 0; min-width:56px; text-align:center; color:var(--muted); font-weight:600; font-size:.92rem; }
 .ex-doc-rand{padding:.6rem 0;border-top:1px solid var(--linie,#e3ecec)}.ex-doc-rand:first-child{border-top:0;padding-top:0}
+.ex-cereri{border-left:4px solid var(--accent,#0e9aa0)}.ex-cerere{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--line,#dfe8e8)}.ex-cerere:first-of-type{border-top:0}

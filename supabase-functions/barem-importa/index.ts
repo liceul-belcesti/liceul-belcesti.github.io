@@ -14,6 +14,10 @@ const MODEL_CLAUDE = "claude-sonnet-5-5";
 const MODEL_OPENAI_IMPLICIT = "gpt-6.2-sol"; // se poate schimba din secretul OPENAI_MODEL, fără republicare
 const MAX_PDF_B64 = 14_000_000; // ~10 MB
 const MAX_TEXT = 200_000;
+// Prețuri în dolari pe milion de tokeni (intrare, ieșire), pentru estimarea consumului
+const PRET_CLAUDE: [number, number] = [2, 10];
+const PRET_OPENAI_IMPLICIT: [number, number] = [2, 10];
+const MESAJ_CREDIT = "Creditul API s-a terminat. Încarcă credit la platform.claude.com, Billing, apoi apasă „Am încărcat credit”.";
 
 const GHID = `Transformi un barem de evaluare și notare (Evaluarea Națională sau Bacalaureat, România) în structura folosită de platforma școlii pentru borderoul de notare. Răspunzi DOAR cu structura cerută.
 
@@ -92,12 +96,13 @@ Deno.serve(async (req: Request) => {
     const { data: p } = await admin.from("profiluri").select("roluri, activ").eq("id", u.user.id).is("sters_la", null).maybeSingle();
     const ok = p && p.activ && Array.isArray(p.roluri) && p.roluri.some((r: string) => ["administrator", "director", "director_adjunct"].includes(r));
     if (!ok) return json({ eroare: "Importul baremului este disponibil doar conducerii." }, 403);
-    if (!cheieOpenai && !cheieClaude) return json({ eroare: "Importul nu este încă configurat: lipsește cheia OPENAI_API_KEY din Supabase." }, 503);
+    if (!cheieOpenai && !cheieClaude) return json({ eroare: "Importul nu este încă configurat: lipsește cheia ANTHROPIC_API_KEY (sau OPENAI_API_KEY) din Supabase." }, 503);
 
     const body = await req.json().catch(() => ({}));
     const disciplina = typeof body.disciplina === "string" ? body.disciplina.slice(0, 80) : "";
     const probaTip = body.tip === "bac" ? "Bacalaureat" : body.tip === "en" ? "Evaluarea Națională" : "";
     const clasa = typeof body.clasa === "string" ? body.clasa.slice(0, 20) : "";
+    const probaId = typeof body.proba === "string" && /^[0-9a-f-]{36}$/i.test(body.proba) ? body.proba : null;
     const context = "Proba: " + [probaTip, disciplina, clasa ? "clasa " + clasa : ""].filter(Boolean).join(", ") + ".";
 
     let pdf = "", text = "";
@@ -112,6 +117,7 @@ Deno.serve(async (req: Request) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 130000);
     let brut: any = null;
+    let consum: { model: string; tin: number; tout: number; pret: [number, number] } | null = null;
     try {
       if (cheieOpenai) {
         const continut: any[] = [];
@@ -132,11 +138,13 @@ Deno.serve(async (req: Request) => {
           const m = e && e.error && e.error.message ? String(e.error.message).slice(0, 200) : "";
           const cod = e && e.error && e.error.code ? String(e.error.code) : "";
           if (r.status === 401) return json({ eroare: "Cheia OpenAI configurată nu este validă." }, 502);
-          if (r.status === 429) return json({ eroare: cod === "insufficient_quota" ? "Creditul din contul OpenAI s-a terminat sau nu e activat." : "Serviciul este aglomerat. Încearcă peste un minut." }, 502);
+          if (cod === "insufficient_quota") { await admin.rpc("ai_credit_epuizat", { p_proba: probaId }); return json({ eroare: "Creditul din contul OpenAI s-a terminat sau nu e activat.", credit_epuizat: true }, 502); }
+          if (r.status === 429) return json({ eroare: "Serviciul este aglomerat. Încearcă peste un minut." }, 502);
           if (r.status === 404 || cod === "model_not_found") return json({ eroare: "Modelul „" + modelOpenai + "” nu este disponibil în contul OpenAI. Pune în Supabase, la Secrets, OPENAI_MODEL cu un model disponibil." }, 502);
           return json({ eroare: "OpenAI a refuzat cererea" + (m ? ": " + m : ".") }, 502);
         }
         const j = await r.json().catch(() => null);
+        if (j && j.usage) consum = { model: modelOpenai, tin: Number(j.usage.input_tokens) || 0, tout: Number(j.usage.output_tokens) || 0, pret: [Number(Deno.env.get("OPENAI_PRET_IN")) || PRET_OPENAI_IMPLICIT[0], Number(Deno.env.get("OPENAI_PRET_OUT")) || PRET_OPENAI_IMPLICIT[1]] };
         const mesaj = j && Array.isArray(j.output) ? j.output.find((o: any) => o.type === "message") : null;
         const parte = mesaj && Array.isArray(mesaj.content) ? mesaj.content.find((c: any) => c.type === "output_text") : null;
         if (parte && parte.text) { try { brut = JSON.parse(parte.text); } catch (_e) { brut = null; } }
@@ -156,14 +164,27 @@ Deno.serve(async (req: Request) => {
           }),
           signal: ctrl.signal,
         });
-        if (!r.ok) return json({ eroare: r.status === 401 ? "Cheia configurată nu este validă." : r.status === 429 ? "Serviciul este aglomerat sau limita contului a fost atinsă." : "Serviciul nu a putut citi fișierul. Încearcă din nou." }, 502);
+        if (!r.ok) {
+          const e = await r.json().catch(() => null);
+          const m = e && e.error && e.error.message ? String(e.error.message) : "";
+          if (/credit balance/i.test(m)) { await admin.rpc("ai_credit_epuizat", { p_proba: probaId }); return json({ eroare: MESAJ_CREDIT, credit_epuizat: true }, 502); }
+          return json({ eroare: r.status === 401 ? "Cheia configurată nu este validă." : r.status === 429 ? "Serviciul este aglomerat sau limita contului a fost atinsă." : "Serviciul nu a putut citi fișierul. Încearcă din nou." }, 502);
+        }
         const j = await r.json().catch(() => null);
+        if (j && j.usage) consum = { model: MODEL_CLAUDE, tin: Number(j.usage.input_tokens) || 0, tout: Number(j.usage.output_tokens) || 0, pret: PRET_CLAUDE };
         const bloc = j && Array.isArray(j.content) ? j.content.find((c: any) => c.type === "tool_use" && c.name === "barem") : null;
         brut = bloc && bloc.input;
       }
     } catch (_e) {
       return json({ eroare: "Serviciul nu a răspuns la timp. Încearcă din nou sau cu un fișier mai mic." }, 502);
     } finally { clearTimeout(t); }
+    // Consumul se înregistrează chiar dacă structura nu a putut fi extrasă (tokenii s-au folosit oricum)
+    let credit: any = null, costUsd = 0;
+    if (consum) {
+      costUsd = (consum.tin * consum.pret[0] + consum.tout * consum.pret[1]) / 1_000_000;
+      const { data: cr } = await admin.rpc("ai_consum_inregistreaza", { p_functie: "barem-importa", p_model: consum.model, p_in: consum.tin, p_out: consum.tout, p_cost: costUsd, p_user: u.user.id, p_proba: probaId });
+      credit = cr || null;
+    }
     if (!brut || !Array.isArray(brut.subiecte)) return json({ eroare: "Nu am putut extrage structura din fișier." }, 502);
 
     // Curățare: valori valide, în limitele platformei
@@ -180,7 +201,7 @@ Deno.serve(async (req: Request) => {
     const oficiu = nr(brut.oficiu);
     const total = subiecte.reduce((a: number, s: any) => a + s.itemi.reduce((b: number, x: any) => b + x.puncte, 0), 0) + oficiu;
     const observatii = (Array.isArray(brut.observatii) ? brut.observatii : []).map((x: unknown) => String(x).slice(0, 300)).slice(0, 12);
-    return json({ barem: { oficiu, subiecte }, total: Math.round(total * 100) / 100, observatii });
+    return json({ barem: { oficiu, subiecte }, total: Math.round(total * 100) / 100, observatii, cost_usd: Math.round(costUsd * 10000) / 10000, credit });
   } catch (_e) {
     return json({ eroare: "Eroare neașteptată." }, 500);
   }
