@@ -1,8 +1,8 @@
 // Cereri de învoire, partea profesorului: cererile mele (cu detalii, istoric, retragere, ștergere)
 // și cererile de suplinire primite de la colegi. Formularul de cerere nouă, panoul conducerii și tipărirea
 // sunt în pagina „cereriform” (motorul mutat din versiunea veche, vezi vechi-gazda.js).
-import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261209y";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209y";
+import { db, h, umple, stare, poate, dinIso, fmtData, ZILE, actualizeazaNotificari } from "../core.js?v=20261209z";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209z";
 
 const ST = { in_asteptare: ["În așteptare", "att"], aprobata: ["Aprobată", "ok"], respinsa: ["Respinsă", "rau"], anulata: ["Retrasă", "nul"] };
 const ACC = { in_asteptare: ["așteaptă răspunsul", "att"], acceptat: ["a acceptat", "ok"], refuzat: ["a refuzat", "rau"] };
@@ -75,6 +75,11 @@ function descIstoric(x) {
 }
 
 export async function randeaza(zona) {
+  // Administratorii intră în Panoul conducerii (pagina „cereriform”); „Cererile mele” de acolo vine aici, cu semnul „cereriMele”
+  if (poate("administrator")) {
+    let mele = false; try { mele = sessionStorage.getItem("cereriMele") === "1"; sessionStorage.removeItem("cereriMele"); } catch (_) { /* fără memorare */ }
+    if (!mele) { location.replace("#/m/cereriform"); return; }
+  }
   const S = { cereri: [], numere: new Map(), acc: new Map(), pentruMine: [], areOrar: true, deDecis: 0, filtru: "toate", deschise: new Set() };
   const msg = mesaj("", "");
   const corp = h("div", { class: "cr-corp" });
