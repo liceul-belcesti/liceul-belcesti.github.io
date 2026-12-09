@@ -1,5 +1,10 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+import { fetchCuReinnoire } from "./sesiune.js?v=20261209p";
+// hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
+export const hook = { sesiuneExpirata: null };
+export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
+  global: { fetch: (u, o) => fetchCuReinnoire(u, o, { db: () => db, conectat: () => !!stare.id, expirat: () => { if (hook.sesiuneExpirata) hook.sesiuneExpirata(); } }) }
+});
 export const $ = (id) => document.getElementById(id);
 
 // h("div", { class: "x", onclick: fn, "aria-label": "..." }, "text", altElement)

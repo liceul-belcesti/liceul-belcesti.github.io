@@ -1,9 +1,9 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare, prenumeSalut } from "./core.js?v=20261209o";
-import * as auth from "./auth.js?v=20261209o";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261209o";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261209o";
-import { pornesteActualizarea } from "./versiune.js?v=20261209o";
+import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261209p";
+import * as auth from "./auth.js?v=20261209p";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261209p";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261209p";
+import { pornesteActualizarea } from "./versiune.js?v=20261209p";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -24,12 +24,19 @@ async function verificaAcces(sesiune) {
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261209o").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261209p").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));
 }
 auth.intrare.dupaParolaNoua = verificaAcces;
+// Sesiunea nu mai e valabilă (serverul refuză cererile și reînnoirea eșuează): ecran de autentificare cu mesaj clar, nu eroare tehnică.
+hook.sesiuneExpirata = () => {
+  if (!stare.id) return;
+  stare.id = null;
+  auth.intrare.mesajRamas = "Sesiunea a expirat. Conectează-te din nou.";
+  db.auth.signOut().catch(() => {}).finally(() => auth.arataLogin(auth.intrare.mesajRamas));
+};
 
 // Erori întoarse în adresă (Google/Supabase)
 (function () {

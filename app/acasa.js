@@ -1,10 +1,10 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261209o";
-import { svgIcon } from "./ui.js?v=20261209o";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261209o";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261209o";
-import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261209o";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261209o";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261209p";
+import { svgIcon } from "./ui.js?v=20261209p";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261209p";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261209p";
+import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261209p";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261209p";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
