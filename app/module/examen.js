@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209t";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209t";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209t";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209t";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209t";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209t";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209t";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209u";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209u";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209u";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209u";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209u";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209u";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209u";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -118,6 +118,8 @@ async function raspunsEroare(r) {
 const nz = (x) => (x === null || x === undefined ? "" : Number(x).toFixed(2).replace(".", ","));
 const nrf = (x) => String(Number(x)).replace(".", ",");
 // Notificările de corectare plecă și pe e-mail; dacă trimiterea eșuează, se reia la următoarea acțiune.
+const multiEv = (p) => (p.evaluatori_nume || []).length > 2; // proba are un grup de evaluatori (3 sau mai mulți): fiecare lucrare are propria pereche
+const numeEvaluatori = (p) => (multiEv(p) ? p.evaluatori_nume.join(", ") : [p.evaluator, p.evaluator2].filter(Boolean).join(" și "));
 const filtreCorectare = {}; // filtrul ales în fila Corectare, pe probă
 const functiiAlese = {}; // funcția aleasă de utilizator pe probă (administrator / evaluator / asistent)
 const SECTIUNI = [["organizare", "Organizare", "setari"], ["desfasurare", "Desfășurare", "calendar"], ["evaluare", "Evaluare", "bifa"], ["rezultate", "Rezultate", "stea"]]; // secțiunile probei, în ordine cronologică
@@ -451,7 +453,7 @@ export async function randeazaExamen(zona, tip) {
     const { data: nots } = await db.rpc("examen_notificari_mele");
     const notif = (nots || []).filter((n) => n.tip_proba === tip).slice(0, 20);
     // Fiecare notificare duce direct unde se rezolvă: fila, nu doar proba
-    const DESTINATIE = { cerere_redeschidere: ["corectare", "Deschide cererea"], fara_consens: ["corectare", "Deschide lucrările"], mesaj_conducere: ["lucrari", "Deschide lucrările"], media_acceptata: ["lucrari", "Deschide lucrarea"], lucrare_inchisa: ["lucrari", "Deschide lucrarea"], cerere_barem: ["barem", "Deschide baremul"], nr_neidentificat: ["sala", "Deschide lucrările"],
+    const DESTINATIE = { cerere_redeschidere: ["corectare", "Deschide cererea"], fara_consens: ["corectare", "Deschide lucrările"], mesaj_conducere: ["lucrari", "Deschide lucrările"], media_acceptata: ["lucrari", "Deschide lucrarea"], lucrare_inchisa: ["lucrari", "Deschide lucrarea"], alocare_noua: ["lucrari", "Deschide lucrările"], alocare_mutata: ["lucrari", "Deschide lucrările"], cerere_barem: ["barem", "Deschide baremul"], nr_neidentificat: ["sala", "Deschide lucrările"],
       redeschis_admin: ["lucrari", "Deschide lucrarea"], redeschis_nota: ["lucrari", "Deschide lucrarea"], cerere_respinsa: ["lucrari", "Deschide lucrările"], barem_aprobat: ["barem", "Deschide baremul"], barem_respins: ["barem", "Deschide baremul"] };
     const deschide = (n) => proba(n.proba_id, (DESTINATIE[n.tip] || [])[0]);
     // Notificările rămân în listă: cele noi la „Nevăzute”, restul la „Văzute”. La afișare se marchează ca văzute (la următoarea deschidere trec la „Văzute”).
@@ -480,7 +482,7 @@ export async function randeazaExamen(zona, tip) {
       : h("div", { class: "ev-lista" }, data.map((p) => h("div", { class: "card ev-lucr" },
         h("div", { class: "ev-lucr-t" }, h("b", { text: p.titlu }),
           h("span", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina }),
-          h("span", { class: "mic", text: (p.evaluator2 ? "Evaluatori: " : "Evaluator: ") + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") }),
+          h("span", { class: "mic", text: (multiEv(p) || p.evaluator2 ? "Evaluatori: " : "Evaluator: ") + numeEvaluatori(p) }),
           h("span", { class: "ex-chips" },
             p.rol_asistent ? h("span", { class: "chip", text: "Asistent" }) : null,
             p.rol_evaluator ? h("span", { class: "chip", text: "Evaluator" }) : null,
@@ -681,7 +683,7 @@ export async function randeazaExamen(zona, tip) {
     const continut = h("div", { class: "ev-tab" });
     const bara = h("div", { class: "segment ev-tabs ev-sub", role: "tablist" });
     const barFunctie = h("div", { class: "ev-functie" });
-    const zonaCap = h("div", { class: "ev-cap ev-antet" }, h("div", { class: "ev-antet-t" }, h("h2", { text: p.titlu }), h("p", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina + " · " + (p.secretizate === false ? "lucrări nesecretizate" : "lucrări secretizate") + (p.evaluator2 ? " · evaluatori: " : " · evaluator: ") + [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") })));
+    const zonaCap = h("div", { class: "ev-cap ev-antet" }, h("div", { class: "ev-antet-t" }, h("h2", { text: p.titlu }), h("p", { class: "mic", text: fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina + " · " + (p.secretizate === false ? "lucrări nesecretizate" : "lucrări secretizate") + (multiEv(p) || p.evaluator2 ? " · evaluatori: " : " · evaluator: ") + numeEvaluatori(p) })));
     let tabCurent = null;
     const sectBara = h("div", { class: "ev-sect", role: "tablist" });
     // Secțiunea în care se deschide proba: înainte de dată, Organizare; în ziua probei, Desfășurare; după, Evaluare; după decodificare, Rezultate.
@@ -1005,9 +1007,10 @@ export async function randeazaExamen(zona, tip) {
     const { data, error } = await db.rpc("examen_lucrari_evaluator_previzualizare", { p_proba: p.id, p_nr: previzNr });
     if (error) { umple(zonaTab); eroare(error, "Lucrările evaluatorului nu au putut fi încărcate."); return; }
     const l = Array.isArray(data) ? data : [];
-    const nume = previzNr === 1 ? p.evaluator : p.evaluator2;
+    const lstEv = multiEv(p) ? p.evaluatori_nume : [p.evaluator, p.evaluator2].filter(Boolean);
+    const nume = lstEv[previzNr - 1];
     const sel = h("select", { "aria-label": "Evaluatorul pentru care vezi ecranul" },
-      [[1, p.evaluator], [2, p.evaluator2]].filter(([, n]) => n).map(([k, n]) => h("option", { value: String(k), text: n, selected: k === previzNr })));
+      lstEv.map((n, i) => [i + 1, n]).map(([k, n]) => h("option", { value: String(k), text: n, selected: k === previzNr })));
     sel.addEventListener("change", () => { previzNr = parseInt(sel.value, 10); tabPrevizualizare(p, zonaTab); });
     const stareText = (x) => x.nota_finala !== null && x.nota_finala !== undefined ? "Notă finală " + nz(x.nota_finala)
       : x.stare_mea === "finala" ? "Trimisă · " + nz(x.nota_mea) : x.de_reverificat ? "De reverificat" : x.stare_mea === "de_reanalizat" ? "De reanalizat" : "De evaluat";
@@ -1369,7 +1372,8 @@ export async function randeazaExamen(zona, tip) {
         await reincarcaLista(); await borderou(x);
         const lista = (v) => h("ul", { class: "ex-lista-ap" }, (v || []).map((t) => h("li", { text: t })));
         let titlu = "Lucrarea a fost trimisă", cont;
-        if (r.rezultat === "finala") cont = h("p", { text: "Lucrarea s-a închis: nota ta se încadrează în marja admisă față de nota colegului. Nota finală este " + nz(r.nota_finala) + "." });
+        if (r.rezultat === "finala" && r.al_treilea) cont = h("p", { text: "Lucrarea s-a închis cu nota ta, ca al treilea evaluator. Nota finală este " + nz(r.nota_finala) + "." });
+        else if (r.rezultat === "finala") cont = h("p", { text: "Lucrarea s-a închis: nota ta se încadrează în marja admisă față de nota colegului. Nota finală este " + nz(r.nota_finala) + "." });
         else if (r.rezultat === "grila_reverificare") cont = h("p", { text: "Celuilalt evaluator i s-a redeschis lucrarea, ca să reverifice răspunsurile la grilă. Nu poate vedea ce ai notat tu; primește doar lista itemilor de reverificat, pe e-mail și în aplicație." });
         else if (r.rezultat === "depasit") { titlu = "Diferență peste limită"; cont = h("div", null, h("p", { text: "Diferența dintre cele două note depășește " + limita + " puncte. Lucrarea s-a întors la ambii evaluatori." + (r.ultima ? " Este ultima redeschidere: vezi acum și nota colegului. Reanalizează itemii cu diferențe (apar marcați în borderou) și trimite din nou lucrarea." : " Reanalizează itemii cu diferențe (apar marcați în borderou) și trimite din nou lucrarea.") })); }
         else if (r.rezultat === "depasit_singur") { titlu = "Diferență peste limită"; cont = h("p", { text: "Nota ta rămâne înregistrată, dar diferența față de nota colegului depășește în continuare " + limita + " puncte. Lucrarea rămâne deschisă doar pentru colegul tău, care o reanalizează." }); }
@@ -1476,6 +1480,10 @@ export async function randeazaExamen(zona, tip) {
     const { data, error } = await db.rpc("examen_progres", { p_proba: p.id });
     if (error) { umple(zonaTab); eroare(error, "Progresul corectării nu a putut fi încărcat."); return; }
     const l = data || [];
+    const multi = multiEv(p);
+    let grupSt = [];
+    if (multi) { const { data: gs } = await db.rpc("examen_grup_stare", { p_proba: p.id }); grupSt = (gs && gs.evaluatori) || []; }
+    const nm = (x, n) => n === 3 ? (x.ev3 || "al treilea evaluator") : multi ? (n === 1 ? x.ev1 : x.ev2) : (n === 1 ? nume1 : nume2);
     const salvata = (st) => st === "finala" || st === "de_reanalizat";
     const s1 = l.filter((x) => salvata(x.stare1)).length, s2 = l.filter((x) => salvata(x.stare2)).length, fin = l.filter((x) => x.nota_finala !== null).length;
     const rean = l.filter((x) => x.nota_finala === null && x.stare1 === "de_reanalizat" && x.stare2 === "de_reanalizat");
@@ -1503,7 +1511,7 @@ export async function randeazaExamen(zona, tip) {
         if (e2) { ok.disabled = false; arataMesaj(er, e2.message || "Lucrarea nu a putut fi redeschisă."); return; }
         inchideFereastra(); emailExamen(); tabCorectare(p, zonaTab);
       });
-      fereastra("Redeschizi lucrarea " + (x.nr_lucrare || x.cod) + " pentru " + (n === 1 ? (p.evaluator || "primul evaluator") : (p.evaluator2 || "al doilea evaluator")) + "?", h("div", null, er,
+      fereastra("Redeschizi lucrarea " + (x.nr_lucrare || x.cod) + " pentru " + nm(x, n) + "?", h("div", null, er,
         h("p", { class: "mic", text: "Nota trimisă se anulează până când evaluatorul trimite din nou lucrarea. Evaluatorul primește o notificare, pe e-mail și în aplicație." }), camp("Motiv (opțional)", motiv),
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     };
@@ -1515,13 +1523,14 @@ export async function randeazaExamen(zona, tip) {
       const nm1 = p.evaluator || (unuEv ? "Evaluator" : "Primul evaluator"), nm2 = p.evaluator2 || "Al doilea evaluator";
       const er = mesaj("", "");
       const c1 = h("input", { type: "checkbox", checked: true, id: "mev1" }), c2 = h("input", { type: "checkbox", checked: true, id: "mev2" });
-      const sel = h("select", { "aria-label": "Lucrarea" }, [h("option", { value: "", text: "Fără o lucrare anume" })].concat(l.slice().sort((u, v) => (Number(u.nr_lucrare) || 1e9) - (Number(v.nr_lucrare) || 1e9)).map((y) => h("option", { value: y.cod, text: "Lucrarea nr. " + y.nr_lucrare + " (cod " + y.cod + ")", selected: !!x && x.cod === y.cod }))));
+      const sel = h("select", { "aria-label": "Lucrarea" }, (multi ? [h("option", { value: "", text: "— alege lucrarea —" })] : [h("option", { value: "", text: "Fără o lucrare anume" })]).concat(l.slice().sort((u, v) => (Number(u.nr_lucrare) || 1e9) - (Number(v.nr_lucrare) || 1e9)).map((y) => h("option", { value: y.cod, text: "Lucrarea nr. " + y.nr_lucrare + " (cod " + y.cod + ")", selected: !!x && x.cod === y.cod }))));
       const txt = h("textarea", { rows: 5, maxLength: 500, placeholder: "De exemplu: Reverificați itemii B2 și C3, diferența dintre voi e mare.", "aria-label": "Mesajul" });
       const nr = h("span", { class: "mic", text: "0 / 500" });
       txt.addEventListener("input", () => { nr.textContent = txt.value.length + " / 500"; });
       const ok = h("button", { class: "btn", type: "button", text: "Trimite mesajul" });
       ok.addEventListener("click", async () => {
-        const dest = [c1.checked ? 1 : null, !unuEv && c2.checked ? 2 : null].filter(Boolean);
+        const dest = multi ? [1, 2, 3] : [c1.checked ? 1 : null, !unuEv && c2.checked ? 2 : null].filter(Boolean);
+        if (multi && !sel.value) { arataMesaj(er, "Alege lucrarea."); return; }
         if (!dest.length) { arataMesaj(er, "Alege cel puțin un evaluator."); return; }
         if (txt.value.trim().length < 2) { arataMesaj(er, "Scrie mesajul."); return; }
         ok.disabled = true; arataMesaj(er, "");
@@ -1531,10 +1540,66 @@ export async function randeazaExamen(zona, tip) {
       });
       fereastra("Trimite mesaj evaluatorilor", h("div", null, er,
         h("p", { class: "mic", text: "Evaluatorii primesc mesajul ca notificare în aplicație (clopoțel) și pe e-mail." }),
-        h("div", { class: "ex-dest" }, h("label", null, c1, " " + nm1), unuEv ? null : h("label", null, c2, " " + nm2)),
-        camp("Lucrarea (opțional)", sel), camp("Mesaj", txt), nr,
+        multi ? h("p", { class: "mic", text: "Mesajul ajunge la evaluatorii care corectează lucrarea aleasă." }) : h("div", { class: "ex-dest" }, h("label", null, c1, " " + nm1), unuEv ? null : h("label", null, c2, " " + nm2)),
+        camp(multi ? "Lucrarea" : "Lucrarea (opțional)", sel), camp("Mesaj", txt), nr,
         h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     };
+    // Grup de evaluatori: mutarea unei lucrări, al treilea evaluator, redistribuirea.
+    const alesEv = (x, exclus, dupa) => {
+      const sel = h("select", { "aria-label": "Evaluatorul" }, [h("option", { value: "", text: "— alege evaluatorul —" })].concat(grupSt.filter((g) => !exclus.includes(g.nume)).map((g) => h("option", { value: g.id, text: g.nume + " (" + g.alocate + " lucrări)" }))));
+      return sel;
+    };
+    const mutaLucrare = (x) => {
+      const er = mesaj("", "");
+      const loc = h("select", { "aria-label": "Evaluatorul care se schimbă" }, [1, 2].filter((n) => (n === 1 ? x.stare1 : x.stare2) !== "finala").map((n) => h("option", { value: String(n), text: nm(x, n) })));
+      if (!loc.options.length) { eroare(null, "Ambii evaluatori au trimis nota. Redeschide mai întâi lucrarea pentru cel pe care vrei să-l schimbi."); return; }
+      const nou = alesEv(x, [x.ev1, x.ev2, x.ev3].filter(Boolean));
+      const ok = h("button", { class: "btn", type: "button", text: "Mută lucrarea" });
+      ok.addEventListener("click", async () => {
+        if (!nou.value) { arataMesaj(er, "Alege evaluatorul."); return; }
+        ok.disabled = true;
+        const { error: e2 } = await db.rpc("examen_alocare_muta", { p_proba: p.id, p_cod: x.cod, p_slot: parseInt(loc.value, 10), p_angajat: nou.value });
+        if (e2) { ok.disabled = false; arataMesaj(er, e2.message || "Lucrarea nu a putut fi mutată."); return; }
+        inchideFereastra(); emailExamen(); tabCorectare(p, zonaTab);
+      });
+      fereastra("Muți lucrarea " + (x.nr_lucrare || x.cod) + " la alt evaluator", h("div", null, er,
+        h("p", { class: "mic", text: "Noul evaluator începe lucrarea de la zero (punctajele începute de cel schimbat se șterg). Amândoi primesc notificare." }),
+        camp("Cine se schimbă", loc), camp("Noul evaluator", nou),
+        h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+    };
+    const alTreilea = (x) => {
+      const er = mesaj("", "");
+      const nou = alesEv(x, [x.ev1, x.ev2].filter(Boolean));
+      const ok = h("button", { class: "btn", type: "button", text: "Adaugă al treilea evaluator" });
+      ok.addEventListener("click", async () => {
+        if (!nou.value) { arataMesaj(er, "Alege evaluatorul."); return; }
+        ok.disabled = true;
+        const { error: e2 } = await db.rpc("examen_alocare_al_treilea", { p_proba: p.id, p_cod: x.cod, p_angajat: nou.value });
+        if (e2) { ok.disabled = false; arataMesaj(er, e2.message || "Evaluatorul nu a putut fi adăugat."); return; }
+        inchideFereastra(); emailExamen(); tabCorectare(p, zonaTab);
+      });
+      fereastra("Al treilea evaluator pentru lucrarea " + (x.nr_lucrare || x.cod), h("div", null, er,
+        h("p", { class: "mic", text: "Nu vede notele celorlalți. Nota finală este media dintre nota lui și cea mai apropiată dintre cele două note de până acum, iar lucrarea se închide oricum." }),
+        camp("Evaluatorul", nou),
+        h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
+    };
+    const redistribuie = async (g) => {
+      if (!(await confirma("Redistribui lucrările lui " + g.nume + "?", "Lucrările lui netrimise trec la ceilalți evaluatori, echilibrat. Cele deja trimise rămân la el. Folosește asta dacă lipsește.", "Redistribuie"))) return;
+      const { data: n, error: e2 } = await db.rpc("examen_alocare_redistribuie", { p_proba: p.id, p_angajat: g.id });
+      if (e2) { eroare(e2, "Lucrările nu au putut fi redistribuite."); return; }
+      emailExamen(); tabCorectare(p, zonaTab); setTimeout(() => mesajOk(n ? n + (n === 1 ? " lucrare a fost redistribuită." : " lucrări au fost redistribuite.") : "Nu era nicio lucrare de redistribuit."), 50);
+    };
+    const echilibreaza = async () => {
+      if (!(await confirma("Reechilibrezi repartizarea?", "Lucrările la care încă nu a început niciun evaluator se repartizează din nou, egal între toți. Cele începute rămân neschimbate.", "Reechilibrează"))) return;
+      const { data: n, error: e2 } = await db.rpc("examen_alocare_echilibreaza", { p_proba: p.id });
+      if (e2) { eroare(e2, "Repartizarea nu a putut fi reechilibrată."); return; }
+      tabCorectare(p, zonaTab); setTimeout(() => mesajOk(n + (n === 1 ? " lucrare a fost repartizată din nou." : " lucrări au fost repartizate din nou.")), 50);
+    };
+    const cardGrup = multi ? h("div", { class: "card bd-card ex-grup" }, h("div", { class: "bd-cap" }, h("b", { text: "Repartizarea pe evaluatori (" + grupSt.length + ")" }), admin ? h("button", { class: "btn neutru mic", type: "button", text: "Reechilibrează", onclick: echilibreaza }) : null),
+      h("p", { class: "mic", text: "Fiecare lucrare încărcată primește automat doi evaluatori diferiți, cei cu cele mai puține lucrări. Fiecare evaluator vede doar lucrările lui." }),
+      grupSt.map((g) => h("div", { class: "ex-grup-rand" }, h("span", null, h("b", { text: g.nume }), h("span", { class: "mic", text: " · " + g.trimise + " trimise din " + g.alocate + " lucrări" })),
+        admin && grupSt.length >= 4 && Number(g.alocate) > Number(g.trimise) ? h("button", { class: "btn neutru mic", type: "button", text: "Redistribuie lucrările lui", onclick: () => redistribuie(g) }) : null)))
+      : null;
     const { data: cereriLista } = await db.rpc("examen_cereri_redeschidere_lista", { p_proba: p.id });
     const fc = l.filter((x) => x.fara_consens), cer = l.filter((x) => x.cereri && x.cereri.length);
     // Fiecare lucrare încărcată: cine o corectează (ambii evaluatori ai probei), stadiul fiecăruia și stadiul general.
@@ -1556,18 +1621,19 @@ export async function randeazaExamen(zona, tip) {
     };
     const cardCereri = (cereriLista || []).length ? h("div", { class: "card bd-card ex-cereri" }, h("b", { text: "Cereri de redeschidere (" + cereriLista.length + ")" }),
       cereriLista.map((r) => h("div", { class: "ex-cerere" },
-        h("span", { text: "Lucrarea nr. " + r.nr_lucrare + " (cod " + r.cod + "): " + (r.evaluator === 1 ? nume1 : nume2) + " cere să o poată modifica." + (r.motiv ? " Motiv: " + r.motiv : "") }),
+        h("span", { text: "Lucrarea nr. " + r.nr_lucrare + " (cod " + r.cod + "): " + nm(l.find((y) => y.cod === r.cod) || {}, r.evaluator) + " cere să o poată modifica." + (r.motiv ? " Motiv: " + r.motiv : "") }),
         h("span", { class: "mic", text: dataOra(r.creat_la) }),
-        admin ? h("span", { class: "ex-butoane" }, h("button", { class: "btn mic", type: "button", text: "Redeschide lucrarea", onclick: () => redeschide({ cod: r.cod, nr_lucrare: r.nr_lucrare }, r.evaluator) }), h("button", { class: "btn neutru mic", type: "button", text: "Respinge", onclick: () => respinge(r) }))
+        admin ? h("span", { class: "ex-butoane" }, h("button", { class: "btn mic", type: "button", text: "Redeschide lucrarea", onclick: () => redeschide(l.find((y) => y.cod === r.cod) || { cod: r.cod, nr_lucrare: r.nr_lucrare }, r.evaluator) }), h("button", { class: "btn neutru mic", type: "button", text: "Respinge", onclick: () => respinge(r) }))
           : h("span", { class: "mic", text: "Doar administratorul poate decide." })))) : null;
     const stadiu = (x) => {
       if (x.nota_finala !== null) return { k: "final", t: "Notă finală " + nz(x.nota_finala) + (x.acceptata ? " (media acceptată)" : "") };
       if (unu) return x.stare1 === "neinceput" ? { k: "gol", t: "Neîncepută" } : { k: "curs", t: "În corectare" };
+      if (x.ev3 && x.stare3 !== "finala") return { k: "alt", t: "Al treilea evaluator corectează" };
       if (x.fara_consens) return { k: "alt", t: "Fără consens" };
       if (x.stare1 === "de_reanalizat" && x.stare2 === "de_reanalizat") return { k: "alt", t: "Diferență peste limită" };
       if (x.stare1 === "neinceput" && x.stare2 === "neinceput") return { k: "gol", t: "Neîncepută" };
-      if (x.stare1 === "finala" && x.stare2 !== "finala") return { k: "curs", t: "Așteaptă pe " + nume2 };
-      if (x.stare2 === "finala" && x.stare1 !== "finala") return { k: "curs", t: "Așteaptă pe " + nume1 };
+      if (x.stare1 === "finala" && x.stare2 !== "finala") return { k: "curs", t: "Așteaptă pe " + nm(x, 2) };
+      if (x.stare2 === "finala" && x.stare1 !== "finala") return { k: "curs", t: "Așteaptă pe " + nm(x, 1) };
       return { k: "curs", t: "În corectare" };
     };
     const FILTRE = [["toate", "Toate"], ["gol", "Neîncepute"], ["curs", "În corectare"], ["alt", "De reanalizat"], ["final", "Cu notă finală"]];
@@ -1577,17 +1643,20 @@ export async function randeazaExamen(zona, tip) {
     const randLucrare = (x) => {
       const stariOk = (st) => st === "de_reanalizat" || st === "in_curs" || st === "finala";
       const amandoiAuTrimis = x.depasiri >= 1 || ((x.stare1 === "finala" || x.stare1 === "de_reanalizat") && (x.stare2 === "finala" || x.stare2 === "de_reanalizat"));
-      const poate = x.nota_finala === null && amandoiAuTrimis && stariOk(x.stare1) && stariOk(x.stare2);
+      const poate = x.nota_finala === null && amandoiAuTrimis && stariOk(x.stare1) && stariOk(x.stare2) && !(x.ev3 && x.stare3 !== "finala");
       const st = stadiu(x);
       return h("div", { class: "ex-cr ex-cr-" + st.k + (unu ? " ex-cr-unu" : "") },
         h("div", { class: "ex-cr-lucrare" }, h("b", { text: p.secretizate === false && x.elev ? x.elev : "nr. " + x.nr_lucrare }), h("span", { class: "mic", text: "cod " + x.cod + (x.fara_scan ? " · nescanată" : "") })),
-        celula(nume1, x.stare1, x.nota1), unu ? null : celula(nume2, x.stare2, x.nota2),
-        h("div", { class: "ex-cr-stadiu" }, h("span", { class: "ex-badge ex-badge-st-" + st.k, text: st.t })),
+        celula(multi ? x.ev1 : nume1, x.stare1, x.nota1), unu ? null : celula(multi ? x.ev2 : nume2, x.stare2, x.nota2),
+        h("div", { class: "ex-cr-stadiu" }, h("span", { class: "ex-badge ex-badge-st-" + st.k, text: st.t }),
+          x.ev3 ? h("span", { class: "mic", text: "Al treilea: " + x.ev3 + (salvata(x.stare3) ? " · " + nz(x.nota3) : " · în curs") }) : null),
         h("div", { class: "ex-cr-act" },
           poate ? h("button", { class: "btn mic", type: "button", text: "Acceptă media", onclick: () => accepta(x) }) : null,
           poateMesaj && (st.k === "alt" || (x.depasiri >= 1 && x.nota_finala === null)) ? h("button", { class: "btn neutru mic", type: "button", text: "Trimite mesaj", onclick: () => trimiteMesaj(x) }) : null,
-          x.cereri && x.cereri.length ? h("span", { class: "bd-stare", text: "Cerere de redeschidere: " + x.cereri.map((n) => n === 1 ? nume1 : nume2).join(", ") }) : null,
-          admin && (x.stare1 === "finala" || x.stare2 === "finala") ? h("span", { class: "ex-butoane" }, [1, 2].filter((n) => (n === 1 ? x.stare1 : x.stare2) === "finala").map((n) => h("button", { class: "btn neutru mic", type: "button", text: "Redeschide pentru " + (n === 1 ? nume1 : nume2), onclick: () => redeschide(x, n) }))) : null,
+          x.cereri && x.cereri.length ? h("span", { class: "bd-stare", text: "Cerere de redeschidere: " + x.cereri.map((n) => nm(x, n)).join(", ") }) : null,
+          admin && (x.stare1 === "finala" || x.stare2 === "finala" || (x.ev3 && x.stare3 === "finala")) ? h("span", { class: "ex-butoane" }, [1, 2, 3].filter((n) => (n === 1 ? x.stare1 : n === 2 ? x.stare2 : x.ev3 ? x.stare3 : null) === "finala").map((n) => h("button", { class: "btn neutru mic", type: "button", text: "Redeschide pentru " + nm(x, n), onclick: () => redeschide(x, n) }))) : null,
+          multi && admin && x.nota_finala === null ? h("button", { class: "btn neutru mic", type: "button", text: "Mută la alt evaluator", onclick: () => mutaLucrare(x) }) : null,
+          multi && admin && x.fara_consens && !x.ev3 ? h("button", { class: "btn mic", type: "button", text: "Adaugă al treilea evaluator", onclick: () => alTreilea(x) }) : null,
           x.fara_scan && !salvata(x.stare1) && !salvata(x.stare2) ? h("button", { class: "btn neutru mic", type: "button", text: "Șterge lucrarea nescanată", onclick: () => stergeNescanata(x) }) : null));
     };
     const randuri = h("div", { class: "ex-cr-lista" });
@@ -1603,16 +1672,17 @@ export async function randeazaExamen(zona, tip) {
     const cadru = h("div", null, bFiltre, randuri);
     const bordMin = h("div", { class: "card ex-bm-card" }, h("b", { text: "Borderoul de notare (ca la minister)" }),
       h("p", { class: "mic", text: "Un rând pe lucrare, câte o coloană pe item, totaluri pe subiecte, din oficiu, total și nota. Se face separat pentru fiecare evaluator și se poate tipări doar după ce evaluatorul a trimis toate lucrările." }),
-      [[1, nume1], [2, nume2]].filter(([n]) => n === 1 || !unu).map(([n, nm]) => h("div", { class: "ex-bm-rand" }, h("b", { text: (unu ? "Evaluator" : "Evaluator " + n) + ": " + nm }),
+      (multi ? grupSt.map((g) => [g.poz, g.nume, Number(g.trimise), Number(g.alocate)]) : [[1, nume1, l.filter((x) => x.stare1 === "finala").length, l.length]].concat(unu ? [] : [[2, nume2, l.filter((x) => x.stare2 === "finala").length, l.length]]))
+        .map(([n, numeEv, gata, tot]) => h("div", { class: "ex-bm-rand" }, h("b", { text: (unu && !multi ? "Evaluator" : "Evaluator " + n) + ": " + numeEv }),
         (() => {
-          const gata = l.filter((x) => (n === 1 ? x.stare1 : x.stare2) === "finala").length, ok = l.length > 0 && gata === l.length;
+          const ok = tot > 0 && gata === tot;
           return [h("button", { class: "btn neutru mic", type: "button", disabled: !ok, onclick: () => borderouMinister(p, n, "tipar") }, "Tipărește"),
             h("button", { class: "btn neutru mic", type: "button", disabled: !ok, onclick: () => borderouMinister(p, n, "excel") }, "Exportă Excel"),
-            ok ? null : h("span", { class: "mic ex-bm-nota", text: "După ce trimite toate lucrările (acum " + gata + " din " + l.length + ")." })];
+            ok ? null : h("span", { class: "mic ex-bm-nota", text: "După ce trimite toate lucrările (acum " + gata + " din " + tot + ")." })];
         })())));
-    umple(zonaTab, cardCereri, h("div", { class: "card bd-card" },
+    umple(zonaTab, cardCereri, cardGrup, h("div", { class: "card bd-card" },
       h("div", { class: "bd-cap" }, h("b", { text: "Progresul corectării" }), poateMesaj ? h("button", { class: "btn neutru mic", type: "button", text: "Trimite mesaj evaluatorilor", onclick: () => trimiteMesaj(null) }) : null, h("button", { class: "btn neutru mic", type: "button", text: "Reîmprospătează", onclick: () => tabCorectare(p, zonaTab) })),
-      h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), unu ? null : stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), unu ? null : stat(String(fc.length), "fără consens"), stat(fin + " / " + l.length, "cu notă finală")),
+      h("div", { class: "ex-stats" }, stat(l.length, "lucrări încărcate"), multi ? null : stat(s1 + " / " + l.length, "note salvate de " + (p.evaluator || "primul evaluator")), multi || unu ? null : stat(s2 + " / " + l.length, "note salvate de " + (p.evaluator2 || "al doilea evaluator")), unu ? null : stat(String(fc.length), "fără consens"), stat(fin + " / " + l.length, "cu notă finală")),
       fc.length ? h("p", { class: "bd-stare alt", text: fc.length + (fc.length === 1 ? " lucrare nu are" : " lucrări nu au") + " consens între evaluatori. Poți redeschide lucrarea pentru un evaluator" + (admin ? "" : " (doar administratorul)") + " sau, la diferență de punctaj, poți accepta media." }) : null,
       rean.length ? h("p", { class: "bd-stare alt", text: rean.length + (rean.length === 1 ? " lucrare are" : " lucrări au") + " diferența peste limită și așteaptă reanalizarea." }) : null,
       bordMin,
@@ -2364,22 +2434,39 @@ export async function randeazaExamen(zona, tip) {
       const optiuni = (sel) => angajati.map((a) => h("option", { value: a.id, text: a.nume, selected: a.id === sel }));
       const ev1 = h("select", { "aria-label": "Primul evaluator" }, optiuni(p.evaluator_id)), ev2 = h("select", { "aria-label": "Al doilea evaluator" }, optiuni(p.evaluator2_id));
       const asist = alegeAsistenti(angajati, p.asistenti || []);
-      const unuE = h("input", { type: "checkbox", checked: !p.evaluator2_id });
-      const campEv2E = camp("Al doilea evaluator", ev2);
-      const arataEv2 = () => { campEv2E.style.display = unuE.checked ? "none" : ""; };
-      unuE.addEventListener("change", arataEv2); arataEv2();
-      const bifaUnuE = h("label", { class: "ex-bif" }, unuE, h("span", { text: "Un singur evaluator la această probă" }));
+      const esteGrup = multiEv(p);
+      const grupInit = esteGrup ? (p.evaluatori_grup || []) : [p.evaluator_id, p.evaluator2_id].filter(Boolean);
+      const grupAles = alegeAsistenti(angajati, grupInit);
+      const mod = h("select", { "aria-label": "Câți evaluatori are proba" },
+        [["1", "Un singur evaluator"], ["2", "Doi evaluatori (fiecare lucrare e corectată de amândoi)"], ["g", "Un grup de evaluatori (3 sau mai mulți)"]]
+          .filter(([v]) => !esteGrup || v === "g")
+          .map(([v, t]) => h("option", { value: v, text: t, selected: v === (esteGrup ? "g" : p.evaluator2_id ? "2" : "1") })));
+      const campEv1 = camp("Primul evaluator", ev1), campEv2E = camp("Al doilea evaluator", ev2);
+      const campGrup = camp("Evaluatorii din grup", grupAles.el, "Fiecare lucrare încărcată primește automat doi evaluatori diferiți din grup, cei cu cele mai puține lucrări. Fiecare vede doar lucrările lui. Dacă lucrările au fost deja repartizate, evaluatorii care le au rămân în grup.");
+      const arataMod = () => { campEv1.style.display = mod.value === "g" ? "none" : ""; campEv2E.style.display = mod.value === "2" ? "" : "none"; campGrup.style.display = mod.value === "g" ? "" : "none"; };
+      mod.addEventListener("change", arataMod); arataMod();
       const erE = mesaj("", "");
       const okE = h("button", { class: "btn", type: "button", text: "Salvează" });
       okE.addEventListener("click", async () => {
-        if (!unuE.checked && ev1.value === ev2.value) { arataMesaj(erE, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
+        let ids = [];
+        if (mod.value === "g") {
+          const alesi = grupAles.alesi();
+          if (alesi.length < 3) { arataMesaj(erE, "Un grup are cel puțin trei evaluatori. Pentru doi, alege „Doi evaluatori”."); return; }
+          ids = grupInit.filter((x) => alesi.includes(x)).concat(alesi.filter((x) => !grupInit.includes(x)));
+        } else if (mod.value === "2" && ev1.value === ev2.value) { arataMesaj(erE, "Cei doi evaluatori trebuie să fie persoane diferite."); return; }
         okE.disabled = true;
-        const { error: e5 } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: p.titlu, p_data: p.data_proba, p_evaluator: ev1.value, p_evaluator2: unuE.checked ? null : ev2.value, p_asistenti: asist.alesi() });
+        const e1 = mod.value === "g" ? (p.evaluator_id || ids[0]) : ev1.value;
+        const e2 = mod.value === "g" ? (p.evaluator2_id || ids[1]) : mod.value === "2" ? ev2.value : null;
+        const { error: e5 } = await db.rpc("examen_proba_modifica", { p_id: p.id, p_titlu: p.titlu, p_data: p.data_proba, p_evaluator: e1, p_evaluator2: e2, p_asistenti: asist.alesi() });
+        if (e5) { okE.disabled = false; arataMesaj(erE, e5.message || "Nu s-a putut salva."); return; }
+        if (mod.value === "g") {
+          const { error: e6 } = await db.rpc("examen_grup_seteaza", { p_proba: p.id, p_grup: ids });
+          if (e6) { okE.disabled = false; arataMesaj(erE, e6.message || "Grupul de evaluatori nu a putut fi salvat."); return; }
+        }
         okE.disabled = false;
-        if (e5) { arataMesaj(erE, e5.message || "Nu s-a putut salva."); return; }
         inchideFereastra(); reincarca("Evaluatorii și asistenții au fost salvați.");
       });
-      fereastraEvAs = () => fereastra("Schimbă evaluatorii și asistenții", h("div", null, erE, camp("Primul evaluator", ev1), bifaUnuE, campEv2E,
+      fereastraEvAs = () => fereastra("Schimbă evaluatorii și asistenții", h("div", null, erE, camp("Evaluatori", mod), campEv1, campEv2E, campGrup,
         camp("Profesori asistenți (supraveghează, scanează și încarcă lucrările)", asist.el, "Poți alege mai mulți și îi poți schimba oricând, chiar în ziua probei. Lucrările deja încărcate rămân. Împărțirea pe săli se face în fila Săli; dacă scoți un asistent de aici, dispare și din sala lui."),
         h("div", { class: "rand-btn" }, okE, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Renunță" }))));
     }
@@ -2561,7 +2648,7 @@ export async function randeazaExamen(zona, tip) {
     const lista = (v) => v.slice(0, 4).join(", ") + (v.length > 4 ? " și încă " + (v.length - 4) : "");
     const pasi = [
       [!!p.data_proba, "Data probei stabilită", p.data_proba ? fmtData(p.data_proba) : "Alege data în cardul de mai jos.", null],
-      [!!p.evaluator_id, p.evaluator2_id ? "Doi evaluatori alocați" : "Evaluator alocat", p.evaluator_id ? [p.evaluator, p.evaluator2].filter(Boolean).join(" și ") : "Alege evaluatorii în Comisia, cardul „Evaluatori și asistenți”.", "comisia"],
+      [!!p.evaluator_id, multiEv(p) ? "Grup de " + p.evaluatori_nume.length + " evaluatori alocat" : p.evaluator2_id ? "Doi evaluatori alocați" : "Evaluator alocat", p.evaluator_id ? numeEvaluatori(p) : "Alege evaluatorii în Comisia, cardul „Evaluatori și asistenți”.", "comisia"],
       [!!p.decizie_cheie, "Decizia comisiei încărcată", p.decizie_cheie ? (p.decizie_nume || "") : "Încarcă decizia de numire în Comisia.", "comisia"],
       [presedinte, "Președintele comisiei desemnat", presedinte ? "" : "Adaugă funcția „Președinte” în Comisia.", "comisia"],
       [elevi.length > 0, "Elevii probei în listă", elevi.length ? elevi.length + " elevi" : "Adaugă elevii în fila Elevii.", "elevi"],

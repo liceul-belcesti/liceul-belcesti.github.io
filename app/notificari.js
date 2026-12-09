@@ -1,10 +1,10 @@
 // Centrul de notificări (clopoțelul): tot ce e nou în platformă, într-o singură listă, cu file „Nevăzute” și „Văzute”.
-import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261209t";
-import { fereastra, inchideFereastra } from "./ui.js?v=20261209t";
+import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261209u";
+import { fereastra, inchideFereastra } from "./ui.js?v=20261209u";
 
 const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", utilizatori: "Utilizatori" };
 // Notificările de examen duc direct în fila unde se rezolvă.
-const FILA_EXAMEN = { cerere_redeschidere: "corectare", fara_consens: "corectare", mesaj_conducere: "lucrari", media_acceptata: "lucrari", lucrare_inchisa: "lucrari", cerere_barem: "barem", nr_neidentificat: "sala", redeschis_admin: "lucrari", redeschis_nota: "lucrari", cerere_respinsa: "lucrari", barem_aprobat: "barem", barem_respins: "barem" };
+const FILA_EXAMEN = { cerere_redeschidere: "corectare", fara_consens: "corectare", mesaj_conducere: "lucrari", media_acceptata: "lucrari", lucrare_inchisa: "lucrari", alocare_noua: "lucrari", alocare_mutata: "lucrari", cerere_barem: "barem", nr_neidentificat: "sala", redeschis_admin: "lucrari", redeschis_nota: "lucrari", cerere_respinsa: "lucrari", barem_aprobat: "barem", barem_respins: "barem" };
 const dataOra = (t) => {
   if (!t) return "";
   const p = {};

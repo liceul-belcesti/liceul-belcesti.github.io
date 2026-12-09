@@ -971,3 +971,7 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-pregatire-t { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .ex-pregatire-l li.lipsa .ex-pregatire-t b { text-decoration:none; }
 @media print { .ex-pregatire-m { color:#000 !important; } }
+
+/* Repartizarea pe evaluatori (grup) */
+.ex-grup-rand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 7px 0; border-top: 1px solid var(--linie, #e3e6ea); }
+.ex-grup-rand:first-of-type { border-top: 0; }
