@@ -961,3 +961,13 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ex-tabst tr.ex-it-tot th, .ex-tabst tr.ex-it-tot td { background:color-mix(in srgb, var(--text) 14%, transparent); border-top:2px solid var(--text); }
 .ex-dest { display:flex; flex-wrap:wrap; gap:14px; margin:6px 0 10px; }
 .ex-dest label { display:flex; align-items:center; gap:6px; font-weight:600; }
+
+/* Pregătirea probei (Organizare) */
+.ex-pregatire-l { list-style:none; margin:8px 0 0; padding:0; }
+.ex-pregatire-l li { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:start; gap:8px; padding:8px 0; border-top:1px solid var(--line-soft); }
+.ex-pregatire-m { font-weight:800; font-size:1.05rem; line-height:1.3; text-align:center; }
+.ex-pregatire-l li.ok .ex-pregatire-m { color:#0f766e; }
+.ex-pregatire-l li.lipsa .ex-pregatire-m { color:#b45309; }
+.ex-pregatire-t { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.ex-pregatire-l li.lipsa .ex-pregatire-t b { text-decoration:none; }
+@media print { .ex-pregatire-m { color:#000 !important; } }
