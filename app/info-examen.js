@@ -3,6 +3,9 @@
 export default [
   // ---------- Pagina cu probele ----------
   ["Probă nouă", "Deschide formularul pentru o probă nouă: alegi clasa, disciplina, titlul, data, evaluatorii și dacă lucrările sunt secretizate.", "Se creează proba, cu baremul gol. Documentele, comisia, elevii și sălile se completează apoi în filele ei."],
+  [/^Rezumat$/, "Arată, pentru fiecare disciplină, media, câte note sunt de cel puțin 5, nota cea mai mică și cea mai mare și câți elevi sunt pe intervale de note.", "Doar citești."],
+  [/^Elevi \(\d+\)$/, "Lista elevilor cu nota la fiecare disciplină și media. O poți filtra pe clasă și sorta după orice coloană.", "Doar citești."],
+  [/^Pe itemi$/, "Arată media pe fiecare item din barem, câți elevi au luat zero și ce litere au ales la grile.", "Doar citești."],
   ["Statistici", "Deschide statisticile tuturor probelor: note pe discipline și clase, medii, sortări, filtru pe clasă.", "Doar citești; poți descărca în Excel sau tipări. Nu se schimbă nimic în probe."],
   [/^Instrucțiuni$/, "Deschide instrucțiunile pas cu pas pentru rolul tău (administrator, evaluator, asistent etc.).", "Se afișează într-o fereastră; din fila Instrucțiuni le poți și tipări."],
   ["Deschide", "Deschide proba pentru a lucra în ea.", "Vezi filele probei (Organizare, Desfășurare, Evaluare, Rezultate).", { unde: ".ev-lucr-b" }],

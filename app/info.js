@@ -4,7 +4,7 @@
 //  - potrivire: text exact (fără diferență între litere mari/mici) sau expresie regulată, comparată cu textul butonului
 //  - unde: opțional, selector CSS al unui element-părinte în care trebuie să fie butonul (de exemplu „.ex-pregatire”)
 //  - in: opțional, se potrivește cu titlul ferestrei în care e butonul sau cu titlul cardului lui (pentru butoane cu același nume și efecte diferite)
-import { h } from "./core.js?v=20261209za";
+import { h } from "./core.js?v=20261209zb";
 
 const MODULE_FISIERE = {
   "": ["info-acasa"],
@@ -28,7 +28,7 @@ async function incarcaDictionare() {
   for (const f of fisiere) {
     if (dictionare.has(f)) continue;
     dictionare.set(f, []);
-    try { const m = await import("./" + f + ".js?v=20261209za"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
+    try { const m = await import("./" + f + ".js?v=20261209zb"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
   }
   intrari = fisiere.flatMap((f) => dictionare.get(f) || []);
   gen++;
