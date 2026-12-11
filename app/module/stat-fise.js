@@ -1,6 +1,6 @@
 // Fișele A4 pe elev (nota, punctajul pe itemi, medii de comparație, observații descriptive): folosite de conducere (Statistici) și de destinatarii statisticilor trimise.
-import { fmtData, h } from "../core.js?v=20261209zg";
-import { fereastra, inchideFereastra } from "../ui.js?v=20261209zg";
+import { fmtData, h } from "../core.js?v=20261209zh";
+import { fereastra, inchideFereastra } from "../ui.js?v=20261209zh";
 
 export const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const nz = (x) => (x === null || x === undefined ? "" : Number(x).toFixed(2).replace(".", ","));

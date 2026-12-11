@@ -1091,3 +1091,14 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 }
 .st-clase + .st-clase { margin-top:-2px; }
 .st-clase[aria-label="Disciplina"] button { border-radius:10px; }
+
+/* Statistici: „Înapoi la probe” și „Trimite statistici” au forma filelor, dar alte culori (portocaliu, respectiv turcoaz) */
+.st-pil { flex:none; min-height:42px; padding:0 16px; border-radius:999px; font-weight:700; font-size:.92rem; white-space:nowrap; box-shadow:none; }
+.st-pil.st-inapoi { background:var(--card); color:#a8480b; border:1.5px solid #d9701c; }
+.st-pil.st-inapoi:hover { background:#fbeadb; }
+.st-pil.st-trimite { border:1.5px solid transparent; }
+.btn.st-pil { min-height:42px; height:42px; padding:0 16px; line-height:1; }
+.rand-btn:has(> .st-tabs) { align-items:center; }
+.rand-btn > .st-tabs { margin:0; }
+.st-sep { flex:none; width:2px; height:30px; border-radius:1px; background:color-mix(in srgb, var(--text) 45%, transparent); }
+@media (max-width:639px) { .st-sep { display:none; } }

@@ -1,15 +1,15 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zg";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zg";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zg";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zg";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zg";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zg";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zg";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zg";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zg";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zh";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zh";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zh";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zh";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zh";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zh";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zh";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zh";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zh";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -299,7 +299,7 @@ export async function randeazaExamen(zona, tip) {
   // ----- Statistici (conducere): note pe discipline, medie, sortări, statistici de bază -----
   async function statistici() {
     eliberez(); arataMesaj(msg, "");
-    const inapoi = h("button", { class: "btn neutru mic", type: "button", text: "← Înapoi la probe", onclick: () => lista() });
+    const inapoi = h("button", { class: "btn neutru st-pil st-inapoi", type: "button", text: "← Înapoi la probe", onclick: () => lista() });
     umple(corp, h("p", { class: "mic", text: "Se încarcă statisticile…" }));
     const { data, error } = await db.rpc("examen_statistici", { p_tip: tip });
     if (error) { umple(corp, inapoi); eroare(error, "Statisticile nu au putut fi încărcate."); return; }
@@ -531,7 +531,7 @@ export async function randeazaExamen(zona, tip) {
         h("select", { "aria-label": "Ordinea itemilor", onchange: (ev) => { st2.mod = ev.target.value; desenItemi(); } },
           [["barem", "Ordinea din barem, cu totaluri"], ["grei", "Cei mai grei întâi"], ["usori", "Cei mai ușori întâi"]].map(([v, t]) => h("option", { value: v, text: t })))),
       zonaItemi);
-    umple(corp, h("div", { class: "rand-btn" }, inapoi, barTab, h("button", { class: "btn neutru mic", type: "button", text: "Trimite statistici", onclick: trimite })), zona, cardItemi);
+    umple(corp, h("div", { class: "rand-btn" }, inapoi, h("span", { class: "st-sep", "aria-hidden": "true" }), barTab, h("span", { class: "st-sep", "aria-hidden": "true" }), h("button", { class: "btn st-pil st-trimite", type: "button", text: "Trimite statistici", onclick: trimite })), zona, cardItemi);
     deseneaza();
     incarcaItemi();
   }
