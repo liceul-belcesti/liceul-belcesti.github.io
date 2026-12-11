@@ -1,15 +1,15 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zh";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zh";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zh";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zh";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zh";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zh";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zh";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zh";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zh";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zi";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zi";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zi";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zi";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zi";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zi";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zi";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zi";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zi";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -358,12 +358,64 @@ export async function randeazaExamen(zona, tip) {
       if (itemiCurente) X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Probă: " + itemiCurente.eticheta], GOL_ITEMI].concat(itemiCurente.randuri.map(randItem))), "Pe itemi");
       X.writeFile(wb, "statistici-" + (tip === "en" ? "evaluarea-nationala" : "bacalaureat") + (st.clasa ? "-" + st.clasa : "") + (st.disc ? "-" + pm.get(st.disc).disciplina.toLowerCase().replace(/[^a-z0-9ăâîșț]+/g, "-") : "") + ".xlsx");
     };
+    // ----- Rezumat la tipar: aceleași cartonașe ca pe ecran, în alb-negru, cu antet, data și semnătura directorului -----
+    const CSS_REZ = ".cap{display:flex;align-items:center;gap:12px;margin-bottom:4px}h1{font-size:17px;margin:12px 0 3px;letter-spacing:.05em}.meta{margin:0 0 3px;font-size:12px;line-height:1.45}" +
+      ".gr{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.c{border:1.6px solid #000;border-radius:9px;padding:10px 12px;break-inside:avoid;page-break-inside:avoid}.c.gen{grid-column:1/-1}" +
+      ".c h3{margin:0 0 9px;padding-bottom:5px;border-bottom:1px solid #000;font-size:14px}.m4{display:grid;grid-template-columns:1fr 1fr;gap:7px}.c.gen .m4{grid-template-columns:repeat(4,1fr)}" +
+      ".m{border:1px solid #000;border-radius:6px;padding:6px 9px}.m span{display:block;font-size:9px;letter-spacing:.07em;text-transform:uppercase}.m b{display:block;font-size:18px;margin-top:2px}.m em{display:block;font-style:normal;font-size:11px;font-weight:700}.m sup{font-size:9px}" +
+      ".br{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11px}.br .t{width:58px}.br .p{flex:1;border:1px solid #000;height:11px;box-sizing:border-box}.br .p i{display:block;height:0;border-top:9px solid #000}.br b{width:24px;text-align:right;font-size:14px}" +
+      ".nt{margin-top:9px;padding-top:5px;border-top:1px solid #000;font-size:9.5px;line-height:1.4}.nt p{margin:1px 0}" +
+      ".semn{display:flex;justify-content:space-between;align-items:flex-end;margin-top:46px;page-break-inside:avoid}.semn div{line-height:1.8}";
+    const cardTipar = (nume, v, aplicabili, gen) => {
+      const c = calc(v);
+      if (!c.n) return "<div class=\"c\"><h3>" + esc(nume) + "</h3><p>Nicio notă încă.</p></div>";
+      const abs = aplicabili - c.n, note = [];
+      const nt = (t) => { note.push(t); return note.length; };
+      const n1 = gen ? nt("Media se calculează doar pentru elevii care au notă la toate disciplinele.") : 0;
+      const n3 = abs ? nt(gen ? abs + (abs === 1 ? " elev nu are notă la toate disciplinele." : " elevi nu au notă la toate disciplinele.") : abs + (abs === 1 ? " elev absent sau fără lucrare." : " elevi absenți sau fără lucrare.")) : 0;
+      const m = (et, val, nr, extra) => "<div class=\"m\"><span>" + et + "</span><b>" + esc(String(val)) + (nr ? "<sup>" + nr + "</sup>" : "") + "</b>" + (extra ? "<em>" + extra + "</em>" : "") + "</div>";
+      return "<div class=\"c" + (gen ? " gen" : "") + "\"><h3>" + esc(nume) + "</h3><div class=\"m4\">" + m("Media", nz(c.medie), n1) + m("Note ≥ 5", c.p5 + " din " + c.n, 0, pct(c.p5, c.n)) + m("Min – Max", nz(c.min) + " – " + nz(c.max), 0) + m(gen ? "Elevi" : "Prezenți", c.n, n3) + "</div>" +
+        [["sub 5", c.i1], ["5 – 6,99", c.i2], ["7 – 8,99", c.i3], ["9 – 10", c.i4]].map(([t, n]) => "<div class=\"br\"><span class=\"t\">" + t + "</span><span class=\"p\"><i style=\"width:" + Math.round(n * 100 / c.n) + "%\"></i></span><b>" + n + "</b></div>").join("") +
+        (note.length ? "<div class=\"nt\">" + note.map((t, i) => "<p><sup>" + (i + 1) + "</sup> " + esc(t) + "</p>").join("") + "</div>" : "") + "</div>";
+    };
+    const rezumatHtml = () => {
+      const l = sortate(), pv = probeV();
+      const cards = pv.map((q) => { const ap = l.filter((e) => e.note.has(q.id)); return cardTipar(q.eticheta, ap.map((e) => e.note.get(q.id)).filter((x) => x !== null), ap.length, false); });
+      if (pv.length > 1) cards.push(cardTipar("Media generală", l.filter((e) => e.media !== null).map((e) => e.media), l.length, true));
+      const cap = "<div class=\"cap\"><img src=\"" + esc(location.origin + "/logo-scoala.jpg") + "\" alt=\"\" style=\"height:52px\"><div><b>LICEUL TEHNOLOGIC „VICTOR MIHĂILESCU CRAIU” BELCEȘTI</b></div></div>";
+      return cap + "<h1>STATISTICI · REZUMAT</h1><p class=\"meta\"><b>" + esc(titlu) + "</b> · " + (st.clasa ? "clasa " + esc(st.clasa) : "toate clasele") + " · " + l.length + (l.length === 1 ? " elev" : " elevi") + "</p>" +
+        "<p class=\"meta\">Probe: " + pv.map((q) => esc(q.disciplina) + " (" + esc(fmtData(q.data)) + ")").join(", ") + "</p><div class=\"gr\">" + cards.join("") + "</div>" +
+        "<div class=\"semn\"><div>Data: ____ / ____ / ________</div><div>Director, prof. Cătălin Ionuț BAZILUC<br>Semnătura: ____________________</div></div>";
+    };
+    // Pagina de tipărit stă sub cartonașe și se poate modifica pe loc; modificările se păstrează cât timp selecția (clasa și disciplina) rămâne aceeași.
+    let rezRoot = null;
+    const rezEdit = { cheie: "", html: "" };
+    const paginaRezumat = () => {
+      const cheie = st.clasa + "|" + st.disc;
+      const gazda = h("div", { class: "st-pag", style: "display:block;width:100%;min-width:0;max-width:100%;overflow:hidden" });
+      const umbra = gazda.attachShadow({ mode: "open" });
+      const stil = document.createElement("style");
+      stil.textContent = ":host{display:block}.pagina{margin:0 auto;background:#fff;color:#000;width:794px;box-sizing:border-box;padding:48px;font-family:Arial,Helvetica,sans-serif;font-size:12px;box-shadow:0 1px 8px rgba(0,0,0,.35);outline:none;transform-origin:top left}.pagina:hover,.pagina:focus{box-shadow:0 0 0 2px #1f4fb8,0 1px 8px rgba(0,0,0,.35)}" + CSS_REZ;
+      const pagina = document.createElement("div");
+      pagina.className = "pagina"; pagina.contentEditable = "true"; pagina.spellcheck = false;
+      pagina.setAttribute("aria-label", "Pagina de tipărit, se poate modifica");
+      pagina.innerHTML = rezEdit.cheie === cheie && rezEdit.html ? rezEdit.html : rezumatHtml();
+      pagina.addEventListener("input", () => { rezEdit.cheie = cheie; rezEdit.html = pagina.innerHTML; });
+      umbra.append(stil, pagina);
+      rezRoot = pagina;
+      const ajusteaza = () => { const w = gazda.clientWidth; if (w > 0) { const z = Math.min(1, w / 794); pagina.style.zoom = String(z); } };
+      if (window.ResizeObserver) new ResizeObserver(ajusteaza).observe(gazda); else { requestAnimationFrame(ajusteaza); window.addEventListener("resize", ajusteaza); }
+      return h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Pagina de tipărit" }),
+        h("button", { class: "btn neutru mic", type: "button", text: "Tipărește pagina", onclick: tipar }),
+        h("button", { class: "btn neutru mic", type: "button", text: "Refă pagina din date", onclick: () => { rezEdit.html = ""; rezEdit.cheie = ""; deseneaza(); } })),
+        h("p", { class: "mic", text: "Poți modifica orice text din pagină (apasă pe el și scrie). Tipărirea iese exact cum o vezi aici. Modificările se păstrează cât timp nu schimbi clasa sau disciplina." }), gazda);
+    };
     const tipar = () => {
       // Se tipărește doar ce e selectat: fila deschisă și clasa aleasă sus.
       const l = sortate(), pv = probeV(), clasaTxt = (st.clasa ? " · clasa " + esc(st.clasa) : " · toate clasele") + (st.disc ? " · " + esc(pm.get(st.disc).eticheta) : "");
       const tabel = (cap, randuri) => "<table><tr>" + cap.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + randuri.map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>";
       let corpT;
-      if (st.vedere === "rezumat") corpT = "<h2>" + esc(titlu) + " · rezumat" + clasaTxt + "</h2>" + tabel(GOL_STAT, statistica(l));
+      if (st.vedere === "rezumat") { tipareste(rezRoot ? rezRoot.innerHTML : rezumatHtml(), CSS_REZ); return; }
       else if (st.vedere === "elevi") corpT = "<h2>" + esc(titlu) + " · note" + clasaTxt + "</h2>" + tabel(["Nr.", "Elev", "Clasa"].concat(pv.map((q) => q.eticheta), st.disc ? [] : ["Media"]), l.map((e, i) => [String(i + 1), e.nume, e.clasa].concat(pv.map((q) => celula(e, q)), st.disc ? [] : [e.media === null ? "" : nz(e.media)])));
       else if (itemiCurente && itemiCurente.randuri.length) corpT = "<h2>" + esc(titlu) + " · pe itemi · " + esc(itemiCurente.eticheta) + "</h2>" + tabel(GOL_ITEMI, itemiCurente.randuri.map(randItem));
       else { eroare(null, "Nu sunt date pe itemi de tipărit pentru proba aleasă."); return; }
@@ -470,7 +522,7 @@ export async function randeazaExamen(zona, tip) {
       if (st.vedere === "rezumat") {
         const cards = probeV().map((q) => { const ap = l.filter((e) => e.note.has(q.id)); return cardDisc(q.eticheta, ap.map((e) => e.note.get(q.id)).filter((x) => x !== null), ap.length, false); });
         if (probeV().length > 1) cards.push(cardDisc("Media generală", l.filter((e) => e.media !== null).map((e) => e.media), l.length, true));
-        umple(zona, filtre(), h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") + (st.clasa ? " · clasa " + st.clasa : " · toate clasele") }), actiuni(), h("div", { class: "st-grila" }, cards));
+        umple(zona, filtre(), h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") + (st.clasa ? " · clasa " + st.clasa : " · toate clasele") }), actiuni(), h("div", { class: "st-grila" }, cards), paginaRezumat());
         return;
       }
       const capTab = coloane().map(([v, t]) => h("th", { class: v === "nume" || v === "clasa" ? "" : "n", "aria-sort": st.col === v ? (st.dir > 0 ? "ascending" : "descending") : "none" },
