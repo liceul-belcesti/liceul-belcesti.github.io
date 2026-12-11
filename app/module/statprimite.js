@@ -1,8 +1,8 @@
 // Statistici primite: ce a trimis conducerea dirigintelui sau profesorului de specialitate (Evaluarea Națională / Bacalaureat).
 // Pagină doar de citit: rezumat pe clasă, notele elevilor și fișele A4 (fiecare elev pe o pagină, tipărite pe rând sau toate).
-import { db, h, umple, fmtData } from "../core.js?v=20261209ze";
-import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261209ze";
-import { CSS_FISA, fiseProba, grupeazaPeElev, tipareste, esc, nz } from "./stat-fise.js?v=20261209ze";
+import { db, h, umple, fmtData } from "../core.js?v=20261209zf";
+import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261209zf";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise, tipareste, esc, nz } from "./stat-fise.js?v=20261209zf";
 
 const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
 const TIP = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -139,14 +139,14 @@ export async function randeaza(zona) {
     try { fise = await incarcaFise(g); } catch (e) { umple(continut, chips(), info); arataMesaj(msg, (e && e.message) || "Fișele nu au putut fi pregătite."); return; }
     if (st.g !== g) return;
     if (!fise.length) { umple(continut, chips(), info, h("div", { class: "card" }, h("p", { text: "Nu sunt fișe pentru această clasă (elevii trebuie să aibă notă finală)." }))); return; }
-    const toate = h("button", { class: "btn mic", type: "button", text: "Tipărește toate fișele clasei (" + fise.length + ")", onclick: () => tipareste(fise.map((e) => e.p.join("")).join(""), CSS_FISA) });
+    const toate = [h("button", { class: "btn neutru mic", type: "button", text: "Vezi fișele", onclick: () => previzualizeazaFise(fise, "Fișe · clasa " + g.clasa) }), h("button", { class: "btn mic", type: "button", text: "Tipărește toate fișele clasei (" + fise.length + ")", onclick: () => tipareste(fise.map((e) => e.p.join("")).join(""), CSS_FISA) })];
     umple(continut, chips(), info,
       h("p", { class: "mic", text: "Fiecare fișă are o singură pagină A4 pe disciplină și se poate tipări separat, pentru a fi dată elevului." }),
       h("div", { class: "ex-stat-filtre" }, toate),
       h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Fișe pe elev · " + fise.length })),
         h("div", { class: "ex-tabst st-lista" }, h("table", null, h("thead", null, h("tr", null, h("th", { class: "n", text: "Nr." }), h("th", { text: "Elev" }), h("th", { text: "" }))),
           h("tbody", null, fise.map((e, i) => h("tr", null, h("td", { class: "n st-nr", text: String(i + 1) }), h("td", { class: "st-nume", text: e.nume }),
-            h("td", null, h("button", { class: "btn neutru mic", type: "button", text: "Tipărește fișa", "aria-label": "Tipărește fișa elevului " + e.nume, onclick: () => tipareste(e.p.join(""), CSS_FISA) })))))))));
+            h("td", { class: "rand-btn", style: "margin:0" }, h("button", { class: "btn neutru mic", type: "button", text: "Vezi fișa", "aria-label": "Vezi fișa elevului " + e.nume, onclick: () => previzualizeazaFise([e], "Fișa · " + e.nume) }), h("button", { class: "btn neutru mic", type: "button", text: "Tipărește fișa", "aria-label": "Tipărește fișa elevului " + e.nume, onclick: () => tipareste(e.p.join(""), CSS_FISA) })))))))));
   }
 
   umple(corp, barTab, continut);

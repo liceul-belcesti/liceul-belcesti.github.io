@@ -1,5 +1,6 @@
 // Fișele A4 pe elev (nota, punctajul pe itemi, medii de comparație, observații descriptive): folosite de conducere (Statistici) și de destinatarii statisticilor trimise.
-import { fmtData } from "../core.js?v=20261209ze";
+import { fmtData, h } from "../core.js?v=20261209zf";
+import { fereastra, inchideFereastra } from "../ui.js?v=20261209zf";
 
 export const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const nz = (x) => (x === null || x === undefined ? "" : Number(x).toFixed(2).replace(".", ","));
@@ -69,4 +70,23 @@ export function grupeazaPeElev(liste) {
   const pagini = new Map();
   liste.forEach((e) => { if (!pagini.has(e.elev_id)) pagini.set(e.elev_id, { elev_id: e.elev_id, nume: e.nume, clasa: e.clasa, p: [] }); pagini.get(e.elev_id).p.push(e.html); });
   return [...pagini.values()].sort((a, b) => ro(a.clasa, b.clasa) || ro(a.nume, b.nume));
+}
+
+// Previzualizare pe ecran (pagini A4) înainte de tipărire. lista = rezultatul lui grupeazaPeElev().
+export function previzualizeazaFise(lista, titlu) {
+  const doc = "<!doctype html><html lang=\"ro\"><head><meta charset=\"utf-8\"><style>@page{size:A4;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:12px;margin:0;background:#cfd4d7;padding:12px}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #000;padding:4px 6px;text-align:left}" + CSS_FISA +
+    ".fisa{background:#fff;width:210mm;min-height:297mm;box-sizing:border-box;padding:14mm;margin:0 auto 14px;box-shadow:0 1px 6px rgba(0,0,0,.35);page-break-after:auto}.fisa:last-child{page-break-after:auto}.elev-bloc{scroll-margin-top:12px}</style></head><body>" +
+    lista.map((e, i) => "<div class=\"elev-bloc\" id=\"e" + i + "\">" + e.p.join("") + "</div>").join("") + "</body></html>";
+  const f = h("iframe", { class: "fisa-prev", title: "Previzualizare fișe", style: "width:100%;height:calc(94vh - 200px);min-height:300px;border:1px solid var(--line);border-radius:10px;background:#cfd4d7" });
+  const sel = h("select", { "aria-label": "Alege elevul", onchange: () => { const d = f.contentDocument; const el = d && d.getElementById("e" + sel.value); if (el) el.scrollIntoView(); } },
+    lista.map((e, i) => h("option", { value: String(i), text: e.clasa + " · " + e.nume })));
+  const doar = h("button", { class: "btn neutru mic", type: "button", text: "Tipărește fișa elevului ales", onclick: () => { const e = lista[Number(sel.value)]; if (e) tipareste(e.p.join(""), CSS_FISA); } });
+  const toate = h("button", { class: "btn mic", type: "button", text: "Tipărește toate (" + lista.length + ")", onclick: () => tipareste(lista.map((e) => e.p.join("")).join(""), CSS_FISA) });
+  const fund = fereastra(titlu || "Fișe pe elev", h("div", null,
+    h("p", { class: "mic", text: "Așa arată fișele la tipărire: fiecare elev pe câte o pagină A4. Alege un elev ca să-l vezi, apoi tipărește." }),
+    h("div", { class: "ex-stat-filtre" }, sel, doar, toate, h("button", { class: "btn neutru mic", type: "button", text: "Închide", onclick: inchideFereastra })), f), { focus: "select" });
+  const foaie = fund.querySelector(".foaie");
+  if (foaie) foaie.style.cssText += ";width:min(980px,96vw);max-width:96vw;max-height:96vh;overflow:auto";
+  f.srcdoc = doc;
+  f.addEventListener("load", () => { const d = f.contentDocument; if (d && d.body) { const z = Math.min(1, (f.clientWidth - 24) / 794); if (z < 1) d.body.style.zoom = String(z); } });
 }
