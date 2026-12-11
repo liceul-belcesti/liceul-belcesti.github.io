@@ -1,14 +1,15 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zf";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zf";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zf";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zf";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zf";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zf";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zf";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zf";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zg";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zg";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zg";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zg";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zg";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zg";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zg";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zg";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zg";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -452,21 +453,29 @@ export async function randeazaExamen(zona, tip) {
               coloane().map(([v, t]) => h("option", { value: v, text: v === "nume" ? "Elev (alfabetic)" : t, selected: v === st.col })))),
           h("button", { class: "st-sens", type: "button", "aria-label": "Schimbă sensul sortării", onclick: () => { st.dir = -st.dir; deseneaza(); } },
             st.dir > 0 ? "▲ Crescător" : "▼ Descrescător"))] : null);
+    // Butoanele fiecărei statistici, deasupra cartonașelor: Excel și tipărire la toate, fișele A4 doar la Elevi.
+    const actiuni = (...extra) => h("div", { class: "rand-btn" }, h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }), h("button", { class: "btn neutru mic", type: "button", text: "Tipărește", onclick: tipar }), extra);
     const deseneaza = () => {
       const l = sortate();
-      umple(barTab, [["rezumat", "Rezumat"], ["elevi", "Elevi (" + elevi.length + ")"], ["itemi", "Pe itemi"]].map(([v, t]) =>
+      umple(barTab, [["rezumat", "Rezumat"], ["elevi", "Elevi"], ["itemi", "Itemi"], ["borderou", "Borderou"]].map(([v, t]) =>
         h("button", { type: "button", "aria-selected": st.vedere === v ? "true" : "false", text: t, onclick: () => { st.vedere = v; if (v === "itemi" && st.disc && st2.proba !== st.disc) { st2.proba = st.disc; const sel = cardItemi.querySelector("select"); if (sel) sel.value = st.disc; incarcaItemi(); } deseneaza(); } })));
       cardItemi.hidden = st.vedere !== "itemi";
-      if (st.vedere === "itemi") { umple(zona); return; }
+      if (st.vedere === "itemi") { umple(zona, actiuni()); return; }
+      if (st.vedere === "borderou") {
+        umple(zona, h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Borderoul final" })),
+          h("p", { class: "mic", text: "Elevii pe clase, nota fiecărui evaluator, nota finală și semnăturile evaluatorilor. Îl vezi ca pe hârtie, apoi îl tipărești sau îl descarci în Excel." }),
+          h("div", { class: "rand-btn" }, probe.map((q) => h("button", { class: "btn neutru mic", type: "button", text: "Borderou final · " + q.eticheta, onclick: () => deschideBorderouFinal({ id: q.id }, eroare) })))));
+        return;
+      }
       if (st.vedere === "rezumat") {
         const cards = probeV().map((q) => { const ap = l.filter((e) => e.note.has(q.id)); return cardDisc(q.eticheta, ap.map((e) => e.note.get(q.id)).filter((x) => x !== null), ap.length, false); });
         if (probeV().length > 1) cards.push(cardDisc("Media generală", l.filter((e) => e.media !== null).map((e) => e.media), l.length, true));
-        umple(zona, filtre(), h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") + (st.clasa ? " · clasa " + st.clasa : " · toate clasele") }), h("div", { class: "st-grila" }, cards));
+        umple(zona, filtre(), h("p", { class: "mic", text: l.length + (l.length === 1 ? " elev" : " elevi") + (st.clasa ? " · clasa " + st.clasa : " · toate clasele") }), actiuni(), h("div", { class: "st-grila" }, cards));
         return;
       }
       const capTab = coloane().map(([v, t]) => h("th", { class: v === "nume" || v === "clasa" ? "" : "n", "aria-sort": st.col === v ? (st.dir > 0 ? "ascending" : "descending") : "none" },
         h("button", { class: "ex-stat-th", type: "button", onclick: () => { if (st.col === v) st.dir = -st.dir; else { st.col = v; st.dir = (v === "nume" || v === "clasa") ? 1 : -1; } deseneaza(); } }, t + (st.col === v ? (st.dir > 0 ? " ▲" : " ▼") : " ↕"))));
-      umple(zona, filtre(),
+      umple(zona, filtre(), actiuni(h("button", { class: "btn neutru mic", type: "button", text: "Fișe pe elev (A4)", onclick: fise })),
         h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Note · " + l.length + (l.length === 1 ? " elev" : " elevi") })),
           h("div", { class: "ex-tabst st-lista" }, h("table", null, h("thead", null, h("tr", null, h("th", { class: "n", text: "Nr." }), capTab)),
             h("tbody", null, l.map((e, i) => h("tr", null, h("td", { class: "n st-nr", text: String(i + 1) }), h("td", { class: "st-nume", text: e.nume }), h("td", { class: "st-clasa", text: e.clasa }),
@@ -522,7 +531,7 @@ export async function randeazaExamen(zona, tip) {
         h("select", { "aria-label": "Ordinea itemilor", onchange: (ev) => { st2.mod = ev.target.value; desenItemi(); } },
           [["barem", "Ordinea din barem, cu totaluri"], ["grei", "Cei mai grei întâi"], ["usori", "Cei mai ușori întâi"]].map(([v, t]) => h("option", { value: v, text: t })))),
       zonaItemi);
-    umple(corp, h("div", { class: "rand-btn" }, inapoi, h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }), h("button", { class: "btn neutru mic", type: "button", text: "Tipărește", onclick: tipar }), h("button", { class: "btn neutru mic", type: "button", text: "Fișe pe elev (A4)", onclick: fise }), h("button", { class: "btn mic", type: "button", text: "Trimite statistici", onclick: trimite })), barTab, zona, cardItemi);
+    umple(corp, h("div", { class: "rand-btn" }, inapoi, barTab, h("button", { class: "btn neutru mic", type: "button", text: "Trimite statistici", onclick: trimite })), zona, cardItemi);
     deseneaza();
     incarcaItemi();
   }
@@ -1823,6 +1832,7 @@ export async function randeazaExamen(zona, tip) {
       const deseneaza = () => { aplicaSortarea(); umple(zonaRez, h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Rezultate · " + r.length + (r.length === 1 ? " elev" : " elevi") }),
         h("select", { class: "ex-sortare", "aria-label": "Sortează rezultatele", onchange: (ev) => { sortare = ev.target.value; deseneaza(); } },
           [["nume", "Sortare: nume"], ["nota-desc", "Sortare: nota finală, mare → mică"], ["nota-asc", "Sortare: nota finală, mică → mare"], ["clasa", "Sortare: clasă"], ["nr", "Sortare: număr lucrare"]].map(([v, t]) => h("option", { value: v, text: t, selected: v === sortare }))),
+        p.conducere ? h("button", { class: "btn mic", type: "button", text: "Borderou final", onclick: () => deschideBorderouFinal(p, eroare) }) : null,
         h("button", { class: "btn neutru mic", type: "button", text: "Descarcă în Excel", onclick: excel }),
         h("button", { class: "btn neutru mic", type: "button", text: "Tipărește", onclick: () => tipareste("<h2>" + esc(p.titlu) + "</h2><p>" + esc(fmtData(p.data_proba) + " · clasa " + p.clasa + " · " + p.disciplina) + "</p><table><tr><th>Nr.</th><th>Elev</th><th>Clasa</th><th>Nr. lucrare</th><th>Cod</th><th>Nota finală</th></tr>" +
           r.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nume) + "</td><td>" + esc(x.clasa) + "</td><td>" + esc(x.nr_lucrare || "") + "</td><td>" + esc(x.cod || "") + "</td><td>" + esc(text(x)) + "</td></tr>").join("") + "</table>") })),

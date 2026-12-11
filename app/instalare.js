@@ -1,7 +1,7 @@
 // Instalarea aplicației pe telefon, direct de pe ecranul de autentificare.
 // Android (Chrome) și Windows (Chrome, Edge): butonul pornește instalarea; pictograma „Școala” apare singură pe ecranul telefonului sau pe desktop.
 // iPhone / iPad: Apple nu permite instalarea automată dintr-o pagină, deci butonul arată cei 3 pași.
-import { h } from "./core.js?v=20261209zf";
+import { h } from "./core.js?v=20261209zg";
 
 const ua = navigator.userAgent || "";
 const eIos = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

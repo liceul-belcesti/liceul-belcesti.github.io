@@ -1,6 +1,6 @@
 // Fișele A4 pe elev (nota, punctajul pe itemi, medii de comparație, observații descriptive): folosite de conducere (Statistici) și de destinatarii statisticilor trimise.
-import { fmtData, h } from "../core.js?v=20261209zf";
-import { fereastra, inchideFereastra } from "../ui.js?v=20261209zf";
+import { fmtData, h } from "../core.js?v=20261209zg";
+import { fereastra, inchideFereastra } from "../ui.js?v=20261209zg";
 
 export const esc = (t) => String(t === null || t === undefined ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 export const nz = (x) => (x === null || x === undefined ? "" : Number(x).toFixed(2).replace(".", ","));
@@ -85,6 +85,23 @@ export function previzualizeazaFise(lista, titlu) {
   const fund = fereastra(titlu || "Fișe pe elev", h("div", null,
     h("p", { class: "mic", text: "Așa arată fișele la tipărire: fiecare elev pe câte o pagină A4. Alege un elev ca să-l vezi, apoi tipărește." }),
     h("div", { class: "ex-stat-filtre" }, sel, doar, toate, h("button", { class: "btn neutru mic", type: "button", text: "Închide", onclick: inchideFereastra })), f), { focus: "select" });
+  const foaie = fund.querySelector(".foaie");
+  if (foaie) foaie.style.cssText += ";width:min(980px,96vw);max-width:96vw;max-height:96vh;overflow:auto";
+  f.srcdoc = doc;
+  f.addEventListener("load", () => { const d = f.contentDocument; if (d && d.body) { const z = Math.min(1, (f.clientWidth - 24) / 794); if (z < 1) d.body.style.zoom = String(z); } });
+}
+
+// Previzualizare generică (un document A4 pe ecran, cu aceleași reguli de pagină ca la tipărire).
+// butoane: funcție (iframe) => [elemente]; tipărirea se face chiar din previzualizare, deci iese exact ce se vede.
+export function previzualizeazaDoc(titlu, html, css, butoane) {
+  const doc = "<!doctype html><html lang=\"ro\"><head><meta charset=\"utf-8\"><style>@page{size:A4;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;color:#000;font-size:12px;margin:0;background:#cfd4d7;padding:12px}" +
+    ".pag{background:#fff;width:210mm;box-sizing:border-box;padding:14mm;margin:0 auto;min-height:297mm;box-shadow:0 1px 6px rgba(0,0,0,.35)}@media print{body{background:#fff;padding:0}.pag{width:auto;padding:0;margin:0;min-height:0;box-shadow:none}}" +
+    (css || "") + "</style></head><body><div class=\"pag\">" + html + "</div></body></html>";
+  const f = h("iframe", { class: "fisa-prev", title: "Previzualizare", style: "width:100%;height:calc(94vh - 190px);min-height:300px;border:1px solid var(--line);border-radius:10px;background:#cfd4d7" });
+  const tipar = h("button", { class: "btn mic", type: "button", text: "Tipărește", onclick: () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { /* tipărirea blocată */ } } });
+  const fund = fereastra(titlu, h("div", null,
+    h("p", { class: "mic", text: "Așa arată pe hârtie (A4). Tipărirea iese exact ca în previzualizare." }),
+    h("div", { class: "ex-stat-filtre" }, tipar, (butoane ? butoane(f) : []), h("button", { class: "btn neutru mic", type: "button", text: "Închide", onclick: inchideFereastra })), f), { focus: "button" });
   const foaie = fund.querySelector(".foaie");
   if (foaie) foaie.style.cssText += ";width:min(980px,96vw);max-width:96vw;max-height:96vh;overflow:auto";
   f.srcdoc = doc;
