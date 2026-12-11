@@ -1,6 +1,6 @@
 // Ecrane pentru cancelarie: câte un link secret pe cancelarie (administrator, director, director adjunct)
-import { db, h, umple, poate } from "../core.js?v=20261209zb";
-import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zb";
+import { db, h, umple, poate } from "../core.js?v=20261209zc";
+import { capPagina, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zc";
 
 const ADRESA_ECRAN = "https://liceul-belcesti.org/ecran.html#";
 const cand = (t) => new Date(t).toLocaleString("ro-RO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "");

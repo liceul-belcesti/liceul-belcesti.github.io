@@ -1,13 +1,13 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zb";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zb";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zb";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zb";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zb";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zb";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zb";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zc";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zc";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zc";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zc";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zc";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zc";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zc";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -356,12 +356,15 @@ export async function randeazaExamen(zona, tip) {
       X.writeFile(wb, "statistici-" + (tip === "en" ? "evaluarea-nationala" : "bacalaureat") + (st.clasa ? "-" + st.clasa : "") + ".xlsx");
     };
     const tipar = () => {
-      const l = sortate();
-      tipareste("<h2>" + esc(titlu) + " · statistici" + (st.clasa ? " · clasa " + esc(st.clasa) : "") + "</h2>" +
-        "<table><tr>" + GOL_STAT.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + statistica(l).map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>" +
-        "<table><tr><th>Nr.</th><th>Elev</th><th>Clasa</th>" + probe.map((q) => "<th>" + esc(q.eticheta) + "</th>").join("") + "<th>Media</th></tr>" +
-        l.map((e, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(e.nume) + "</td><td>" + esc(e.clasa) + "</td>" + probe.map((q) => "<td>" + esc(celula(e, q)) + "</td>").join("") + "<td>" + (e.media === null ? "" : nz(e.media)) + "</td></tr>").join("") + "</table>" +
-        (itemiCurente ? "<h2 style=\"margin-top:18px\">Pe itemi · " + esc(itemiCurente.eticheta) + "</h2><table><tr>" + GOL_ITEMI.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + itemiCurente.randuri.map((r) => "<tr>" + randItem(r).map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>" : ""));
+      // Se tipărește doar ce e selectat: fila deschisă și clasa aleasă sus.
+      const l = sortate(), clasaTxt = st.clasa ? " · clasa " + esc(st.clasa) : " · toate clasele";
+      const tabel = (cap, randuri) => "<table><tr>" + cap.map((c) => "<th>" + esc(c) + "</th>").join("") + "</tr>" + randuri.map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>";
+      let corpT;
+      if (st.vedere === "rezumat") corpT = "<h2>" + esc(titlu) + " · rezumat" + clasaTxt + "</h2>" + tabel(GOL_STAT, statistica(l));
+      else if (st.vedere === "elevi") corpT = "<h2>" + esc(titlu) + " · note" + clasaTxt + "</h2>" + tabel(["Nr.", "Elev", "Clasa"].concat(probe.map((q) => q.eticheta), ["Media"]), l.map((e, i) => [String(i + 1), e.nume, e.clasa].concat(probe.map((q) => celula(e, q)), [e.media === null ? "" : nz(e.media)])));
+      else if (itemiCurente && itemiCurente.randuri.length) corpT = "<h2>" + esc(titlu) + " · pe itemi · " + esc(itemiCurente.eticheta) + "</h2>" + tabel(GOL_ITEMI, itemiCurente.randuri.map(randItem));
+      else { eroare(null, "Nu sunt date pe itemi de tipărit pentru proba aleasă."); return; }
+      tipareste(corpT);
     };
     const mare = (et, val, nr, mm, procent) => h("div", { class: "st-mare" }, h("span", { class: "st-et", text: et }), h("b", { class: mm ? "st-mm" : "" }, String(val), nr ? h("sup", { text: String(nr) }) : null), procent ? h("em", { class: "st-proc", text: procent }) : null);
     const cardDisc = (nume, v, aplicabili, gen) => {
