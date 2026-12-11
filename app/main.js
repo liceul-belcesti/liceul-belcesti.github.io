@@ -1,9 +1,9 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261209zd";
-import * as auth from "./auth.js?v=20261209zd";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261209zd";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261209zd";
-import { pornesteActualizarea } from "./versiune.js?v=20261209zd";
+import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261209ze";
+import * as auth from "./auth.js?v=20261209ze";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261209ze";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261209ze";
+import { pornesteActualizarea } from "./versiune.js?v=20261209ze";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -22,10 +22,11 @@ async function verificaAcces(sesiune) {
   try { const { data: ap } = await db.rpc("examen_acces_profesor"); stare.examenProf = ap === true; } catch (_) { stare.examenProf = false; }
   try { const { data: da } = await db.rpc("documente_acces"); stare.documente = da === true; } catch (_) { stare.documente = false; }
   try { const { data: dg } = await db.rpc("dirigentie_acces"); stare.dirigentie = dg === true; } catch (_) { stare.dirigentie = false; }
+  try { const { data: sp } = await db.rpc("examen_statistici_acces"); stare.statprimite = sp === true; } catch (_) { stare.statprimite = false; }
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261209zd").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261209ze").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));

@@ -3,6 +3,8 @@
 export default [
   // ---------- Pagina cu probele ----------
   ["Probă nouă", "Deschide formularul pentru o probă nouă: alegi clasa, disciplina, titlul, data, evaluatorii și dacă lucrările sunt secretizate.", "Se creează proba, cu baremul gol. Documentele, comisia, elevii și sălile se completează apoi în filele ei."],
+  ["Fișe pe elev (A4)", "Pregătește pentru tipărit câte o pagină A4 pentru fiecare elev din selecția făcută (clasa și disciplina alese): nota, punctajul la fiecare item, mediile clasei și ale școlii și observații descriptive.", "Doar tipărește. Nu trimite nimic și nu modifică notele."],
+  ["Trimite statistici", "Trimite automat, prin notificare în clopoțel, statisticile clasei alese (sau ale tuturor claselor): dirigintele primește rezumatul, notele și fișele A4 la ambele discipline, iar profesorul de specialitate doar ce ține de disciplina lui. Înainte de trimitere vezi exact cine primește ce.", "Destinatarii văd doar clasa lor, în pagina „Statistici primite”, și pot tipări fișele pe rând. Nu se modifică note. Dacă trimiți din nou, nu se dublează nimic."],
   [/^Rezumat$/, "Arată, pentru fiecare disciplină, media, câte note sunt de cel puțin 5, nota cea mai mică și cea mai mare și câți elevi sunt pe intervale de note.", "Doar citești."],
   [/^Elevi \(\d+\)$/, "Lista elevilor cu nota la fiecare disciplină și media. O poți filtra pe clasă și sorta după orice coloană.", "Doar citești."],
   [/^Pe itemi$/, "Arată media pe fiecare item din barem, câți elevi au luat zero și ce litere au ales la grile.", "Doar citești."],
