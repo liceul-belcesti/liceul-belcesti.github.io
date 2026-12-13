@@ -1116,3 +1116,10 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .st-bifa { display:inline-flex; align-items:center; gap:6px; min-height:36px; cursor:pointer; font-size:.92rem; }
 .st-bifa input { width:20px; height:20px; accent-color:#1f4fb8; flex:none; }
 .st-bifa-tot b { font-size:1rem; }
+.st-pers-cap { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.st-adaugat { background:color-mix(in srgb, var(--text) 4%, transparent); border-radius:10px; padding:8px 10px; }
+.st-adauga { border-top:1.5px solid color-mix(in srgb, var(--text) 25%, transparent); margin-top:10px; padding-top:10px; }
+.st-adauga select { width:100%; min-height:42px; font-weight:700; }
+.st-bifa span { white-space:nowrap; }
+.st-pers-cap button { white-space:nowrap; flex:none; }
+.st-adaugat { padding:8px 4px; }
