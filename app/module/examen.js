@@ -1,15 +1,15 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zi";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zi";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zi";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zi";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zi";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zi";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zi";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zi";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zi";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zj";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zj";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zj";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zj";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zj";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zj";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zj";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zj";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zj";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -436,7 +436,8 @@ export async function randeazaExamen(zona, tip) {
       if (!lista.length) { eroare(null, "Nu sunt fișe de tipărit pentru selecția făcută (elevii trebuie să aibă notă finală)."); return; }
       previzualizeazaFise(lista, "Fișe pe elev · " + (st.clasa ? "clasa " + st.clasa : "toate clasele") + (st.disc ? " · " + (probe.find((q) => q.id === st.disc) || {}).eticheta : ""));
     };
-    // ----- Trimite statistici: notificare în clopoțel pentru dirigintele și profesorii de specialitate ai clasei -----
+    // ----- Trimite statistici: alegi clasa, persoana, disciplina și ce statistici primește -----
+    const STAT_ET = [["rezumat", "Rezumat"], ["note", "Note elevi"], ["itemi", "Pe itemi"], ["fise", "Fișe A4"]];
     const trimite = async () => {
       const cl = st.clasa || null;
       arataMesaj(msg, "Se pregătește lista destinatarilor…");
@@ -445,39 +446,72 @@ export async function randeazaExamen(zona, tip) {
       if (ed) { eroare(ed, "Lista destinatarilor nu a putut fi pregătită."); return; }
       const r = dest || [];
       if (!r.length) { eroare(null, "Nu am găsit pe cine să anunț: clasa nu are diriginte sau profesori de specialitate trecuți în orar."); return; }
-      const pe = new Map(); // clasa -> persoane
+      // clasa -> persoană -> disciplină (un rând = un drept de citire: proba + clasa + utilizator)
+      const pe = new Map();
       r.forEach((x) => {
         if (!pe.has(x.clasa)) pe.set(x.clasa, new Map());
         const m = pe.get(x.clasa);
-        if (!m.has(x.angajat_nume)) m.set(x.angajat_nume, { nume: x.angajat_nume, dirig: false, disc: new Set(), cont: !!x.user_id });
+        if (!m.has(x.angajat_nume)) m.set(x.angajat_nume, { nume: x.angajat_nume, dirig: false, prof: false, user_id: x.user_id, rand: new Map() });
         const o = m.get(x.angajat_nume);
-        if (x.rol === "diriginte") o.dirig = true;
-        o.disc.add(x.disciplina);
+        if (x.rol === "diriginte") o.dirig = true; else o.prof = true;
+        if (!o.rand.has(x.proba_id)) o.rand.set(x.proba_id, { proba_id: x.proba_id, clasa: x.clasa, user_id: x.user_id, disciplina: x.disciplina, set: new Set(STAT_ET.map(([k]) => k)), cb: {}, tot: null });
       });
+      const toateRandurile = [];
+      pe.forEach((m) => m.forEach((o) => { if (o.user_id) o.rand.forEach((rd) => toateRandurile.push(rd)); }));
+      const bt = h("button", { class: "btn", type: "button", text: "Trimite" });
+      const nrPers = () => new Set(toateRandurile.filter((rd) => rd.set.size).map((rd) => rd.user_id)).size;
+      const sync = () => {
+        toateRandurile.forEach((rd) => {
+          STAT_ET.forEach(([k]) => { rd.cb[k].checked = rd.set.has(k); });
+          rd.tot.checked = rd.set.size === STAT_ET.length; rd.tot.indeterminate = rd.set.size > 0 && rd.set.size < STAT_ET.length;
+        });
+        const n = nrPers();
+        bt.disabled = !n; bt.textContent = n ? "Trimite (" + n + (n === 1 ? " persoană)" : " persoane)") : "Nimic de trimis";
+        clasaCb.forEach(({ c, rds }) => { const k = rds.filter((rd) => rd.set.size === STAT_ET.length).length; c.checked = k === rds.length; c.indeterminate = k > 0 && k < rds.length; });
+      };
+      const clasaCb = [];
       let fara = 0;
       const cartonase = [...pe.keys()].sort(ro).map((c) => {
         const l = [...pe.get(c).values()].sort((a, b) => (b.dirig - a.dirig) || ro(a.nume, b.nume));
-        return h("div", { class: "card" }, h("h3", { text: "Clasa " + c }),
-          h("ul", { style: "margin:6px 0 0;padding-left:18px" }, l.map((o) => { if (!o.cont) fara++; return h("li", null,
-            h("b", { text: (o.dirig ? "Diriginte: " : "Profesor: ") + o.nume }),
-            " · " + [...o.disc].sort(ro).join(" și "),
-            o.cont ? "" : " · fără cont în platformă, nu primește"); })));
+        const rds = l.filter((o) => o.user_id).flatMap((o) => [...o.rand.values()]);
+        const cc = h("input", { type: "checkbox", "aria-label": "Toate statisticile, pentru toți din clasa " + c, onchange: (ev) => { rds.forEach((rd) => { if (ev.target.checked) STAT_ET.forEach(([k]) => rd.set.add(k)); else rd.set.clear(); }); sync(); } });
+        if (rds.length) clasaCb.push({ c: cc, rds });
+        return h("div", { class: "card st-alege" },
+          h("div", { class: "st-alege-cap" }, h("h3", { text: "Clasa " + c }), rds.length ? h("label", { class: "st-bifa" }, cc, h("span", { text: "Toți, tot" })) : null),
+          l.map((o) => {
+            if (!o.user_id) fara++;
+            const rol = o.dirig && o.prof ? "Diriginte și profesor" : o.dirig ? "Diriginte" : "Profesor";
+            return h("div", { class: "st-pers" + (o.user_id ? "" : " st-fara") },
+              h("div", { class: "st-pers-nume" }, h("b", { text: o.nume }), h("span", { class: "mic", text: " · " + rol + (o.user_id ? "" : " · fără cont în platformă, nu primește") })),
+              o.user_id ? [...o.rand.values()].sort((a, b) => ro(a.disciplina, b.disciplina)).map((rd) => {
+                rd.tot = h("input", { type: "checkbox", "aria-label": "Tot, " + o.nume + ", " + rd.disciplina + ", clasa " + c, onchange: (ev) => { if (ev.target.checked) STAT_ET.forEach(([k]) => rd.set.add(k)); else rd.set.clear(); sync(); } });
+                return h("div", { class: "st-disc-rand" },
+                  h("label", { class: "st-bifa st-bifa-tot" }, rd.tot, h("b", { text: rd.disciplina })),
+                  h("div", { class: "st-bife" }, STAT_ET.map(([k, t]) => {
+                    rd.cb[k] = h("input", { type: "checkbox", "aria-label": t + ", " + o.nume + ", " + rd.disciplina + ", clasa " + c, onchange: (ev) => { if (ev.target.checked) rd.set.add(k); else rd.set.delete(k); sync(); } });
+                    return h("label", { class: "st-bifa" }, rd.cb[k], h("span", { text: t }));
+                  })));
+              }) : null);
+          }));
       });
-      const trimiteAcum = async (buton) => {
-        buton.disabled = true; buton.textContent = "Se trimite…";
-        const { data: rez, error: et } = await db.rpc("examen_statistici_trimite", { p_tip: tip, p_clasa: cl });
+      const trimiteAcum = async () => {
+        bt.disabled = true; bt.textContent = "Se trimite…";
+        const alegeri = toateRandurile.filter((rd) => rd.set.size).map((rd) => ({ proba_id: rd.proba_id, clasa: rd.clasa, user_id: rd.user_id, statistici: [...rd.set] }));
+        const { data: rez, error: et } = await db.rpc("examen_statistici_trimite", { p_tip: tip, p_clasa: cl, p_alegeri: alegeri });
         inchideFereastra();
         if (et) { eroare(et, "Statisticile nu au putut fi trimise."); return; }
         arataMesaj(msg, "Trimis: " + rez.notificari + (rez.notificari === 1 ? " notificare" : " notificări") + " la " + rez.clase + (rez.clase === 1 ? " clasă." : " clase.") + (rez.fara_cont ? " " + rez.fara_cont + (rez.fara_cont === 1 ? " persoană fără cont nu a primit nimic." : " persoane fără cont nu au primit nimic.") : ""), "ok");
       };
-      const bt = h("button", { class: "btn", type: "button", text: "Trimite" });
-      bt.onclick = () => trimiteAcum(bt);
+      bt.onclick = trimiteAcum;
+      const toateBife = (da) => { toateRandurile.forEach((rd) => { if (da) STAT_ET.forEach(([k]) => rd.set.add(k)); else rd.set.clear(); }); sync(); };
       fereastra("Trimite statistici · " + (cl ? "clasa " + cl : "toate clasele"), h("div", null,
-        h("p", { text: "Fiecare primește o notificare în clopoțel și vede, în „Statistici primite”, doar clasa lui: rezumatul, notele elevilor și fișele A4 (care se pot tipări separat). Dirigintele vede ambele discipline, profesorul de specialitate doar disciplina lui." }),
+        h("p", { text: "Bifează ce primește fiecare persoană, pe clasă și pe disciplină. Fiecare vede, în „Statistici primite”, doar ce ai bifat. Fără bifa „Note elevi”, persoana vede doar cifre, fără numele elevilor." }),
+        h("div", { class: "rand-btn" }, h("button", { class: "btn neutru mic", type: "button", text: "Bifează tot", onclick: () => toateBife(true) }), h("button", { class: "btn neutru mic", type: "button", text: "Debifează tot", onclick: () => toateBife(false) })),
         cartonase,
         fara ? h("p", { class: "mic", text: "Cine nu are cont în platformă nu poate primi nimic. Contul se creează din Utilizatori și se leagă de angajat." }) : null,
-        h("p", { class: "mic", text: "Dacă trimiți din nou, destinatarii primesc o notificare nouă, fără duplicate." }),
+        h("p", { class: "mic", text: "Dacă trimiți din nou, destinatarii primesc o notificare nouă, fără duplicate, iar drepturile se înlocuiesc cu ce ai bifat acum. Rândurile nebifate nu modifică ce a primit deja cineva." }),
         h("div", { class: "rand-btn" }, bt, h("button", { class: "btn neutru", type: "button", text: "Vezi fișele", onclick: () => { inchideFereastra(); fise(); } }), h("button", { class: "btn neutru", type: "button", text: "Renunță", onclick: inchideFereastra }))));
+      sync();
     };
     const mare = (et, val, nr, mm, procent) => h("div", { class: "st-mare" }, h("span", { class: "st-et", text: et }), h("b", { class: mm ? "st-mm" : "" }, String(val), nr ? h("sup", { text: String(nr) }) : null), procent ? h("em", { class: "st-proc", text: procent }) : null);
     const cardDisc = (nume, v, aplicabili, gen) => {
