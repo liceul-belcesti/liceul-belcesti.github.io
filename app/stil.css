@@ -1123,3 +1123,14 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .st-bifa span { white-space:nowrap; }
 .st-pers-cap button { white-space:nowrap; flex:none; }
 .st-adaugat { padding:8px 4px; }
+.st-persoana { margin-top:10px; }
+.st-persoana > summary { cursor:pointer; list-style:revert; padding:4px 0; font-size:1.05rem; }
+.st-clasa-bloc { border-top:1.5px solid color-mix(in srgb, var(--text) 25%, transparent); margin-top:10px; padding-top:8px; }
+.st-toate { margin-left:0; }
+.st-alte { margin-top:10px; }
+.st-alte > summary { cursor:pointer; font-weight:700; padding:6px 0; }
+.st-legenda { margin:6px 0 12px 18px; padding:0; }
+.st-leg { margin:6px 0 0 0; }
+.st-adauga-pers { margin-top:10px; display:grid; gap:8px; }
+.st-adauga-pers select { width:100%; min-height:44px; font-weight:700; }
+.st-bara-jos { position:sticky; bottom:0; display:flex; gap:10px; flex-wrap:wrap; padding:10px 0; margin-top:14px; background:var(--bg, #fff); border-top:2px solid color-mix(in srgb, var(--text) 30%, transparent); z-index:5; }
