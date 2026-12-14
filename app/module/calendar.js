@@ -1,7 +1,7 @@
 // Calendarul meu: mementouri și taskuri private, cu anunț pe telefon la ora aleasă.
-import { db, h, umple, azi as aziIso, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261209zo";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zo";
-import { notifTelSuportat, abonareCurenta } from "../notif-tel.js?v=20261209zo";
+import { db, h, umple, azi as aziIso, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261209zp";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zp";
+import { notifTelSuportat, abonareCurenta } from "../notif-tel.js?v=20261209zp";
 
 const LIT = ["L", "M", "M", "J", "V", "S", "D"];
 const ANUNT = { 0: "la ora stabilită", 15: "cu 15 minute înainte", 60: "cu o oră înainte", 1440: "cu o zi înainte" };
