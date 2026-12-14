@@ -1,8 +1,9 @@
 // Statistici primite: ce a trimis conducerea dirigintelui sau profesorului de specialitate (Evaluarea Națională / Bacalaureat).
 // Pagină doar de citit: rezumat pe clasă, notele elevilor și fișele A4 (fiecare elev pe o pagină, tipărite pe rând sau toate).
-import { db, h, umple, fmtData } from "../core.js?v=20261209zl";
-import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261209zl";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise, tipareste, esc, nz } from "./stat-fise.js?v=20261209zl";
+import { db, h, umple, fmtData } from "../core.js?v=20261209zm";
+import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261209zm";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise, tipareste, esc, nz } from "./stat-fise.js?v=20261209zm";
+import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261209zm";
 
 const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
 const TIP = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -55,6 +56,7 @@ export async function randeaza(zona) {
   const st = { g: lista[0], vedere: "rezumat" };
   const cache = new Map(); // k -> { elevi, probe }  (note)
   const cacheFise = new Map(); // k -> lista de fișe grupate pe elev
+  const cacheRap = new Map(); // k -> lista de rapoarte grupate pe elev
 
   async function incarcaNote(g) {
     if (cache.has(g.k)) return cache.get(g.k);
@@ -89,9 +91,22 @@ export async function randeaza(zona) {
     return l;
   }
 
+  async function incarcaRapoarte(g) {
+    if (cacheRap.has(g.k)) return cacheRap.get(g.k);
+    const toate = [];
+    for (const q of g.probe.filter((x) => x.st.has("rapoarte"))) {
+      const [ri, rr] = await Promise.all([db.rpc("examen_primite_itemi", { p_proba: q.id, p_clasa: g.clasa }), db.rpc("examen_rapoarte_citeste", { p_proba: q.id, p_clasa: g.clasa })]);
+      if (ri.error || rr.error) throw ri.error || rr.error;
+      rapoarteProba({ q: { eticheta: q.eticheta, data: q.data }, itemi: ri.data || [], rs: rr.data || [], clasa: g.clasa }).forEach((e) => toate.push(e));
+    }
+    const l = grupeazaPeElev(toate);
+    cacheRap.set(g.k, l);
+    return l;
+  }
+
   const are = (g, k) => g.probe.some((q) => q.st.has(k));
   const pv = (g, k) => g.probe.filter((q) => q.st.has(k));
-  const fileG = (g) => [["rezumat", "Rezumat"], ["note", "Note elevi"], ["itemi", "Pe itemi"], ["fise", "Fișe A4"]].filter(([k]) => are(g, k));
+  const fileG = (g) => [["rezumat", "Rezumat"], ["note", "Note elevi"], ["itemi", "Pe itemi"], ["fise", "Fișe A4"], ["rapoarte", "Raport pe elev"]].filter(([k]) => are(g, k));
   const barTab = h("div", { class: "ev-tabs st-tabs", role: "tablist" });
   const continut = h("div", null);
   const chips = () => (lista.length > 1 ? h("div", { class: "ex-stat-filtre" }, h("div", { class: "st-clase", role: "group", "aria-label": "Clasa" }, lista.map((g) =>
@@ -162,6 +177,23 @@ export async function randeaza(zona) {
         h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Pe itemi · clasa " + g.clasa })),
           h("div", { class: "ex-tabst st-lista" }, h("table", null, h("thead", null, h("tr", null, ["Item", "Max.", "Media", "% din max.", "Zero", "Punctaj max.", "Răspunsuri la grilă"].map((c, i) => h("th", { class: i && i < 6 ? "n" : "", text: c })))), h("tbody", null, r.map(rand)))),
           h("p", { class: "mic", text: "Media punctajului e media celor doi evaluatori. La grile se arată câți elevi au ales fiecare literă; [ ] = răspunsul corect." })));
+      return;
+    }
+
+    if (st.vedere === "rapoarte") {
+      let rap;
+      try { rap = await incarcaRapoarte(g); } catch (e) { umple(continut, chips(), info); arataMesaj(msg, (e && e.message) || "Rapoartele nu au putut fi pregătite."); return; }
+      if (st.g !== g) return;
+      if (!rap.length) { umple(continut, chips(), info, h("div", { class: "card" }, h("p", { text: "Nu sunt rapoarte scrise pentru această clasă." }))); return; }
+      const TITLU = "Raport pe elev · clasa " + g.clasa;
+      umple(continut, chips(), info,
+        h("p", { class: "mic", text: "Fiecare raport are punctajul pe item și comentariul scris pentru elev. Se tipărește separat, ca să poată fi dat elevului." }),
+        h("div", { class: "ex-stat-filtre" }, h("button", { class: "btn neutru mic", type: "button", text: "Vezi rapoartele", onclick: () => previzualizeazaFise(rap, TITLU, CSS_RAPORT, "Așa arată rapoartele la tipărire (A4, alb-negru). Alege un elev ca să-l vezi, apoi tipărește.", "Tipărește raportul elevului ales") }),
+          h("button", { class: "btn mic", type: "button", text: "Tipărește toate rapoartele clasei (" + rap.length + ")", onclick: () => tipareste(rap.map((e) => e.p.join("")).join(""), CSS_RAPORT) })),
+        h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Rapoarte pe elev · " + rap.length })),
+          h("div", { class: "ex-tabst st-lista" }, h("table", null, h("thead", null, h("tr", null, h("th", { class: "n", text: "Nr." }), h("th", { text: "Elev" }), h("th", { text: "" }))),
+            h("tbody", null, rap.map((e, i) => h("tr", null, h("td", { class: "n st-nr", text: String(i + 1) }), h("td", { class: "st-nume", text: e.nume }),
+              h("td", { class: "rand-btn", style: "margin:0" }, h("button", { class: "btn neutru mic", type: "button", text: "Vezi raportul", "aria-label": "Vezi raportul elevului " + e.nume, onclick: () => previzualizeazaFise([e], "Raport · " + e.nume, CSS_RAPORT, "Așa arată raportul la tipărire (A4, alb-negru).", "Tipărește raportul") }), h("button", { class: "btn neutru mic", type: "button", text: "Tipărește raportul", "aria-label": "Tipărește raportul elevului " + e.nume, onclick: () => tipareste(e.p.join(""), CSS_RAPORT) })))))))));
       return;
     }
 

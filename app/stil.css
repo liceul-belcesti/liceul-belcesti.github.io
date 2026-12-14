@@ -1111,7 +1111,7 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .st-pers-nume { margin-bottom:4px; }
 .st-fara { opacity:.7; }
 .st-disc-rand { padding:6px 0 6px 0; }
-.st-bife { display:grid; grid-template-columns:repeat(4, 1fr); gap:2px 6px; margin:2px 0 0 0; }
+.st-bife { display:grid; grid-template-columns:repeat(5, 1fr); gap:2px 6px; margin:2px 0 0 0; }
 @media (max-width:560px) { .st-bife { grid-template-columns:repeat(2, 1fr); } }
 .st-bifa { display:inline-flex; align-items:center; gap:6px; min-height:36px; cursor:pointer; font-size:.92rem; }
 .st-bifa input { width:20px; height:20px; accent-color:#1f4fb8; flex:none; }

@@ -1,15 +1,16 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zl";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zl";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zl";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261209zl";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zl";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zl";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zl";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zl";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zl";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261209zm";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261209zm";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261209zm";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261209zm";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261209zm";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261209zm";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261209zm";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261209zm";
+import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261209zm";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261209zm";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -436,8 +437,24 @@ export async function randeazaExamen(zona, tip) {
       if (!lista.length) { eroare(null, "Nu sunt fișe de tipărit pentru selecția făcută (elevii trebuie să aibă notă finală)."); return; }
       previzualizeazaFise(lista, "Fișe pe elev · " + (st.clasa ? "clasa " + st.clasa : "toate clasele") + (st.disc ? " · " + (probe.find((q) => q.id === st.disc) || {}).eticheta : ""));
     };
+    // ----- Raport pe elev (A4): punctajul pe item, comentariul și observația -----
+    const rapoarte = async () => {
+      const pv = probeV();
+      arataMesaj(msg, "Se pregătesc rapoartele…");
+      const toate = [];
+      for (const q of pv) {
+        const [ri, rr] = await Promise.all([db.rpc("examen_statistici_itemi", { p_proba: q.id }), db.rpc("examen_rapoarte_citeste", { p_proba: q.id, p_clasa: st.clasa || null })]);
+        if (ri.error || rr.error) { arataMesaj(msg, ""); eroare(ri.error || rr.error, "Rapoartele nu au putut fi pregătite."); return; }
+        rapoarteProba({ q, itemi: ri.data || [], rs: rr.data || [], clasa: st.clasa }).forEach((e) => toate.push(e));
+      }
+      arataMesaj(msg, "");
+      const lista = grupeazaPeElev(toate);
+      if (!lista.length) { eroare(null, "Nu sunt rapoarte scrise pentru selecția făcută (rapoartele apar după decodificare, doar pentru lucrările la care s-au scris comentarii)."); return; }
+      previzualizeazaFise(lista, "Raport pe elev · " + (st.clasa ? "clasa " + st.clasa : "toate clasele") + (st.disc ? " · " + (probe.find((q) => q.id === st.disc) || {}).eticheta : ""), CSS_RAPORT, "Așa arată rapoartele la tipărire (A4, alb-negru). Alege un elev ca să-l vezi, apoi tipărește.", "Tipărește raportul elevului ales");
+    };
     // ----- Trimite statistici: PAGINĂ (nu fereastră). Pe persoană, pe clasă, pe disciplină, pe statistică -----
-    const STAT_ET = [["rezumat", "Rezumat"], ["note", "Note elevi"], ["itemi", "Pe itemi"], ["fise", "Fișe A4"]];
+    const STAT_ET = [["rezumat", "Rezumat"], ["note", "Note elevi"], ["itemi", "Pe itemi"], ["fise", "Fișe A4"], ["rapoarte", "Raport pe elev"]];
+    const STAT_IMPLICIT = ["rezumat", "note", "itemi", "fise"];
     const trimite = async () => {
       eliberez(); arataMesaj(msg, "");
       const inapoiS = h("button", { class: "btn neutru st-pil st-inapoi", type: "button", text: "← Înapoi la statistici", onclick: () => statistici() });
@@ -492,7 +509,7 @@ export async function randeazaExamen(zona, tip) {
       const refaOptiuni = () => { const ex = new Set(PERS.map((P) => P.user_id)); umple(sel, h("option", { value: "", text: "+ Adaugă o persoană (orice cont din platformă)…" }), conturi.filter((x) => !ex.has(x.user_id)).map((x) => h("option", { value: x.user_id, text: x.nume }))); };
       const faPersoana = (user_id, nume, rolTxt, preset, adaugat) => {
         const P = { user_id, nume, preset, adaugat, rand: [], cc: [], toggles: {} };
-        clase.forEach((c) => perechi.get(c).forEach((disc, pid) => P.rand.push({ proba_id: pid, clasa: c, user_id, disciplina: disc, set: new Set(adaugat || preset.has(pid + "|" + c) ? STAT_ET.map(([k]) => k) : []), cb: {}, tot: null })));
+        clase.forEach((c) => perechi.get(c).forEach((disc, pid) => P.rand.push({ proba_id: pid, clasa: c, user_id, disciplina: disc, set: new Set(adaugat ? STAT_ET.map(([k]) => k) : preset.has(pid + "|" + c) ? STAT_IMPLICIT : []), cb: {}, tot: null })));
         P.rand.sort((a, b) => ro(a.clasa, b.clasa) || ro(a.disciplina, b.disciplina));
         P.all = h("input", { type: "checkbox", "aria-label": "Tot, toate clasele, " + nume, onchange: (ev) => { P.rand.forEach((rd) => { if (ev.target.checked) STAT_ET.forEach(([k]) => rd.set.add(k)); else rd.set.clear(); }); sync(); } });
         P.cnt = h("span", { class: "mic" });
@@ -611,7 +628,7 @@ export async function randeazaExamen(zona, tip) {
       }
       const capTab = coloane().map(([v, t]) => h("th", { class: v === "nume" || v === "clasa" ? "" : "n", "aria-sort": st.col === v ? (st.dir > 0 ? "ascending" : "descending") : "none" },
         h("button", { class: "ex-stat-th", type: "button", onclick: () => { if (st.col === v) st.dir = -st.dir; else { st.col = v; st.dir = (v === "nume" || v === "clasa") ? 1 : -1; } deseneaza(); } }, t + (st.col === v ? (st.dir > 0 ? " ▲" : " ▼") : " ↕"))));
-      umple(zona, filtre(), actiuni(h("button", { class: "btn neutru mic", type: "button", text: "Fișe pe elev (A4)", onclick: fise })),
+      umple(zona, filtre(), actiuni(h("button", { class: "btn neutru mic", type: "button", text: "Fișe pe elev (A4)", onclick: fise }), h("button", { class: "btn neutru mic", type: "button", text: "Raport pe elev", onclick: rapoarte })),
         h("div", { class: "card bd-card" }, h("div", { class: "bd-cap" }, h("b", { text: "Note · " + l.length + (l.length === 1 ? " elev" : " elevi") })),
           h("div", { class: "ex-tabst st-lista" }, h("table", null, h("thead", null, h("tr", null, h("th", { class: "n", text: "Nr." }), capTab)),
             h("tbody", null, l.map((e, i) => h("tr", null, h("td", { class: "n st-nr", text: String(i + 1) }), h("td", { class: "st-nume", text: e.nume }), h("td", { class: "st-clasa", text: e.clasa }),
