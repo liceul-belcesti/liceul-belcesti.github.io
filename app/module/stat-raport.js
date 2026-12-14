@@ -1,7 +1,7 @@
 // Raportul pe elev (A4, alb-negru): pe fiecare item, punctajul dat de evaluatori, ce a făcut elevul și ce are de făcut.
 // Comentariile sunt scrise după corectarea oficială; punctajele nu se schimbă niciodată din raport.
-import { fmtData } from "../core.js?v=20261209zm";
-import { esc, fmt, nz } from "./stat-fise.js?v=20261209zm";
+import { fmtData } from "../core.js?v=20261209zn";
+import { esc, fmt, nz } from "./stat-fise.js?v=20261209zn";
 
 const text = (t) => esc(t).replace(/\n/g, "<br>");
 
