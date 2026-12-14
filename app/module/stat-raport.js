@@ -1,7 +1,7 @@
 // Raportul pe elev (A4, alb-negru): pe fiecare item, punctajul dat de evaluatori, ce a făcut elevul și ce are de făcut.
 // Comentariile sunt scrise după corectarea oficială; punctajele nu se schimbă niciodată din raport.
-import { fmtData } from "../core.js?v=20261209zp";
-import { esc, fmt, nz } from "./stat-fise.js?v=20261209zp";
+import { fmtData } from "../core.js?v=20261209zq";
+import { esc, fmt, nz } from "./stat-fise.js?v=20261209zq";
 
 const et = (x) => (/^\d/.test(x.nume) ? (x.tip === "grila" ? "Grila " : "Item ") + x.nume : x.nume);
 const text = (t) => esc(t).replace(/\n/g, "<br>");
@@ -28,7 +28,7 @@ export function rapoarteProba({ q, itemi, rs, clasa }) {
       const ix = itemi.filter((x) => x.subiect_nr === sn);
       const tot = ix.reduce((a, x) => a + Number(x.puncte), 0), obs = ix.reduce((a, x) => a + sc(x), 0);
       corp += "<h3 class=\"sj\"><span>" + esc(ix[0].subiect) + "</span><span>" + fmt(obs) + " din " + fmt(tot) + " puncte</span></h3>";
-      corp += "<table><thead><tr><th class=\"a\">Ce ai făcut</th><th class=\"b\">Corect / incorect</th><th class=\"d\">Ce trebuie îmbunătățit</th></tr></thead><tbody>" + ix.map((x) => {
+      corp += "<table><thead><tr><th class=\"a\">Ce ai făcut</th><th class=\"b\">Corect / Incorect / Parțial corect</th><th class=\"d\">Ce trebuie îmbunătățit</th></tr></thead><tbody>" + ix.map((x) => {
         const c = com(x), l = lit(x), gr = x.tip === "grila", mx = Number(x.puncte), pct = sc(x);
         const stare = (gr ? l && l === x.raspuns : pct >= mx) ? "bun" : pct > 0 ? "par" : "rau";
         const eti = stare === "bun" ? "✓ Corect" : stare === "par" ? "½ Parțial corect" : "✗ Incorect";
