@@ -1166,3 +1166,10 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-rand0 { border-top:0; padding:0 0 4px; }
 .ae-btns { display:flex; gap:8px; }
 .ae-form1 { margin-top:12px; }
+.ae-moment { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+.ae-moment:first-of-type { border-top:0; }
+.ae-nr { min-width:2ch; font-weight:800; color:var(--muted); }
+.ae-titlu { flex:1; min-width:0; }
+.ae-proba-t { font-weight:800; }
+.ae-moment .ae-btns { flex-wrap:wrap; justify-content:flex-end; }
+.ae-moment .btn { min-height:36px; padding:0 12px; }

@@ -1,10 +1,10 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216i";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216i";
+import { db, h, umple, poate } from "../core.js?v=20261216j";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216j";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
-const FILE = [["fisa", "Fișă de activitate"], ["juriu", "Juriu"], ["raport", "Raport"]];
+const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["raport", "Raport"]];
 
 export async function randeaza(zona) {
   const gest = poate("administrator", "consilier_educativ");
@@ -27,13 +27,14 @@ export async function randeaza(zona) {
 
   function activitate(a) {
     const eJurat = jurat.includes(a.cod);
-    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : poate("administrator") ? [["previzualizare", "Vezi ca jurat"]] : []) : [["notare", "Notare"]];
+    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : poate("administrator") ? [["previzualizare", "Vezi ca jurat"]] : []) : [["notare", "Notare"], ["desfasurator", "Desfășurător"]];
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
     const arata = (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
+      else if (k === "desfasurator") desfasurator(a, corp);
       else if (k === "notare") notarea(a, corp);
       else if (k === "previzualizare") notarea(a, corp, true);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
@@ -45,7 +46,7 @@ export async function randeaza(zona) {
 }
 
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
-const MESAJE = /^(Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: la fiecare probă, fiecare membru al juriului dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -283,4 +284,39 @@ async function juriu(a, corp) {
     }
     return carduri;
   }
+}
+
+// Desfășurător: doar probele și momentele serii, în ordine (fără detalii). Îl văd administratorii, consilierul și juriul; îl modifică administratorii și consilierul.
+async function desfasurator(a, corp) {
+  umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+  const { data, error } = await db.rpc("activitate_edu_desfasurator", { p_cod: a.cod });
+  if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Desfășurătorul nu a putut fi încărcat. Încearcă din nou.") }))); return; }
+  const msg = mesaj("", "");
+  const eroare = (e, implicit) => arataMesaj(msg, mesajServer(e, implicit));
+  const reincarca = () => desfasurator(a, corp);
+  const rand = (m, i) => h("div", { class: "ae-moment" },
+    h("span", { class: "ae-nr", text: String(i + 1) + "." }), h("span", { class: "ae-titlu" + (/^Proba/.test(m.titlu) ? " ae-proba-t" : ""), text: m.titlu }),
+    data.poate_edita ? h("span", { class: "ae-btns" },
+      h("button", { class: "btn neutru", type: "button", "aria-label": "Mută mai sus", text: "↑", disabled: i === 0, onclick: async () => { const r = await db.rpc("activitate_edu_desf_muta", { p_id: m.id, p_sus: true }); if (r.error) { eroare(r.error, "Mutarea nu a reușit."); return; } await reincarca(); } }),
+      h("button", { class: "btn neutru", type: "button", "aria-label": "Mută mai jos", text: "↓", disabled: i === data.momente.length - 1, onclick: async () => { const r = await db.rpc("activitate_edu_desf_muta", { p_id: m.id, p_sus: false }); if (r.error) { eroare(r.error, "Mutarea nu a reușit."); return; } await reincarca(); } }),
+      h("button", { class: "btn neutru", type: "button", text: "Modifică", onclick: () => { editat = m.id; nume.value = m.titlu; salv.textContent = "Salvează momentul"; renunta.hidden = false; nume.focus(); } }),
+      h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
+        if (!(await confirma("Ștergi momentul?", "„" + m.titlu + "” va fi scos din desfășurător.", "Șterge", true))) return;
+        const r = await db.rpc("activitate_edu_desf_sterge", { p_id: m.id }); if (r.error) { eroare(r.error, "Ștergerea nu a reușit."); return; } await reincarca();
+      } })) : null);
+  let editat = null;
+  const nume = h("input", { type: "text", maxlength: "200", autocomplete: "off", placeholder: "ex.: Proba de talente" });
+  const salv = h("button", { class: "btn", type: "button", text: "Adaugă momentul" });
+  const renunta = h("button", { class: "btn neutru", type: "button", text: "Renunță", hidden: true });
+  renunta.addEventListener("click", () => { editat = null; nume.value = ""; salv.textContent = "Adaugă momentul"; renunta.hidden = true; });
+  salv.addEventListener("click", async () => {
+    salv.disabled = true; arataMesaj(msg, "");
+    const r = await db.rpc("activitate_edu_desf_salveaza", { p_cod: a.cod, p_id: editat, p_titlu: nume.value });
+    salv.disabled = false;
+    if (r.error) { eroare(r.error, "Momentul nu a putut fi salvat."); return; }
+    await reincarca();
+  });
+  umple(corp, msg, h("div", { class: "card" }, h("h2", { text: "Desfășurătorul serii" }),
+    data.momente.length ? data.momente.map(rand) : h("p", { class: "mic", text: "Desfășurătorul este gol." }),
+    data.poate_edita ? [h("div", { class: "ae-form1" }, camp("Moment nou sau modificat", nume)), h("div", { class: "rand-btn" }, salv, renunta)] : null));
 }
