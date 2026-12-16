@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216h";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216h";
+import { db, h, umple, poate } from "../core.js?v=20261216i";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216i";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["juriu", "Juriu"], ["raport", "Raport"]];
@@ -27,7 +27,7 @@ export async function randeaza(zona) {
 
   function activitate(a) {
     const eJurat = jurat.includes(a.cod);
-    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : []) : [["notare", "Notare"]];
+    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : poate("administrator") ? [["previzualizare", "Vezi ca jurat"]] : []) : [["notare", "Notare"]];
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
     const arata = (k) => {
@@ -35,6 +35,7 @@ export async function randeaza(zona) {
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
       else if (k === "notare") notarea(a, corp);
+      else if (k === "previzualizare") notarea(a, corp, true);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
     file.forEach(([k, t]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
@@ -48,9 +49,10 @@ const MESAJE = /^(Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|S
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: la fiecare probă, fiecare membru al juriului dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
-async function notarea(a, corp) {
+async function notarea(a, corp, previzualizare) {
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
-  const { data, error } = await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
+  let { data, error } = previzualizare ? await db.rpc("activitate_edu_juriu_stare", { p_cod: a.cod }) : await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
+  if (previzualizare && data) data = { inchisa: false, probe: data.probe.map((r) => ({ ...r, concurenti: data.concurenti.map((c) => ({ ...c, nota: null })) })) }; // ce vede un jurat, fără note salvate
   if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Notarea nu a putut fi încărcată. Încearcă din nou.") }))); return; }
   const msg = mesaj("", "");
   const sumar = h("p", { class: "mic" });
@@ -63,6 +65,7 @@ async function notarea(a, corp) {
     const deseneaza = () => butoane.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(note.get(cheie) === Number(b.dataset.n))));
     [1, 2, 3, 4, 5].forEach((n) => butoane.append(h("button", { type: "button", "data-n": String(n), "aria-pressed": "false", disabled: data.inchisa, text: String(n), onclick: async () => {
       arataMesaj(msg, "");
+      if (previzualizare) { note.set(cheie, n); deseneaza(); actualizeaza(); return; } // previzualizare: nota nu se salvează
       const rr = await db.rpc("activitate_edu_noteaza", { p_cod: a.cod, p_proba: r.id, p_concurent: c.id, p_nota: n });
       if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Nota nu a fost salvată. Încearcă din nou.")); return; }
       note.set(cheie, n); deseneaza(); actualizeaza();
@@ -75,6 +78,7 @@ async function notarea(a, corp) {
     return l.length ? h("div", { class: "ae-grup" }, h("h3", { text: CATEGORII[k] }), l.map((c) => rand(r, c))) : null;
   };
   actualizeaza();
+  if (previzualizare) arataMesaj(msg, "Previzualizare: așa vede notarea un membru al juriului. Cartonașele se pot apăsa, dar notele nu se salvează.", "ok");
   umple(corp, msg, h("div", { class: "card" }, h("h2", { text: "Notarea concurenților" }),
     h("p", { class: "mic", text: "La fiecare probă dă fiecărui concurent o notă de la 1 la 5, apăsând cartonașul. Nota se salvează când o apeși și o poți schimba cât timp notarea este deschisă." }), sumar),
     data.probe.length ? data.probe.map((r) => h("div", { class: "card" }, h("h2", { text: r.nume }),
