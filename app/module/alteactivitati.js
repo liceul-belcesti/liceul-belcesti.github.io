@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216q";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216q";
+import { db, h, umple, poate } from "../core.js?v=20261216r";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216r";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -71,7 +71,7 @@ async function notarea(a, corp, previzualizare, doarConcurenti) {
   let { data, error } = previzualizare ? await db.rpc("activitate_edu_juriu_stare", { p_cod: a.cod }) : await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
   if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Notarea nu a putut fi încărcată. Încearcă din nou.") }))); return; }
   if (previzualizare) data = { inchisa: false, concurenti: data.concurenti.map((c) => ({ ...c, reper: null })), probe: data.probe.map((r, i) => ({ ...r, stare: i === 0 ? "deschisa" : "blocata", cerere: null, concurenti: data.concurenti.map((c) => ({ ...c, nota: null })) })) }; // ce vede un jurat, fără note salvate
-  const carduriSumar = [];
+  const carduriSumar = [], salvari = [];
   const repere = {}; // reperul meu pentru fiecare concurent (privat)
   (data.concurenti || []).forEach((c) => { repere[c.id] = c.reper || ""; });
   const msg = mesaj("", "");
@@ -100,16 +100,24 @@ async function notarea(a, corp, previzualizare, doarConcurenti) {
       return l.length ? h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] + " (" + l.length + ")" }), l.map((c) => {
         const camp_ = h("input", { type: "text", maxlength: "300", autocomplete: "off", value: repere[c.id] || "", placeholder: "Reperul tău (ex.: " + (c.categorie === "mister" ? "cămașă albă, papion, ochelari" : "rochie roșie, păr prins") + ")", "aria-label": "Reperul tău pentru " + c.nume });
         const stareR = h("span", { class: "mic ae-salvat", "aria-live": "polite" });
-        camp_.addEventListener("change", async () => {
+        let ceas = null, ultimul = repere[c.id] || "";
+        const salveaza = async () => {
+          clearTimeout(ceas); ceas = null;
           const v = camp_.value.trim();
+          if (v === ultimul) { if (stareR.textContent === "Se salvează…") stareR.textContent = ""; return; }
+          stareR.textContent = "Se salvează…";
           if (!previzualizare) {
             const rr = await db.rpc("activitate_edu_reper_seteaza", { p_cod: a.cod, p_concurent: c.id, p_reper: v });
             if (rr.error) { stareR.textContent = mesajServer(rr.error, "Nu s-a salvat. Încearcă din nou."); return; }
           }
-          repere[c.id] = v; camp_.value = v; stareR.textContent = previzualizare ? "" : "Salvat"; carduriSumar.forEach((f) => f());
+          ultimul = v; repere[c.id] = v; stareR.textContent = previzualizare ? "Previzualizare: nu se salvează" : "Salvat";
+          carduriSumar.forEach((f) => f());
           corp.querySelectorAll('[data-reper="' + c.id + '"]').forEach((e) => { e.textContent = v; e.hidden = !v; });
-        });
-        camp_.addEventListener("input", () => { stareR.textContent = ""; });
+        };
+        camp_.addEventListener("input", () => { stareR.textContent = "Se salvează…"; clearTimeout(ceas); ceas = setTimeout(salveaza, 700); }); // se salvează singur, la o scurtă pauză
+        camp_.addEventListener("change", salveaza);
+        camp_.addEventListener("blur", salveaza);
+        salvari.push(salveaza);
         return h("div", { class: "ae-reper" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa })), camp_, stareR);
       })) : null;
     };
@@ -121,7 +129,7 @@ async function notarea(a, corp, previzualizare, doarConcurenti) {
     const det = h("details", { class: "card ae-s ae-c6 ae-detalii", open: nrScrise() === 0 }, h("summary", null, h("h2", { text: "Concurenții (" + (data.concurenti || []).length + ")" }), sumar),
       h("p", { class: "mic", text: "Toți concurenții, indiferent de proba la care ești. Scrie lângă fiecare un reper cu care să-l recunoști (ce vrei tu). Reperul îl vezi doar tu și apare sub numele concurentului, la fila „Notare”." }),
       (data.concurenti || []).length ? [grupC("miss"), grupC("mister")] : h("p", { class: "mic", text: "Nu sunt încă concurenți." }),
-      h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Gata, restrânge", onclick: () => { det.open = false; det.scrollIntoView({ block: "nearest" }); } })));
+      h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Gata, restrânge", onclick: async () => { await Promise.all(salvari.map((f) => f())); det.open = false; det.scrollIntoView({ block: "nearest" }); } })));
     return det;
   };
   const grup = (r, k, stare) => {
