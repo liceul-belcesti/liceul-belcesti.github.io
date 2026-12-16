@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216o";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216o";
+import { db, h, umple, poate } from "../core.js?v=20261216p";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216p";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -26,28 +26,41 @@ export async function randeaza(zona) {
   }
 
   function activitate(a) {
-    const eJurat = jurat.includes(a.cod);
-    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : poate("administrator") ? [["previzualizare", "Vezi ca jurat"]] : []) : [["notare", "Notare"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
+    const eJurat = jurat.includes(a.cod), eAdmin = poate("administrator");
+    const JURAT = [["notare", "Notare"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
+    let mod = "admin"; // administratorul alege dacă vede pagina ca administrator sau ca jurat
+    const fileAcum = () => !gest ? JURAT : eAdmin ? (mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat ? [["notare", "Notarea mea"]] : []);
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
+    const comutator = eAdmin ? h("div", { class: "segment ae-mod", role: "tablist", "aria-label": "Vezi pagina ca" }) : null;
     const arata = (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
+      const caJurat = !gest || mod === "jurat";
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
       else if (k === "desfasurator") desfasurator(a, corp);
-      else if (k === "ghid") ghid(corp, { admin: poate("administrator"), consilier: poate("consilier_educativ"), jurat: eJurat });
-      else if (k === "notare") notarea(a, corp);
-      else if (k === "previzualizare") notarea(a, corp, true);
+      else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat });
+      else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
-    file.forEach(([k, t]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
-    umple(zona, capPagina(a.titlu, "Activitate educativă", vizibile.length > 1 || gest ? [h("button", { class: "btn neutru", type: "button", text: "Toate activitățile", onclick: lista })] : null), file.length > 1 ? seg : null, corp);
-    arata(file[0][0]);
+    const taburi = () => {
+      const file = fileAcum();
+      umple(seg, file.map(([k, t]) => h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
+      seg.hidden = file.length < 2;
+      arata(file[0][0]);
+    };
+    if (comutator) {
+      umple(comutator, [["admin", "Administrator"], ["jurat", "Jurat"]].map(([k, t]) => h("button", { type: "button", role: "tab", "data-m": k, "aria-selected": String(k === mod), text: t, onclick: () => {
+        mod = k; comutator.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.m === mod))); taburi();
+      } })));
+    }
+    umple(zona, capPagina(a.titlu, "Activitate educativă", vizibile.length > 1 || gest ? [h("button", { class: "btn neutru", type: "button", text: "Toate activitățile", onclick: lista })] : null), comutator, seg, corp);
+    taburi();
   }
 }
 
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
-const MESAJE = /^(Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: probele sunt cartonașe, deschise pe rând. La fiecare probă, juratul dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -56,7 +69,9 @@ async function notarea(a, corp, previzualizare) {
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
   let { data, error } = previzualizare ? await db.rpc("activitate_edu_juriu_stare", { p_cod: a.cod }) : await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
   if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Notarea nu a putut fi încărcată. Încearcă din nou.") }))); return; }
-  if (previzualizare) data = { inchisa: false, probe: data.probe.map((r, i) => ({ ...r, stare: i === 0 ? "deschisa" : "blocata", cerere: null, concurenti: data.concurenti.map((c) => ({ ...c, nota: null })) })) }; // ce vede un jurat, fără note salvate
+  if (previzualizare) data = { inchisa: false, concurenti: data.concurenti.map((c) => ({ ...c, reper: null })), probe: data.probe.map((r, i) => ({ ...r, stare: i === 0 ? "deschisa" : "blocata", cerere: null, concurenti: data.concurenti.map((c) => ({ ...c, nota: null })) })) }; // ce vede un jurat, fără note salvate
+  const repere = {}; // reperul meu pentru fiecare concurent (privat)
+  (data.concurenti || []).forEach((c) => { repere[c.id] = c.reper || ""; });
   const msg = mesaj("", "");
   if (previzualizare) arataMesaj(msg, "Previzualizare: așa vede notarea un membru al juriului. Poți apăsa cartonașele și butoanele, dar nu se salvează nimic.", "ok");
   const extinse = new Set(data.probe.filter((r) => r.stare === "deschisa").map((r) => r.id));
@@ -76,7 +91,30 @@ async function notarea(a, corp, previzualizare) {
     } })));
     return butoane;
   };
-  const rand = (r, c, stare) => h("div", { class: "ae-nrand" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa })), nota(r, c, stare));
+  const rand = (r, c, stare) => h("div", { class: "ae-nrand" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa }), h("div", { class: "ae-reper-ro mic", "data-reper": c.id, text: repere[c.id] || "", hidden: !repere[c.id] })), nota(r, c, stare));
+  const cardConcurenti = () => {
+    const grupC = (k) => {
+      const l = (data.concurenti || []).filter((c) => c.categorie === k);
+      return l.length ? h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] + " (" + l.length + ")" }), l.map((c) => {
+        const camp_ = h("input", { type: "text", maxlength: "300", autocomplete: "off", value: repere[c.id] || "", placeholder: "Reperul tău (ex.: rochie roșie, păr prins)", "aria-label": "Reperul tău pentru " + c.nume });
+        const stareR = h("span", { class: "mic ae-salvat", "aria-live": "polite" });
+        camp_.addEventListener("change", async () => {
+          const v = camp_.value.trim();
+          if (!previzualizare) {
+            const rr = await db.rpc("activitate_edu_reper_seteaza", { p_cod: a.cod, p_concurent: c.id, p_reper: v });
+            if (rr.error) { stareR.textContent = mesajServer(rr.error, "Nu s-a salvat. Încearcă din nou."); return; }
+          }
+          repere[c.id] = v; camp_.value = v; stareR.textContent = previzualizare ? "" : "Salvat";
+          corp.querySelectorAll('[data-reper="' + c.id + '"]').forEach((e) => { e.textContent = v; e.hidden = !v; });
+        });
+        camp_.addEventListener("input", () => { stareR.textContent = ""; });
+        return h("div", { class: "ae-reper" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa })), camp_, stareR);
+      })) : null;
+    };
+    return h("details", { class: "card ae-s ae-c6 ae-detalii", open: true }, h("summary", null, h("h2", { text: "Concurenții (" + (data.concurenti || []).length + ")" })),
+      h("p", { class: "mic", text: "Toți concurenții, indiferent de proba la care ești. Scrie lângă fiecare un reper cu care să-l recunoști (ce vrei tu). Reperul îl vezi doar tu și apare sub numele concurentului, la probe." }),
+      (data.concurenti || []).length ? [grupC("miss"), grupC("mister")] : h("p", { class: "mic", text: "Nu sunt încă concurenți." }));
+  };
   const grup = (r, k, stare) => {
     const l = r.concurenti.filter((c) => c.categorie === k);
     return l.length ? h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] }), l.map((c) => rand(r, c, stare))) : null;
@@ -133,7 +171,7 @@ async function notarea(a, corp, previzualizare) {
     return h("div", { class: "card ae-s ae-pc" + (i % 7) + (stare === "blocata" ? " ae-blocat" : "") }, cap, continut);
   };
   function deseneaza() {
-    umple(corp, msg, h("div", { class: "card ae-s ae-c1" }, h("h2", { text: "Notarea concurenților" }),
+    umple(corp, msg, cardConcurenti(), h("div", { class: "card ae-s ae-c1" }, h("h2", { text: "Notarea concurenților" }),
       h("p", { class: "mic", text: "Probele se deschid pe rând. La fiecare probă dă fiecărui concurent o notă de la 1 la 5, apăsând cartonașul, apoi închide proba ca să treci la următoarea. Notele din probele închise se văd, dar nu se mai pot schimba." })),
       data.probe.length ? data.probe.map(cartonas) : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu sunt încă probe. Administratorul sau consilierul le adaugă." })));
   }
@@ -270,7 +308,21 @@ async function juriu(a, corp) {
       h("p", { class: "mic", text: "Bifează persoanele din juriu. Dacă cineva nu are cont, creează-i întâi unul din „Utilizatori”." }),
       cauta, sumar, lista, h("div", { class: "rand-btn" }, salvJ)),
     await sectiuneCereri(),
+    await sectiuneRepere(),
     await sectiuneNotare());
+
+  async function sectiuneRepere() {
+    if (!poate("administrator")) return null;
+    const rp = await db.rpc("activitate_edu_repere_toate", { p_cod: a.cod });
+    if (rp.error || !Array.isArray(rp.data)) return null;
+    const dupa = new Map();
+    rp.data.forEach((x) => { if (!dupa.has(x.concurent)) dupa.set(x.concurent, []); dupa.get(x.concurent).push(x); });
+    return h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Reperele juraților" }),
+      h("p", { class: "mic", text: "Ce și-au notat membrii juriului ca să recunoască concurenții. Le vezi doar tu, ca administrator." }),
+      dupa.size ? data.concurenti.filter((c) => dupa.has(c.id)).map((c) => h("div", { class: "ae-cerere" }, h("strong", { text: c.nume + " · " + c.clasa }),
+        dupa.get(c.id).map((x) => h("p", { class: "mic" }, h("b", { text: x.jurat + ": " }), x.reper))))
+        : h("p", { class: "mic", text: "Niciun jurat nu a scris încă un reper." }));
+  }
 
   async function sectiuneCereri() {
     if (!poate("administrator")) return null;
@@ -412,6 +464,14 @@ const GHID_JURIU = [
       "Blocată – este o probă viitoare. Nu se poate deschide până nu închizi proba dinainte. Nu îi vezi nici baremul, nici concurenții."] },
     { p: "Pe cartonașul deschis găsești, de sus în jos: baremul probei, lista Miss boboc, lista Mister boboc și, la sfârșit, butonul de închidere a probei. Pentru fiecare concurent vezi numele, clasa și cinci cartonașe cu cifrele 1, 2, 3, 4, 5." },
     { p: "Poți strânge sau deschide un cartonaș apăsând pe titlul lui. Asta schimbă doar ce vezi pe ecran, nu modifică nicio notă. Cartonașele blocate nu se pot deschide." }]],
+  ["ae-c6", "Concurenții și reperele tale", [
+    { p: "Sus, în „Notare”, ai cardul „Concurenții”, cu toți concurenții: Miss boboc și Mister boboc, cu clasa lor. Îi vezi mereu pe toți, chiar dacă la proba curentă sau la cele blocate nu sunt afișați." },
+    { ol: [
+      "Lângă fiecare concurent ai un câmp pentru reperul tău. Scrie acolo ce vrei: haine, culoare, păr, număr, orice te ajută să-l recunoști (maximum 300 de caractere).",
+      "Când termini de scris și treci mai departe, reperul se salvează singur. Lângă câmp apare „Salvat”.",
+      "Reperul apare, cu litere mici, sub numele concurentului la fiecare probă, ca să-l găsești repede când notezi.",
+      "Îl poți schimba sau șterge oricând, chiar și după ce notarea s-a închis. Nu influențează notele."] },
+    { sfat: ["Cine vede reperele", "Reperele tale le vezi tu, iar administratorul vede reperele tuturor juraților. Ceilalți jurați și consilierul nu le văd."] }]],
   ["ae-c1", "Cum dai o notă", [
     { ol: [
       "Citește baremul probei, scris chiar sub titlu (vezi secțiunea următoare).",
@@ -514,14 +574,16 @@ const GHID_ADMIN = [
       "Tot ce poate face consilierul educativ: fișa de activitate, desfășurătorul, concurenții, probele cu baremul lor și juriul.",
       "Singurul care poate închide, redeschide sau relua notarea de la zero.",
       "Singurul care vede și rezolvă cererile de redeschidere ale juraților.",
-      "Dacă nu ești în juriu, poți corecta sau șterge orice notă."] }]],
+      "Dacă nu ești în juriu, poți corecta sau șterge orice notă.",
+      "Sus ai butoanele „Administrator” și „Jurat”. Cu „Jurat” vezi pagina exact cum o văd membrii juriului (notare, desfășurător, ghid). Dacă nu ești în juriu, e doar o previzualizare și nu se salvează nimic.",
+      "Vezi reperele pe care și le notează juraților pentru concurenți, într-un card separat din fila „Juriu”."] }]],
   ["ae-c1", "Pregătirea notării", [
     { ol: [
       "În fila „Juriu” adaugă concurenții și probele cu baremele lor.",
       "Bifează membrii juriului. Pot fi doar persoane cu cont activ în platformă.",
       "Probele se adaugă în ordinea desfășurării, pentru că jurații le primesc în ordinea adăugării.",
       "Nu schimba juriul și nu adăuga concurenți după ce a început notarea. Dacă scoți un jurat din juriu, notele lui, starea probelor și cererile lui se șterg."] },
-    { sfat: ["Verificarea de dinainte de seară", "Folosește „Vezi ca jurat” ca să vezi cartonașele așa cum le vor vedea juraților. Apeși orice, dar nu se salvează nimic. Dacă vrei să încerci notarea cu note reale, intră cu un cont de jurat, iar la sfârșit folosește „Reia notarea de la zero”."] }]],
+    { sfat: ["Verificarea de dinainte de seară", "Apasă butonul „Jurat” de sus ca să vezi cartonașele așa cum le vor vedea juraților. Apeși orice, dar nu se salvează nimic. Dacă vrei să încerci notarea cu note reale, bifează-te în juriu, iar la sfârșit folosește „Reia notarea de la zero”."] }]],
   ["ae-c4", "Cum decurge notarea (ce se întâmplă la jurați)", [
     { ul: [
       "Jurații primesc probele ca cartonașe, pe rând. La fiecare probă notează toți concurenții de la 1 la 5.",

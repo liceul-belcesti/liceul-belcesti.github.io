@@ -1201,3 +1201,11 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-ghid li { margin:6px 0; line-height:1.4; }
 ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-s h2 + .ae-ghid, .ae-s h2 + p { margin-top:10px; }
+.ae-mod { margin-bottom:8px; }
+.ae-detalii > summary { list-style:none; cursor:pointer; }
+.ae-detalii > summary::-webkit-details-marker { display:none; }
+.ae-detalii > summary h2 { display:inline-block; margin:0 0 8px; }
+.ae-reper { display:grid; grid-template-columns:1fr; gap:4px; padding:8px 0; border-top:1px solid var(--line); }
+.ae-reper input { width:100%; }
+.ae-salvat { min-height:1em; }
+.ae-reper-ro { font-style:italic; margin-top:2px; }
