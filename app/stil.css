@@ -1243,3 +1243,21 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-pc0 .ae-pcap, .ae-pc1 .ae-pcap, .ae-pc2 .ae-pcap, .ae-pc3 .ae-pcap, .ae-pc4 .ae-pcap, .ae-pc5 .ae-pcap, .ae-pc6 .ae-pcap { padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--ae) 14%, transparent); }
 .ae-st-inchisa .ae-pcap { background:color-mix(in srgb, #64748b 14%, transparent); }
 .ae-st-inchisa .ae-carto, .ae-st-inchisa .ae-nota-ro { opacity:.85; }
+
+/* clasament: probe compacte pe telefon */
+.ae-pe-compact { gap:4px; flex-wrap:nowrap; }
+.ae-pe-compact .ae-chip { min-width:0; flex:1 1 0; padding:2px 2px; }
+.ae-pe-compact .ae-chip .mic { font-size:.7rem; }
+.ae-pe-compact .ae-chip strong { font-size:.92rem; }
+.ae-legenda { margin:0 0 6px; line-height:1.4; }
+
+/* file de activitate: încap pe telefon, altfel derulează lateral */
+.segment.ae-seg { grid-auto-columns:minmax(max-content,1fr); overflow-x:auto; scrollbar-width:none; }
+.segment.ae-seg::-webkit-scrollbar { display:none; }
+@media (max-width:430px) { .segment.ae-seg { gap:2px; } .segment.ae-seg button { padding:0 7px; font-size:.8rem; } }
+
+/* borderou compact, cu prima coloană fixă la derulare */
+.ae-rez table { font-size:.8rem; }
+.ae-rez th, .ae-rez td { padding:6px 3px; }
+.ae-rez .ae-nume { position:sticky; left:0; background:var(--card); min-width:86px; box-shadow:1px 0 0 var(--line); }
+.ae-rez th:first-child { position:sticky; left:0; background:var(--card); }

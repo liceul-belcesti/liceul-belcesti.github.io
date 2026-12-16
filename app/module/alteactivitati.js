@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216x";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216x";
+import { db, h, umple, poate } from "../core.js?v=20261216z";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216z";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -33,7 +33,7 @@ export async function randeaza(zona) {
     const restrans = () => eAdmin && eJurat(); // administrator care e și în juriu: vede doar partea de jurat și poate aproba rezultatele finale
     const fileAcum = () => !gest ? JURAT : eAdmin ? (restrans() || mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat() ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
     const corp = h("div", { class: "ae-corp" });
-    const seg = h("div", { class: "segment", role: "tablist" });
+    const seg = h("div", { class: "segment ae-seg", role: "tablist" });
     const comutator = eAdmin ? h("div", { class: "segment ae-mod", role: "tablist", "aria-label": "Vezi pagina ca" }) : null;
     const arata = async (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
@@ -92,10 +92,10 @@ function clasamentGrupe(d, nrJ) {
               h("strong", { text: (c.loc === 1 && suma > 0 ? "👑 " : "") + c.nume }), h("span", { class: "mic", text: " · " + c.clasa }),
               h("div", { class: "ae-bara", role: "img", "aria-label": suma + " puncte din " + maxim }, h("span", { style: "width:" + Math.round((suma / maxim) * 100) + "%" }))),
             h("div", { class: "ae-total" }, h("strong", { text: String(suma) }), h("span", { class: "mic", text: " p" })),
-            nrP > 1 ? h("div", { class: "ae-pe-probe" }, d.probe.map((r, j) => h("span", { class: "ae-chip" + (pp[j] === pmax && pmax > 0 ? " ae-chip-max" : "") }, h("span", { class: "mic", text: r.nume }), h("strong", { text: String(pp[j]) })))) : null,
+            nrP > 1 ? h("div", { class: "ae-pe-probe" + (nrP > 3 ? " ae-pe-compact" : "") }, d.probe.map((r, j) => h("span", { class: "ae-chip" + (pp[j] === pmax && pmax > 0 ? " ae-chip-max" : ""), title: r.nume }, h("span", { class: "mic", text: nrP > 3 ? "P" + (j + 1) : r.nume }), h("strong", { text: String(pp[j]) })))) : null,
             h("div", { class: "ae-clas-info mic" }, [egal && suma > 0 ? "egalitate pe locul " + c.loc : null, dif, !d.inchisa && lipsa > 0 ? "încă lipsesc " + pluralNote(lipsa) : null].filter(Boolean).join(" · ")));
         };
-        return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }), l.length ? l.map(rand) : h("p", { class: "mic", text: "Niciun concurent încă." }));
+        return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }), nrP > 3 ? h("p", { class: "ae-legenda mic", text: d.probe.map((r, j) => "P" + (j + 1) + " = " + r.nume).join(" · ") }) : null, l.length ? l.map(rand) : h("p", { class: "mic", text: "Niciun concurent încă." }));
       };
       return { g, nec };
 }
@@ -109,18 +109,22 @@ async function rezultat(a, corp) {
   }
   const d = r.data, nota = new Map(d.note.map((x) => [x.proba + "|" + x.concurent + "|" + x.jurat, x.nota]));
   const { g } = clasamentGrupe(d, d.jurati.length);
-  const tabel = (p) => h("div", { class: "ae-grup ae-g-proba" }, h("h3", { text: p.nume }), h("div", { class: "ae-tab" }, h("table", null,
-    h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", text: j.nume })), h("th", { class: "ae-c", text: "Total probă" }))),
-    h("tbody", null, d.clasament.map((c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }),
+  const tabel = (p) => h("div", { class: "ae-grup ae-g-proba" }, h("h3", { text: p.nume }), h("div", { class: "ae-tab ae-rez" }, h("table", null,
+    h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", title: j.nume, text: scurt(j.nume) })), h("th", { class: "ae-c", text: "Total" }))),
+    h("tbody", null, d.clasament.map((c) => h("tr", null, h("td", { class: "ae-nume", text: c.nume + " (" + c.clasa + ")" }),
       d.jurati.map((j) => h("td", { class: "ae-c", text: String(nota.get(p.id + "|" + c.id + "|" + j.id) ?? "–") })),
       h("td", { class: "ae-c" }, h("strong", { text: String((c.pe_proba || {})[p.id] ?? 0) }))))))));
-  const general = h("div", { class: "ae-tab" }, h("table", null,
-    h("thead", null, h("tr", null, h("th", { text: "Loc" }), h("th", { text: "Concurent" }), d.probe.map((p) => h("th", { class: "ae-c", text: p.nume })), h("th", { class: "ae-c", text: "Total" }))),
-    h("tbody", null, d.clasament.map((c) => h("tr", null, h("td", { text: c.loc + ". " + (CATEGORII[c.categorie] || "") }), h("td", { text: c.nume + " (" + c.clasa + ")" }),
-      d.probe.map((p) => h("td", { class: "ae-c", text: String((c.pe_proba || {})[p.id] ?? 0) })), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })))))));
+  const scurt = (n) => { const w = String(n).trim().split(/\s+/); return w.length > 1 ? w[0] + " " + w[1][0] + "." : w[0]; };
+  const general = (k) => {
+    const l = d.clasament.filter((c) => c.categorie === k);
+    return l.length ? h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] }), h("div", { class: "ae-tab ae-rez" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.probe.map((p, j) => h("th", { class: "ae-c", title: p.nume, text: "P" + (j + 1) })), h("th", { class: "ae-c", text: "Total" }))),
+      h("tbody", null, l.map((c) => h("tr", null, h("td", { class: "ae-nume" }, h("strong", { text: c.loc + ". " }), document.createTextNode(c.nume + " (" + c.clasa + ")")),
+        d.probe.map((p) => h("td", { class: "ae-c", text: String((c.pe_proba || {})[p.id] ?? 0) })), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })))))))) : null;
+  };
   umple(corp,
     h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Rezultat" }), h("p", { class: "mic", text: "Notarea este închisă. Rezultatele sunt finale și nu se mai pot schimba. Tabelele sunt doar de citit." }), g("miss"), g("mister")),
-    h("div", { class: "card ae-s ae-c2" }, h("h2", { text: "Borderou: toate probele" }), general),
+    h("div", { class: "card ae-s ae-c2" }, h("h2", { text: "Borderou: toate probele" }), d.probe.length > 3 ? h("p", { class: "ae-legenda mic", text: d.probe.map((p, j) => "P" + (j + 1) + " = " + p.nume).join(" · ") }) : null, general("miss"), general("mister")),
     h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "Borderou: notele fiecărui jurat" }), d.probe.map(tabel)));
 }
 
