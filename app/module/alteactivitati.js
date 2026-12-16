@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216w";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216w";
+import { db, h, umple, poate } from "../core.js?v=20261216x";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216x";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -28,7 +28,7 @@ export async function randeaza(zona) {
   function activitate(a) {
     const eAdmin = poate("administrator");
     const eJurat = () => jurat.includes(a.cod); // se actualizează din server: administratorul se poate bifa în juriu cât pagina e deschisă
-    const JURAT = [["concurenti", "Concurenți"], ["notare", "Notare"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
+    const JURAT = [["concurenti", "Concurenți"], ["notare", "Notare"], ["rezultat", "Rezultat"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
     let mod = "admin"; // administratorul alege dacă vede pagina ca administrator sau ca jurat
     const restrans = () => eAdmin && eJurat(); // administrator care e și în juriu: vede doar partea de jurat și poate aproba rezultatele finale
     const fileAcum = () => !gest ? JURAT : eAdmin ? (restrans() || mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat() ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
@@ -45,6 +45,7 @@ export async function randeaza(zona) {
       else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true, adminJurat: restrans() } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat() });
       else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), false, restrans());
       else if (k === "concurenti") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), true);
+      else if (k === "rezultat") rezultat(a, corp);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
     const taburi = () => {
@@ -64,9 +65,68 @@ export async function randeaza(zona) {
   }
 }
 
+function clasamentGrupe(d, nrJ) {
+      const nrP = d.probe.length;
+      const maxim = Math.max(1, nrJ * nrP * 5);
+      const nec = nrJ * nrP;
+      const g = (k) => {
+        const l = d.clasament.filter((c) => c.categorie === k);
+        const pluralNote = (n) => n + (n === 1 ? " notă" : " note");
+        const rand = (c, i) => {
+          const suma = Number(c.suma) || 0;
+          const egal = l.filter((x) => x.loc === c.loc).length > 1;
+          const sus = l.filter((x) => x.loc < c.loc).sort((x, y) => y.loc - x.loc)[0];
+          const jos = l.filter((x) => x.loc > c.loc).sort((x, y) => x.loc - y.loc)[0];
+          let dif = null;
+          if (suma > 0 && !egal) {
+            if (!sus && jos) dif = "+" + (suma - Number(jos.suma)) + " față de locul " + jos.loc;
+            else if (sus) dif = "−" + (Number(sus.suma) - suma) + " față de locul " + sus.loc;
+          }
+          const lipsa = Math.max(0, nec - Number(c.note));
+          const pp = d.probe.map((r) => Number((c.pe_proba || {})[r.id] ?? 0));
+          const pmax = Math.max(...pp);
+          const pas = Math.min(c.loc, 4);
+          return h("div", { class: "ae-clas ae-pod" + (suma > 0 ? pas : 0) },
+            h("div", { class: "ae-loc", "aria-label": "Locul " + c.loc, text: String(c.loc) }),
+            h("div", { class: "ae-clas-nume" },
+              h("strong", { text: (c.loc === 1 && suma > 0 ? "👑 " : "") + c.nume }), h("span", { class: "mic", text: " · " + c.clasa }),
+              h("div", { class: "ae-bara", role: "img", "aria-label": suma + " puncte din " + maxim }, h("span", { style: "width:" + Math.round((suma / maxim) * 100) + "%" }))),
+            h("div", { class: "ae-total" }, h("strong", { text: String(suma) }), h("span", { class: "mic", text: " p" })),
+            nrP > 1 ? h("div", { class: "ae-pe-probe" }, d.probe.map((r, j) => h("span", { class: "ae-chip" + (pp[j] === pmax && pmax > 0 ? " ae-chip-max" : "") }, h("span", { class: "mic", text: r.nume }), h("strong", { text: String(pp[j]) })))) : null,
+            h("div", { class: "ae-clas-info mic" }, [egal && suma > 0 ? "egalitate pe locul " + c.loc : null, dif, !d.inchisa && lipsa > 0 ? "încă lipsesc " + pluralNote(lipsa) : null].filter(Boolean).join(" · ")));
+        };
+        return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }), l.length ? l.map(rand) : h("p", { class: "mic", text: "Niciun concurent încă." }));
+      };
+      return { g, nec };
+}
+
+async function rezultat(a, corp) {
+  umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+  const r = await db.rpc("activitate_edu_rezultat", { p_cod: a.cod });
+  if (r.error || !r.data) {
+    umple(corp, h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Rezultat" }), h("p", { text: mesajServer(r.error, "Rezultatul nu a putut fi încărcat. Încearcă din nou.") })));
+    return;
+  }
+  const d = r.data, nota = new Map(d.note.map((x) => [x.proba + "|" + x.concurent + "|" + x.jurat, x.nota]));
+  const { g } = clasamentGrupe(d, d.jurati.length);
+  const tabel = (p) => h("div", { class: "ae-grup ae-g-proba" }, h("h3", { text: p.nume }), h("div", { class: "ae-tab" }, h("table", null,
+    h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", text: j.nume })), h("th", { class: "ae-c", text: "Total probă" }))),
+    h("tbody", null, d.clasament.map((c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }),
+      d.jurati.map((j) => h("td", { class: "ae-c", text: String(nota.get(p.id + "|" + c.id + "|" + j.id) ?? "–") })),
+      h("td", { class: "ae-c" }, h("strong", { text: String((c.pe_proba || {})[p.id] ?? 0) }))))))));
+  const general = h("div", { class: "ae-tab" }, h("table", null,
+    h("thead", null, h("tr", null, h("th", { text: "Loc" }), h("th", { text: "Concurent" }), d.probe.map((p) => h("th", { class: "ae-c", text: p.nume })), h("th", { class: "ae-c", text: "Total" }))),
+    h("tbody", null, d.clasament.map((c) => h("tr", null, h("td", { text: c.loc + ". " + (CATEGORII[c.categorie] || "") }), h("td", { text: c.nume + " (" + c.clasa + ")" }),
+      d.probe.map((p) => h("td", { class: "ae-c", text: String((c.pe_proba || {})[p.id] ?? 0) })), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })))))));
+  umple(corp,
+    h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Rezultat" }), h("p", { class: "mic", text: "Notarea este închisă. Rezultatele sunt finale și nu se mai pot schimba. Tabelele sunt doar de citit." }), g("miss"), g("mister")),
+    h("div", { class: "card ae-s ae-c2" }, h("h2", { text: "Borderou: toate probele" }), general),
+    h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "Borderou: notele fiecărui jurat" }), d.probe.map(tabel)));
+}
+
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
 const dataOraRo = (t) => (t ? new Date(t).toLocaleString("ro-RO", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Bucharest" }) : "");
-const MESAJE = /^(Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Rezultatul|Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: probele sunt cartonașe, deschise pe rând. La fiecare probă, juratul dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -479,37 +539,7 @@ async function juriu(a, corp) {
     const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
     if (!cl.error && cl.data && Array.isArray(cl.data.clasament)) {
       const d = cl.data;
-      const nrJ = progres.jurati.length, nrP = d.probe.length;
-      const maxim = Math.max(1, nrJ * nrP * 5);
-      const nec = nrJ * nrP;
-      const g = (k) => {
-        const l = d.clasament.filter((c) => c.categorie === k);
-        const pluralNote = (n) => n + (n === 1 ? " notă" : " note");
-        const rand = (c, i) => {
-          const suma = Number(c.suma) || 0;
-          const egal = l.filter((x) => x.loc === c.loc).length > 1;
-          const sus = l.filter((x) => x.loc < c.loc).sort((x, y) => y.loc - x.loc)[0];
-          const jos = l.filter((x) => x.loc > c.loc).sort((x, y) => x.loc - y.loc)[0];
-          let dif = null;
-          if (suma > 0 && !egal) {
-            if (!sus && jos) dif = "+" + (suma - Number(jos.suma)) + " față de locul " + jos.loc;
-            else if (sus) dif = "−" + (Number(sus.suma) - suma) + " față de locul " + sus.loc;
-          }
-          const lipsa = Math.max(0, nec - Number(c.note));
-          const pp = d.probe.map((r) => Number((c.pe_proba || {})[r.id] ?? 0));
-          const pmax = Math.max(...pp);
-          const pas = Math.min(c.loc, 4);
-          return h("div", { class: "ae-clas ae-pod" + (suma > 0 ? pas : 0) },
-            h("div", { class: "ae-loc", "aria-label": "Locul " + c.loc, text: String(c.loc) }),
-            h("div", { class: "ae-clas-nume" },
-              h("strong", { text: (c.loc === 1 && suma > 0 ? "👑 " : "") + c.nume }), h("span", { class: "mic", text: " · " + c.clasa }),
-              h("div", { class: "ae-bara", role: "img", "aria-label": suma + " puncte din " + maxim }, h("span", { style: "width:" + Math.round((suma / maxim) * 100) + "%" }))),
-            h("div", { class: "ae-total" }, h("strong", { text: String(suma) }), h("span", { class: "mic", text: " p" })),
-            nrP > 1 ? h("div", { class: "ae-pe-probe" }, d.probe.map((r, j) => h("span", { class: "ae-chip" + (pp[j] === pmax && pmax > 0 ? " ae-chip-max" : "") }, h("span", { class: "mic", text: r.nume }), h("strong", { text: String(pp[j]) })))) : null,
-            h("div", { class: "ae-clas-info mic" }, [egal && suma > 0 ? "egalitate pe locul " + c.loc : null, dif, !d.inchisa && lipsa > 0 ? "încă lipsesc " + pluralNote(lipsa) : null].filter(Boolean).join(" · ")));
-        };
-        return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }), l.length ? l.map(rand) : h("p", { class: "mic", text: "Niciun concurent încă." }));
-      };
+      const { g, nec } = clasamentGrupe(d, progres.jurati.length);
       const totalNec = d.clasament.length * nec, totalPuse = d.clasament.reduce((t, c) => t + Number(c.note), 0);
       carduri.push(h("div", { class: "card ae-s ae-c5" }, h("h2", { text: d.inchisa ? "Clasament" : "Clasament în timp real" }),
         d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator. Se schimbă pe măsură ce juraților le apar notele." }),
@@ -628,7 +658,7 @@ const GHID_JURIU = [
     { ul: [
       "După ce închizi ultima probă, ai terminat de notat. Nu mai ai nimic de apăsat.",
       "Notarea se încheie oficial când administratorul o închide, după ce toți membrii juriului au pus toate notele. De la acel moment nu se mai poate schimba nicio notă și nu se mai pot cere redeschideri.",
-      "Clasamentul îl văd administratorul și consilierul educativ, după închiderea notării. Tu nu vezi clasamentul și nici notele colegilor."] }]],
+      "După ce administratorul închide notarea, apare butonul „Rezultat”: vezi clasamentul și borderoul complet, cu notele tuturor membrilor juriului. Sunt doar de citit."] }]],
   ["ae-c9", "Ai greșit o notă la o probă închisă", [
     { p: "Dacă proba e închisă, nu poți schimba singur nota, dar poți cere administratorului să o redeschidă." },
     { ol: [
@@ -647,8 +677,8 @@ const GHID_JURIU = [
   ["ae-c6", "Ce nu vezi și ce nu poți face", [
     { p: "Aceste limite sunt voite, ca notarea să fie corectă. Nu sunt o defecțiune." },
     { ul: [
-      "Nu vezi notele celorlalți membri ai juriului.",
-      "Nu vezi clasamentul, nici cât de mult înaintează colegii.",
+      "Cât timp se notează, nu vezi notele celorlalți membri ai juriului.",
+      "Cât timp se notează, nu vezi clasamentul, nici cât de mult înaintează colegii. Le vezi după închiderea notării, la butonul „Rezultat”.",
       "Nu vezi baremul și concurenții probelor blocate.",
       "Nu poți nota o probă blocată sau una închisă.",
       "Nu poți sări peste un concurent și nu poți șterge o notă, doar o poți schimba cât proba e deschisă.",
@@ -686,7 +716,7 @@ const GHID_CONSILIER = [
   ["ae-c4", "Ce vezi în timpul notării", [
     { ul: [
       "Vezi doar câte note a dat fiecare jurat din totalul necesar. Nu vezi valorile notelor.",
-      "Clasamentul apare după ce administratorul închide notarea.",
+      "Clasamentul și borderoul complet apar la butonul „Rezultat”, după ce administratorul închide notarea.",
       "Nu vezi și nu poți rezolva cererile de redeschidere. Acestea ajung la administrator."] }]],
   ["ae-c6", "Ce nu poți face", [
     { ul: [
