@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216j";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216j";
+import { db, h, umple, poate } from "../core.js?v=20261216l";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216l";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["raport", "Raport"]];
@@ -76,13 +76,13 @@ async function notarea(a, corp, previzualizare) {
   };
   const grup = (r, k) => {
     const l = r.concurenti.filter((c) => c.categorie === k);
-    return l.length ? h("div", { class: "ae-grup" }, h("h3", { text: CATEGORII[k] }), l.map((c) => rand(r, c))) : null;
+    return l.length ? h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] }), l.map((c) => rand(r, c))) : null;
   };
   actualizeaza();
   if (previzualizare) arataMesaj(msg, "Previzualizare: așa vede notarea un membru al juriului. Cartonașele se pot apăsa, dar notele nu se salvează.", "ok");
-  umple(corp, msg, h("div", { class: "card" }, h("h2", { text: "Notarea concurenților" }),
+  umple(corp, msg, h("div", { class: "card ae-s ae-c1" }, h("h2", { text: "Notarea concurenților" }),
     h("p", { class: "mic", text: "La fiecare probă dă fiecărui concurent o notă de la 1 la 5, apăsând cartonașul. Nota se salvează când o apeși și o poți schimba cât timp notarea este deschisă." }), sumar),
-    data.probe.length ? data.probe.map((r) => h("div", { class: "card" }, h("h2", { text: r.nume }),
+    data.probe.length ? data.probe.map((r, i) => h("div", { class: "card ae-s ae-pc" + (i % 7) }, h("h2", { text: r.nume }),
       r.barem ? h("div", { class: "ae-barem" }, h("strong", { text: "Barem" }), h("p", { text: r.barem })) : null,
       r.concurenti.length ? [grup(r, "miss"), grup(r, "mister")] : h("p", { class: "mic", text: "Nu sunt încă concurenți." })))
       : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu sunt încă probe. Administratorul sau consilierul le adaugă." })));
@@ -109,7 +109,7 @@ async function fisa(a, corp) {
     if (r.error) { arataMesaj(msg, /^Nu ai acces|^Activitatea/.test(r.error.message || "") ? r.error.message : "Salvarea nu a reușit. Încearcă din nou."); return; }
     arataMesaj(msg, "Fișa a fost salvată.", "ok");
   });
-  umple(corp, h("div", { class: "card" }, msg,
+  umple(corp, h("div", { class: "card ae-s ae-c8" }, msg,
     camp("Data", data_), camp("Locul", loc), camp("Clase participante", clase), camp("Responsabil", resp),
     camp("Descriere", desc), camp("Buget (lei)", buget), h("div", { class: "rand-btn" }, salv)));
 }
@@ -144,7 +144,7 @@ async function juriu(a, corp) {
   });
   const grup = (k) => {
     const lista = data.concurenti.filter((c) => c.categorie === k);
-    return h("div", { class: "ae-grup" }, h("h3", { text: CATEGORII[k] + " (" + lista.length + ")" }),
+    return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] + " (" + lista.length + ")" }),
       lista.length ? lista.map((c) => h("div", { class: "ae-rand" }, h("span", { text: c.nume + " · " + c.clasa }),
         inchisa ? null : h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
           if (!(await confirma("Ștergi concurentul?", c.nume + " (" + c.clasa + ") va fi scos din listă.", "Șterge", true))) return;
@@ -170,7 +170,7 @@ async function juriu(a, corp) {
     mesajDupa = probaEditata ? "Proba a fost modificată." : "Proba a fost adăugată.";
     await juriu(a, corp);
   });
-  const listaProbe = data.probe.map((r) => h("div", { class: "ae-proba" }, h("div", { class: "ae-rand ae-rand0" }, h("strong", { text: r.nume }),
+  const listaProbe = data.probe.map((r, i) => h("div", { class: "ae-proba ae-s ae-pc" + (i % 7) }, h("div", { class: "ae-rand ae-rand0" }, h("strong", { text: r.nume }),
       inchisa ? null : h("span", { class: "ae-btns" },
         h("button", { class: "btn neutru", type: "button", text: "Modifică", onclick: () => { probaEditata = r.id; pNume.value = r.nume; pBarem.value = r.barem || ""; pSalv.textContent = "Salvează proba"; pRenunta.hidden = false; pNume.focus(); } }),
         h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
@@ -207,14 +207,14 @@ async function juriu(a, corp) {
   deseneaza();
 
   umple(corp, msg,
-    h("div", { class: "card" }, h("h2", { text: "Concurenți" }),
+    h("div", { class: "card ae-s ae-c2" }, h("h2", { text: "Concurenți" }),
       h("div", { class: "ae-form" }, camp("Nume și prenume", nume), camp("Clasa", clasa), camp("Categoria", cat)),
       h("div", { class: "rand-btn" }, adauga), grup("miss"), grup("mister")),
-    h("div", { class: "card" }, h("h2", { text: "Probe și barem" }),
+    h("div", { class: "card ae-s ae-c3" }, h("h2", { text: "Probe și barem" }),
       h("p", { class: "mic", text: "Fiecare probă are baremul ei (un text care explică notele). La fiecare probă, fiecare jurat dă fiecărui concurent o notă de la 1 la 5." }),
       listaProbe.length ? listaProbe : h("p", { class: "mic", text: "Nicio probă adăugată." }),
       h("div", { class: "ae-form1" }, camp("Numele probei", pNume), camp("Baremul de notare", pBarem)), h("div", { class: "rand-btn" }, pSalv, pRenunta)),
-    h("div", { class: "card" }, h("h2", { text: "Membrii juriului" }),
+    h("div", { class: "card ae-s ae-c4" }, h("h2", { text: "Membrii juriului" }),
       h("p", { class: "mic", text: "Bifează persoanele din juriu. Dacă cineva nu are cont, creează-i întâi unul din „Utilizatori”." }),
       cauta, sumar, lista, h("div", { class: "rand-btn" }, salvJ)),
     await sectiuneNotare());
@@ -248,13 +248,20 @@ async function juriu(a, corp) {
       if (poate("administrator")) continut.push(h("p", { class: "mic", text: "Notarea se poate închide doar după ce toate notele sunt puse." }), h("div", { class: "rand-btn" }, inchide));
       else continut.push(h("p", { class: "mic", text: "Notarea o închide administratorul, după ce toate notele sunt puse." }));
     }
-    const carduri = [h("div", { class: "card" }, continut)];
+    if (poate("administrator")) continut.push(h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Reia notarea de la zero", onclick: async () => {
+      if (!(await confirma("Reiei notarea de la zero?", "Se șterg TOATE notele date de juriu și notarea se redeschide. Concurenții, probele și juriul rămân. Folosește asta pentru probe și încercări; acțiunea nu poate fi anulată.", "Reia de la zero", true))) return;
+      const r = await db.rpc("activitate_edu_notare_reia", { p_cod: a.cod });
+      if (r.error) { eroare(r.error, "Notarea nu a putut fi reluată."); return; }
+      mesajDupa = "Notarea a fost reluată de la zero: toate notele au fost șterse.";
+      await juriu(a, corp);
+    } })));
+    const carduri = [h("div", { class: "card ae-s ae-c1" }, continut)];
     const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
     if (!cl.error && cl.data && Array.isArray(cl.data.clasament)) {
       const d = cl.data;
-      const g = (k) => h("div", { class: "ae-grup" }, h("h3", { text: "Clasament " + CATEGORII[k] }),
+      const g = (k) => h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }),
         d.clasament.filter((c) => c.categorie === k).map((c) => h("div", { class: "ae-rand" }, h("div", null, h("span", { text: c.loc + ". " + c.nume + " · " + c.clasa }), d.probe.length > 1 ? h("div", { class: "mic" }, d.probe.map((r) => r.nume + ": " + ((c.pe_proba || {})[r.id] ?? 0)).join(" · ")) : null), h("strong", { text: c.suma + " p" }))));
-      carduri.push(h("div", { class: "card" }, h("h2", { text: d.inchisa ? "Clasament" : "Clasament în timp real" }),
+      carduri.push(h("div", { class: "card ae-s ae-c5" }, h("h2", { text: d.inchisa ? "Clasament" : "Clasament în timp real" }),
         d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator." }), g("miss"), g("mister")));
       if (Array.isArray(d.note) && Array.isArray(d.jurati) && d.jurati.length) {
         const nota = new Map(d.note.map((x) => [x.proba + "|" + x.concurent + "|" + x.jurat, x.nota]));
@@ -274,11 +281,11 @@ async function juriu(a, corp) {
           const rand = (c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }),
             d.jurati.map((j) => h("td", { class: "ae-c" }, celula(r, c, j, nota.get(r.id + "|" + c.id + "|" + j.id)))),
             h("td", { class: "ae-c" }, h("strong", { text: String((c.pe_proba || {})[r.id] ?? 0) })));
-          return h("div", { class: "ae-grup" }, h("h3", { text: r.nume }), h("div", { class: "ae-tab" }, h("table", null,
+          return h("div", { class: "ae-grup ae-g-proba" }, h("h3", { text: r.nume }), h("div", { class: "ae-tab" }, h("table", null,
             h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", text: j.nume })), h("th", { class: "ae-c", text: "Total probă" }))),
             h("tbody", null, d.clasament.map(rand)))));
         };
-        carduri.push(h("div", { class: "card" }, h("h2", { text: "Notele fiecărui membru al juriului" }),
+        carduri.push(h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "Notele fiecărui membru al juriului" }),
           progres.poate_modifica ? h("p", { class: "mic", text: "Poți schimba orice notă din tabele („–” șterge nota)." }) : null, d.probe.map(tabel)));
       }
     }
@@ -294,7 +301,7 @@ async function desfasurator(a, corp) {
   const msg = mesaj("", "");
   const eroare = (e, implicit) => arataMesaj(msg, mesajServer(e, implicit));
   const reincarca = () => desfasurator(a, corp);
-  const rand = (m, i) => h("div", { class: "ae-moment" },
+  const rand = (m, i) => h("div", { class: "ae-moment" + (/^Proba/.test(m.titlu) ? " ae-moment-p" : "") },
     h("span", { class: "ae-nr", text: String(i + 1) + "." }), h("span", { class: "ae-titlu" + (/^Proba/.test(m.titlu) ? " ae-proba-t" : ""), text: m.titlu }),
     data.poate_edita ? h("span", { class: "ae-btns" },
       h("button", { class: "btn neutru", type: "button", "aria-label": "Mută mai sus", text: "↑", disabled: i === 0, onclick: async () => { const r = await db.rpc("activitate_edu_desf_muta", { p_id: m.id, p_sus: true }); if (r.error) { eroare(r.error, "Mutarea nu a reușit."); return; } await reincarca(); } }),
@@ -316,7 +323,7 @@ async function desfasurator(a, corp) {
     if (r.error) { eroare(r.error, "Momentul nu a putut fi salvat."); return; }
     await reincarca();
   });
-  umple(corp, msg, h("div", { class: "card" }, h("h2", { text: "Desfășurătorul serii" }),
+  umple(corp, msg, h("div", { class: "card ae-s ae-c7" }, h("h2", { text: "Desfășurătorul serii" }),
     data.momente.length ? data.momente.map(rand) : h("p", { class: "mic", text: "Desfășurătorul este gol." }),
     data.poate_edita ? [h("div", { class: "ae-form1" }, camp("Moment nou sau modificat", nume)), h("div", { class: "rand-btn" }, salv, renunta)] : null));
 }

@@ -1173,3 +1173,15 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-proba-t { font-weight:800; }
 .ae-moment .ae-btns { flex-wrap:wrap; justify-content:flex-end; }
 .ae-moment .btn { min-height:36px; padding:0 12px; }
+
+/* Balul bobocilor: secțiuni și subsecțiuni colorate */
+.ae-c1 { --ae:#ea6a0a; } .ae-c2 { --ae:#2563eb; } .ae-c3 { --ae:#7c3aed; } .ae-c4 { --ae:#16a34a; }
+.ae-c5 { --ae:#ca8a04; } .ae-c6 { --ae:#0d9488; } .ae-c7 { --ae:#db2777; } .ae-c8 { --ae:#475569; }
+.ae-pc0 { --ae:#2563eb; } .ae-pc1 { --ae:#7c3aed; } .ae-pc2 { --ae:#16a34a; } .ae-pc3 { --ae:#ea6a0a; }
+.ae-pc4 { --ae:#db2777; } .ae-pc5 { --ae:#0d9488; } .ae-pc6 { --ae:#ca8a04; }
+.ae-s { border-left:7px solid var(--ae); }
+.ae-s > h2 { display:inline-block; padding:5px 14px; border-radius:999px; border:1.5px solid var(--ae); background:color-mix(in srgb, var(--ae) 16%, transparent); }
+.ae-proba.ae-s { padding-left:12px; margin-top:8px; border-top:0; border-radius:4px; }
+.ae-g-miss { --g:#db2777; } .ae-g-mister { --g:#2563eb; } .ae-g-proba { --g:#7c3aed; }
+.ae-grup > h3 { margin:0 0 8px; padding:5px 12px; border-left:5px solid var(--g, var(--line)); border-radius:6px; background:color-mix(in srgb, var(--g, var(--line)) 14%, transparent); }
+.ae-moment-p { background:color-mix(in srgb, var(--ae, #ea6a0a) 12%, transparent); border-left:5px solid #ea6a0a; padding-left:8px; border-radius:6px; }
