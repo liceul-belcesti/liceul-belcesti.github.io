@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261216b";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261216c";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -50,7 +50,7 @@ const PE_ROL = {
   secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "scoalaaltfel", "saptamanaverde", "serviciu", "registru", "calendar", "administrare"],
   contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
   consilier_educativ: ["alteactivitati"],
-  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "scoalaaltfel", "saptamanaverde", "anunturi", "wifi"],
+  profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "scoalaaltfel", "saptamanaverde", "alteactivitati", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
 };
