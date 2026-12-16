@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216u";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216u";
+import { db, h, umple, poate } from "../core.js?v=20261216v";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216v";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -475,10 +475,42 @@ async function juriu(a, corp) {
     const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
     if (!cl.error && cl.data && Array.isArray(cl.data.clasament)) {
       const d = cl.data;
-      const g = (k) => h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }),
-        d.clasament.filter((c) => c.categorie === k).map((c) => h("div", { class: "ae-rand" }, h("div", null, h("span", { text: c.loc + ". " + c.nume + " · " + c.clasa }), d.probe.length > 1 ? h("div", { class: "mic" }, d.probe.map((r) => r.nume + ": " + ((c.pe_proba || {})[r.id] ?? 0)).join(" · ")) : null), h("strong", { text: c.suma + " p" }))));
+      const nrJ = progres.jurati.length, nrP = d.probe.length;
+      const maxim = Math.max(1, nrJ * nrP * 5);
+      const nec = nrJ * nrP;
+      const g = (k) => {
+        const l = d.clasament.filter((c) => c.categorie === k);
+        const pluralNote = (n) => n + (n === 1 ? " notă" : " note");
+        const rand = (c, i) => {
+          const suma = Number(c.suma) || 0;
+          const egal = l.filter((x) => x.loc === c.loc).length > 1;
+          const sus = l.filter((x) => x.loc < c.loc).sort((x, y) => y.loc - x.loc)[0];
+          const jos = l.filter((x) => x.loc > c.loc).sort((x, y) => x.loc - y.loc)[0];
+          let dif = null;
+          if (suma > 0 && !egal) {
+            if (!sus && jos) dif = "+" + (suma - Number(jos.suma)) + " față de locul " + jos.loc;
+            else if (sus) dif = "−" + (Number(sus.suma) - suma) + " față de locul " + sus.loc;
+          }
+          const lipsa = Math.max(0, nec - Number(c.note));
+          const pp = d.probe.map((r) => Number((c.pe_proba || {})[r.id] ?? 0));
+          const pmax = Math.max(...pp);
+          const pas = Math.min(c.loc, 4);
+          return h("div", { class: "ae-clas ae-pod" + (suma > 0 ? pas : 0) },
+            h("div", { class: "ae-loc", "aria-label": "Locul " + c.loc, text: String(c.loc) }),
+            h("div", { class: "ae-clas-nume" },
+              h("strong", { text: (c.loc === 1 && suma > 0 ? "👑 " : "") + c.nume }), h("span", { class: "mic", text: " · " + c.clasa }),
+              h("div", { class: "ae-bara", role: "img", "aria-label": suma + " puncte din " + maxim }, h("span", { style: "width:" + Math.round((suma / maxim) * 100) + "%" }))),
+            h("div", { class: "ae-total" }, h("strong", { text: String(suma) }), h("span", { class: "mic", text: " p" })),
+            nrP > 1 ? h("div", { class: "ae-pe-probe" }, d.probe.map((r, j) => h("span", { class: "ae-chip" + (pp[j] === pmax && pmax > 0 ? " ae-chip-max" : "") }, h("span", { class: "mic", text: r.nume }), h("strong", { text: String(pp[j]) })))) : null,
+            h("div", { class: "ae-clas-info mic" }, [egal && suma > 0 ? "egalitate pe locul " + c.loc : null, dif, !d.inchisa && lipsa > 0 ? "încă lipsesc " + pluralNote(lipsa) : null].filter(Boolean).join(" · ")));
+        };
+        return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: "Clasament " + CATEGORII[k] }), l.length ? l.map(rand) : h("p", { class: "mic", text: "Niciun concurent încă." }));
+      };
+      const totalNec = d.clasament.length * nec, totalPuse = d.clasament.reduce((t, c) => t + Number(c.note), 0);
       carduri.push(h("div", { class: "card ae-s ae-c5" }, h("h2", { text: d.inchisa ? "Clasament" : "Clasament în timp real" }),
-        d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator." }), g("miss"), g("mister")));
+        d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator. Se schimbă pe măsură ce juraților le apar notele." }),
+        totalNec ? h("div", { class: "ae-progres-clas" }, h("div", { class: "ae-bara" }, h("span", { style: "width:" + Math.round((totalPuse / totalNec) * 100) + "%" })), h("span", { class: "mic", text: "Note puse: " + totalPuse + " din " + totalNec })) : null,
+        g("miss"), g("mister")));
       if (Array.isArray(d.note) && Array.isArray(d.jurati) && d.jurati.length) {
         const nota = new Map(d.note.map((x) => [x.proba + "|" + x.concurent + "|" + x.jurat, x.nota]));
         const celula = (r, c, j, v) => {
