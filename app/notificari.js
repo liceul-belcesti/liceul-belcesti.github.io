@@ -1,8 +1,8 @@
 // Centrul de notificări (clopoțelul): tot ce e nou în platformă, într-o singură listă, cu file „Nevăzute” și „Văzute”.
-import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261216n";
-import { fereastra, inchideFereastra } from "./ui.js?v=20261216n";
+import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261216o";
+import { fereastra, inchideFereastra } from "./ui.js?v=20261216o";
 
-const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", statprimite: "Statistici primite", utilizatori: "Utilizatori" };
+const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", statprimite: "Statistici primite", utilizatori: "Utilizatori", alteactivitati: "Alte activități" };
 // Notificările de examen duc direct în fila unde se rezolvă.
 const FILA_EXAMEN = { cerere_redeschidere: "corectare", fara_consens: "corectare", mesaj_conducere: "lucrari", media_acceptata: "lucrari", lucrare_inchisa: "lucrari", alocare_noua: "lucrari", alocare_mutata: "lucrari", cerere_barem: "barem", nr_neidentificat: "sala", redeschis_admin: "lucrari", redeschis_nota: "lucrari", cerere_respinsa: "lucrari", barem_aprobat: "barem", barem_respins: "barem" };
 const dataOra = (t) => {
@@ -28,7 +28,7 @@ async function strangeElemente() {
   ]);
   const ascunse = new Set(Array.isArray(asc.data) ? asc.data : []);
   const el = [];
-  (Array.isArray(srv.data) ? srv.data : []).forEach((x) => el.push({ sursa: x.sursa, id: x.id, mesaj: x.mesaj, creat_la: x.creat_la, vazut: !!x.vazut, modul: x.modul, proba_id: x.proba_id, tab: FILA_EXAMEN[x.tip] }));
+  (Array.isArray(srv.data) ? srv.data : []).forEach((x) => el.push({ sursa: x.sursa, id: x.id, mesaj: x.mesaj, creat_la: x.creat_la, vazut: !!x.vazut, actiune: !!x.actiune, modul: x.modul, proba_id: x.proba_id, tab: FILA_EXAMEN[x.tip] }));
   const citite = new Map((ci.data || []).map((x) => [x.anunt_id, x]));
   const anuntNou = [];
   (an.data || []).filter((x) => x.creat_de !== stare.id && (!x.expira_la || x.expira_la >= azi) && !ascunse.has(x.id)).forEach((x) => {

@@ -1,10 +1,10 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261216n";
-import { svgIcon } from "./ui.js?v=20261216n";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261216n";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261216n";
-import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261216n";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261216n";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261216o";
+import { svgIcon } from "./ui.js?v=20261216o";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261216o";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261216o";
+import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261216o";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261216o";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
@@ -35,7 +35,7 @@ export async function randeaza(zona) {
   const casete = h("div", { class: "casete" });
   const tiles = () => {
     const roluri = rolurileVazute(), n = stare.notif;
-    const nr = (id) => ({ anunturi: n.anunturi, cereri: n.cereri, documente: n.documente, utilizatori: n.utilizatori })[id] || 0;
+    const nr = (id) => ({ anunturi: n.anunturi, cereri: n.cereri, documente: n.documente, utilizatori: n.utilizatori, alteactivitati: n.activitati })[id] || 0;
     umple(casete, ...modulePentruVedere().map((id) => h("button", { class: "casa", type: "button", style: "--k:" + MODULE[id].k, onclick: () => naviga(id) },
       h("span", { class: "ico" }, svgIcon(MODULE[id].ico, 22)), h("span", null, h("b", { text: titluModul(id, roluri) }), h("small", { text: descriereModul(id, roluri) })),
       nr(id) > 0 ? h("span", { class: "nr", text: String(nr(id)) }) : null)));

@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261216n";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261216o";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -143,7 +143,7 @@ async function incarcaNotificari() {
   const decide = poate("administrator", "director", "director_adjunct") && m.includes("cereri");
   const areCereri = m.includes("cereri"), areDoc = m.includes("documente"), areAnunturi = m.includes("anunturi");
   const gestUtil = poate("administrator", "director", "director_adjunct");
-  const [an, ci, cd, cm, cn, dn, ut, ex, ad] = await Promise.all([
+  const [an, ci, cd, cm, cn, dn, ut, ex, ad, ae] = await Promise.all([
     areAnunturi ? db.from("anunturi").select("id, creat_de, expira_la").is("sters_la", null) : { data: [] },
     areAnunturi ? db.from("anunturi_citite").select("anunt_id, necitit") : { data: [] },
     decide ? db.rpc("cereri_de_decis_v2") : { data: [] },
@@ -152,7 +152,8 @@ async function incarcaNotificari() {
     areDoc ? db.rpc("registru_nevazute") : { data: 0 },
     gestUtil ? db.from("profiluri").select("id", { count: "exact", head: true }).eq("activ", false).eq("completat", true).is("sters_la", null) : { count: 0 },
     (m.includes("evnat") || m.includes("bacalaureat")) ? db.rpc("examen_notificari_necitite_pe_tip") : { data: null },
-    areDoc ? db.rpc("adeverinte_necitite") : { data: 0 }
+    areDoc ? db.rpc("adeverinte_necitite") : { data: 0 },
+    m.includes("alteactivitati") ? db.rpc("activitate_edu_notificari_necitite") : { data: 0 }
   ]);
   if (an.error || ci.error) return;
   const citite = new Set((ci.data || []).filter((x) => !x.necitit).map((x) => x.anunt_id));
@@ -164,6 +165,7 @@ async function incarcaNotificari() {
   const documente = (dn.error || typeof dn.data !== "number" ? 0 : dn.data) + (ad.error || typeof ad.data !== "number" ? 0 : ad.data);
   const utilizatori = ut.error ? 0 : ut.count || 0;
   const examenEn = ex.error || !ex.data || typeof ex.data.en !== "number" ? 0 : ex.data.en, examenBac = ex.error || !ex.data || typeof ex.data.bac !== "number" ? 0 : ex.data.bac, examen = examenEn + examenBac;
-  stare.notif = { anunturi, cereri, documente, utilizatori, examen, examenEn, examenBac, total: anunturi + cereri + documente + examen };
+  const activitati = ae.error || typeof ae.data !== "number" ? 0 : ae.data;
+  stare.notif = { anunturi, cereri, documente, utilizatori, examen, examenEn, examenBac, activitati, total: anunturi + cereri + documente + examen + activitati };
   window.dispatchEvent(new CustomEvent("notificari"));
 }

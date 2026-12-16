@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216n";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216n";
+import { db, h, umple, poate } from "../core.js?v=20261216o";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216o";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -448,8 +448,8 @@ const GHID_JURIU = [
       "Apasă „Cere redeschiderea”.",
       "În fereastra care apare, scrie pe scurt motivul (de exemplu: „am apăsat 5 în loc de 3 la Ion”). Motivul este obligatoriu și poate avea cel mult 500 de caractere.",
       "Apasă „Trimite cererea”. La proba respectivă apare mesajul „Ai cerut redeschiderea. Cererea așteaptă răspunsul administratorului.”",
-      "Administratorul vede cererea în fila Juriu și o aprobă sau o respinge. Nu primești notificare: ca să vezi răspunsul, redeschide sau reîncarcă pagina."] },
-    { p: "Dacă cererea e aprobată:" },
+      "Administratorul primește o notificare în clopoțel, vede cererea în fila Juriu și o aprobă sau o respinge."] },
+    { p: "Când administratorul răspunde, primești o notificare în clopoțelul din pagina principală, cu rezultatul (aprobată sau respinsă). Dacă cererea e aprobată:" },
     { ul: [
       "Proba redevine „Deschisă”, doar pentru tine. Ceilalți jurați nu sunt afectați.",
       "Îți corectezi notele, apoi apeși din nou „Închide proba” ca s-o blochezi la loc. Nu uita acest pas: proba rămâne deschisă până o închizi.",
@@ -526,7 +526,7 @@ const GHID_ADMIN = [
     { ul: [
       "Jurații primesc probele ca cartonașe, pe rând. La fiecare probă notează toți concurenții de la 1 la 5.",
       "Un jurat închide proba lui doar după ce a notat toți concurenții. Proba următoare i se deschide automat.",
-      "Dacă un jurat greșește o notă într-o probă închisă, îți trimite o cerere de redeschidere. Nu primești alertă, deci verifică din când în când fila Juriu."] }]],
+      "Dacă un jurat greșește o notă într-o probă închisă, îți trimite o cerere de redeschidere. Primești o notificare în clopoțelul din pagina principală, care rămâne „de rezolvat” până răspunzi."] }]],
   ["ae-c3", "Cererile de redeschidere", [
     { ol: [
       "În fila „Juriu” apare cardul „Cereri de redeschidere”, cu numărul cererilor în așteptare. Fiecare cerere arată juratul, proba, motivul și ora.",
@@ -563,9 +563,23 @@ function ghid(corp, rol) {
   };
   const ghidul = (titlu, lista) => [h("div", { class: "card" }, h("h2", { text: titlu })),
     ...lista.map(([clasa, t, blocuri]) => h("div", { class: "card ae-s " + clasa }, h("h2", { text: t }), blocuri.map(bloc)))];
-  const parti = [];
-  if (rol.admin) parti.push(...ghidul("Ghidul administratorului", GHID_ADMIN));
-  else if (rol.consilier) parti.push(...ghidul("Ghidul consilierului educativ", GHID_CONSILIER));
-  if (rol.jurat) parti.push(...ghidul("Ghidul membrului juriului", GHID_JURIU));
-  umple(corp, parti.length ? parti : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu există un ghid pentru contul tău." })));
+  const ghiduri = [];
+  if (rol.admin || rol.consilier || rol.jurat) {
+    if (rol.admin) ghiduri.push(["admin", "Administrator", "Ghidul administratorului", GHID_ADMIN]);
+    if (rol.admin || rol.consilier) ghiduri.push(["consilier", "Consilier educativ", "Ghidul consilierului educativ", GHID_CONSILIER]);
+    ghiduri.push(["juriu", "Membru al juriului", "Ghidul membrului juriului", GHID_JURIU]);
+  }
+  // Administratorul le vede pe toate trei (cu comutator); consilierul pe ale lui, dacă e și jurat și pe cel al juriului; juratul doar pe al juriului.
+  const vizibile = rol.admin ? ghiduri : ghiduri.filter(([k]) => k === "juriu" ? rol.jurat : rol.consilier);
+  if (!vizibile.length) { umple(corp, h("div", { class: "card" }, h("p", { class: "mic", text: "Nu există un ghid pentru contul tău." }))); return; }
+  const zona = h("div");
+  const arata = (k) => {
+    const g = vizibile.find(([x]) => x === k);
+    umple(zona, ghidul(g[2], g[3]));
+  };
+  if (vizibile.length === 1) { arata(vizibile[0][0]); umple(corp, zona); return; }
+  const seg = h("div", { class: "segment", role: "tablist" });
+  vizibile.forEach(([k, et]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: et, onclick: () => { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k))); arata(k); } })));
+  seg.querySelector("button").setAttribute("aria-selected", "true"); arata(vizibile[0][0]);
+  umple(corp, seg, zona);
 }
