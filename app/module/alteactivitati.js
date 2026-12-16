@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261217a";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217a";
+import { db, h, umple, poate } from "../core.js?v=20261217b";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217b";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -151,14 +151,17 @@ async function notarea(a, corp, previzualizare, doarConcurenti, aprobare) {
 
   const nota = (r, c, stare) => {
     if (stare !== "deschisa") return h("span", { class: "ae-nota-ro" + (c.nota != null ? " ae-n" + c.nota : ""), "aria-label": "Nota dată", text: c.nota == null ? "–" : String(c.nota) });
-    const butoane = h("div", { class: "ae-carto" });
+    const butoane = h("div", { class: "ae-carto" + (c.nota != null ? " ae-aleasa" : "") });
     [1, 2, 3, 4, 5].forEach((n) => butoane.append(h("button", { type: "button", class: "ae-n" + n, "aria-pressed": String(c.nota === n), text: String(n), onclick: async () => {
       arataMesaj(msg, "");
+      const sterge = c.nota === n; // a doua apăsare pe aceeași notă o șterge
       if (!previzualizare) {
-        const rr = await db.rpc("activitate_edu_noteaza", { p_cod: a.cod, p_proba: r.id, p_concurent: c.id, p_nota: n });
-        if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Nota nu a fost salvată. Încearcă din nou.")); return; }
+        const rr = sterge
+          ? await db.rpc("activitate_edu_noteaza_sterge", { p_cod: a.cod, p_proba: r.id, p_concurent: c.id })
+          : await db.rpc("activitate_edu_noteaza", { p_cod: a.cod, p_proba: r.id, p_concurent: c.id, p_nota: n });
+        if (rr.error) { arataMesaj(msg, mesajServer(rr.error, sterge ? "Nota nu a putut fi ștearsă. Încearcă din nou." : "Nota nu a fost salvată. Încearcă din nou.")); return; }
       }
-      c.nota = n; deseneaza();
+      c.nota = sterge ? null : n; deseneaza();
     } })));
     return butoane;
   };
@@ -646,10 +649,10 @@ const GHID_JURIU = [
     { ol: [
       "Citește baremul probei, scris chiar sub titlu (vezi secțiunea următoare).",
       "Găsește concurentul în lista Miss boboc sau Mister boboc.",
-      "Apasă cifra de la 1 la 5 pe care vrei s-o dai. Cifra aleasă se înnegrește: asta înseamnă că nota a fost salvată.",
-      "Dacă te răzgândești, apasă altă cifră la același concurent. Nota nouă o înlocuiește pe cea veche. Cât timp proba este deschisă, poți schimba o notă de câte ori ai nevoie.",
+      "Apasă cifra de la 1 la 5 pe care vrei s-o dai. Cifra aleasă rămâne în culoarea ei plină, cu bifă, iar celelalte patru devin gri: asta înseamnă că nota a fost salvată.",
+      "Dacă te răzgândești, apasă altă cifră la același concurent. Nota nouă o înlocuiește pe cea veche. Dacă apeși din nou pe cifra aleasă, nota se șterge și toate cele cinci cifre revin la culorile lor. Cât timp proba este deschisă, poți schimba sau șterge o notă de câte ori ai nevoie.",
       "Treci la următorul concurent. Nu trebuie să notezi în ordine, dar trebuie să-i notezi pe toți."] },
-    { sfat: ["Nu există butonul „Salvează”", "Fiecare apăsare se salvează imediat. Dacă pe ecran apare un mesaj roșu, nota nu s-a salvat: apasă-o din nou. O notă o poți doar schimba, nu o poți șterge, iar un concurent rămas fără notă te oprește din a închide proba."] }]],
+    { sfat: ["Nu există butonul „Salvează”", "Fiecare apăsare se salvează imediat. Dacă pe ecran apare un mesaj roșu, nota nu s-a salvat: apasă-o din nou. Dacă ștergi o notă, concurentul rămâne nenotat, iar un concurent rămas fără notă te oprește din a închide proba."] }]],
   ["ae-c3", "Cum folosești baremul", [
     { p: "Baremul este un text care explică ce înseamnă notele pentru proba respectivă. Citește-l la începutul fiecărei probe, pentru că fiecare probă are propriul ei barem." },
     { ul: [

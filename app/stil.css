@@ -1237,7 +1237,7 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-carto button { position:relative; border:2px solid var(--k); background:color-mix(in srgb, var(--k) 16%, transparent); color:var(--text); }
 .ae-carto button[aria-pressed="true"] { background:var(--k); color:#fff; border-color:var(--k); outline:3px solid var(--text); outline-offset:1px; transform:translateY(-1px); }
 .ae-carto button.ae-n3[aria-pressed="true"] { color:#111; }
-.ae-carto button[aria-pressed="true"]::after { content:"✓"; position:absolute; top:1px; right:5px; font-size:.7rem; }
+.ae-carto button[aria-pressed="true"]::after { content:"\2713"; position:absolute; top:1px; right:5px; font-size:.7rem; }
 .ae-nota-ro.ae-n1, .ae-nota-ro.ae-n2, .ae-nota-ro.ae-n3, .ae-nota-ro.ae-n4, .ae-nota-ro.ae-n5 { border:2px solid var(--k); background:color-mix(in srgb, var(--k) 22%, transparent); }
 .ae-nrand.ae-g-miss, .ae-nrand.ae-g-mister { border-left:6px solid var(--g); padding-left:10px; border-radius:6px; margin-top:6px; background:color-mix(in srgb, var(--g) 6%, transparent); }
 .ae-pc0 .ae-pcap, .ae-pc1 .ae-pcap, .ae-pc2 .ae-pcap, .ae-pc3 .ae-pcap, .ae-pc4 .ae-pcap, .ae-pc5 .ae-pcap, .ae-pc6 .ae-pcap { padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--ae) 14%, transparent); }
@@ -1261,3 +1261,6 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-rez th, .ae-rez td { padding:6px 3px; }
 .ae-rez .ae-nume { position:sticky; left:0; background:var(--card); min-width:86px; box-shadow:1px 0 0 var(--line); }
 .ae-rez th:first-child { position:sticky; left:0; background:var(--card); }
+
+/* după ce o notă e aleasă, celelalte cifre devin gri; a doua apăsare pe cea aleasă o șterge */
+.ae-carto.ae-aleasa button[aria-pressed="false"] { background:color-mix(in srgb, var(--muted, #64748b) 12%, transparent); border-color:var(--line); color:var(--muted, #64748b); }
