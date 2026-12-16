@@ -1155,3 +1155,4 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-tab table { border-collapse:collapse; width:100%; font-size:.9rem; }
 .ae-tab th, .ae-tab td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
 .ae-tab .ae-c { text-align:center; }
+.ae-sel { min-height:34px; padding:0 6px; border:1.5px solid var(--line); border-radius:8px; background:var(--card); }

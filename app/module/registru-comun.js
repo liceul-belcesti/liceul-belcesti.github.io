@@ -1,5 +1,5 @@
 // Ajutoare comune pentru Registratură și Documente
-import { db, h } from "../core.js?v=20261216f";
+import { db, h } from "../core.js?v=20261216g";
 
 export const DIR_REG = { intrare: "Intrare", iesire: "Ieșire" };
 export const faraDiacritice = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

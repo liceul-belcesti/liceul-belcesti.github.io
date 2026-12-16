@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216f";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216f";
+import { db, h, umple, poate } from "../core.js?v=20261216g";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216g";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["juriu", "Juriu"], ["raport", "Raport"]];
@@ -44,7 +44,7 @@ export async function randeaza(zona) {
 }
 
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
-const MESAJE = /^(Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: fiecare membru al juriului dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -189,7 +189,15 @@ async function juriu(a, corp) {
       await juriu(a, corp);
     });
     const continut = [h("h2", { text: "Notarea" })];
-    if (inchisa) continut.push(h("p", { class: "mic", text: "Notarea este închisă." }));
+    if (inchisa) {
+      continut.push(h("p", { class: "mic", text: progres.poate_modifica ? "Notarea este închisă. Ca să schimbi concurenții sau juriul, redeschide notarea." : "Notarea este închisă." }));
+      if (progres.poate_modifica) continut.push(h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Redeschide notarea", onclick: async () => {
+        if (!(await confirma("Redeschizi notarea?", "Juriul va putea din nou să schimbe notele, iar tu poți modifica concurenții și juriul. Clasamentul se ascunde consilierului până la o nouă închidere.", "Redeschide"))) return;
+        const r = await db.rpc("activitate_edu_notare_deschide", { p_cod: a.cod });
+        if (r.error) { eroare(r.error, "Notarea nu a putut fi redeschisă."); return; }
+        await juriu(a, corp);
+      } })));
+    }
     else {
       if (progres.ascuns) continut.push(h("p", { class: "mic", text: "Fiind și în juriu, vezi notele ca ceilalți membri ai juriului. Clasamentul și notele celorlalți apar după închidere." }));
       else {
@@ -209,8 +217,20 @@ async function juriu(a, corp) {
         d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator." }), g("miss"), g("mister")));
       if (Array.isArray(d.note) && Array.isArray(d.jurati) && d.jurati.length) {
         const nota = new Map(d.note.map((x) => [x.concurent + "|" + x.jurat, x.nota]));
-        const rand = (c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }), d.jurati.map((j) => h("td", { class: "ae-c", text: String(nota.get(c.id + "|" + j.id) ?? "–") })), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })));
-        carduri.push(h("div", { class: "card" }, h("h2", { text: "Notele fiecărui membru al juriului" }),
+        const celula = (c, j, v) => {
+          if (!progres.poate_modifica) return document.createTextNode(String(v ?? "–"));
+          const sel = h("select", { class: "ae-sel", "aria-label": "Nota lui " + j.nume + " pentru " + c.nume }, [["", "–"], ...[1, 2, 3, 4, 5].map((n) => [String(n), String(n)])].map(([x, t]) => h("option", { value: x, text: t })));
+          sel.value = v == null ? "" : String(v);
+          sel.addEventListener("change", async () => {
+            const r = await db.rpc("activitate_edu_nota_admin", { p_cod: a.cod, p_concurent: c.id, p_jurat: j.id, p_nota: sel.value === "" ? null : Number(sel.value) });
+            if (r.error) { eroare(r.error, "Nota nu a putut fi schimbată."); return; }
+            mesajDupa = "Nota a fost modificată.";
+            await juriu(a, corp);
+          });
+          return sel;
+        };
+        const rand = (c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }), d.jurati.map((j) => h("td", { class: "ae-c" }, celula(c, j, nota.get(c.id + "|" + j.id)))), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })));
+        carduri.push(h("div", { class: "card" }, h("h2", { text: "Notele fiecărui membru al juriului" }), progres.poate_modifica ? h("p", { class: "mic", text: "Poți schimba orice notă din tabel (“–” șterge nota)." }) : null,
           h("div", { class: "ae-tab" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", text: j.nume })), h("th", { class: "ae-c", text: "Total" }))),
             h("tbody", null, d.clasament.map(rand))))));
       }
