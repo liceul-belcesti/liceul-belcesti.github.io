@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216v";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216v";
+import { db, h, umple, poate } from "../core.js?v=20261216w";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216w";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -86,9 +86,9 @@ async function notarea(a, corp, previzualizare, doarConcurenti, aprobare) {
   const ETICHETA = { deschisa: "Deschisă", inchisa: "Închisă", blocata: "Blocată" };
 
   const nota = (r, c, stare) => {
-    if (stare !== "deschisa") return h("span", { class: "ae-nota-ro", "aria-label": "Nota dată", text: c.nota == null ? "–" : String(c.nota) });
+    if (stare !== "deschisa") return h("span", { class: "ae-nota-ro" + (c.nota != null ? " ae-n" + c.nota : ""), "aria-label": "Nota dată", text: c.nota == null ? "–" : String(c.nota) });
     const butoane = h("div", { class: "ae-carto" });
-    [1, 2, 3, 4, 5].forEach((n) => butoane.append(h("button", { type: "button", "aria-pressed": String(c.nota === n), text: String(n), onclick: async () => {
+    [1, 2, 3, 4, 5].forEach((n) => butoane.append(h("button", { type: "button", class: "ae-n" + n, "aria-pressed": String(c.nota === n), text: String(n), onclick: async () => {
       arataMesaj(msg, "");
       if (!previzualizare) {
         const rr = await db.rpc("activitate_edu_noteaza", { p_cod: a.cod, p_proba: r.id, p_concurent: c.id, p_nota: n });
@@ -98,7 +98,7 @@ async function notarea(a, corp, previzualizare, doarConcurenti, aprobare) {
     } })));
     return butoane;
   };
-  const rand = (r, c, stare) => h("div", { class: "ae-nrand" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa }), h("div", { class: "ae-reper-ro mic", "data-reper": c.id, text: repere[c.id] || "", hidden: !repere[c.id] })), nota(r, c, stare));
+  const rand = (r, c, stare) => h("div", { class: "ae-nrand ae-g-" + c.categorie }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa }), h("div", { class: "ae-reper-ro mic", "data-reper": c.id, text: repere[c.id] || "", hidden: !repere[c.id] })), nota(r, c, stare));
   const cardConcurenti = () => {
     const grupC = (k) => {
       const l = (data.concurenti || []).filter((c) => c.categorie === k);
@@ -190,7 +190,7 @@ async function notarea(a, corp, previzualizare, doarConcurenti, aprobare) {
       r.barem ? h("div", { class: "ae-barem" }, h("strong", { text: "Barem" }), h("p", { text: r.barem })) : null,
       ...(r.concurenti.length ? [grup(r, "miss", stare), grup(r, "mister", stare)] : [h("p", { class: "mic", text: "Nu sunt încă concurenți." })]),
       stare === "deschisa" ? inchide(r, i) : cerere(r)];
-    return h("div", { class: "card ae-s ae-pc" + (i % 7) + (stare === "blocata" ? " ae-blocat" : "") }, cap, continut);
+    return h("div", { class: "card ae-s ae-pc" + (i % 7) + " ae-st-" + stare + (stare === "blocata" ? " ae-blocat" : "") }, cap, continut);
   };
   if (doarConcurenti) { umple(corp, msg, cardConcurenti()); return; }
   // administrator care e și jurat: poate doar să aprobe rezultatele finale (să închidă notarea), când toate notele sunt puse
@@ -369,8 +369,8 @@ async function juriu(a, corp) {
     if (ih.error || !Array.isArray(ih.data)) return null;
     const text = (x) => ({
       reset_proba: "Proba „" + (x.proba || "") + "” a fost resetată",
-      reia_zero: "Notarea a fost reluată de la zero",
-      restaurare: "Note restaurate" + (x.proba ? " la „" + x.proba + "”" : "") + " (notele înlocuite sunt păstrate aici)",
+      reia_zero: "Resetare generală",
+      restaurare: "Restaurare" + (x.proba ? " la „" + x.proba + "”" : "") + " (ce a fost înlocuit este păstrat aici)",
       nota_modificata: "Notă modificată la „" + (x.proba || "") + "”",
       nota_stearsa: "Notă ștearsă la „" + (x.proba || "") + "”",
       proba_stearsa: "Proba „" + (x.proba || "") + "” a fost ștearsă",
@@ -378,26 +378,30 @@ async function juriu(a, corp) {
     })[x.tip] || x.tip;
     const vezi = async (x) => {
       const r = await db.rpc("activitate_edu_istoric_note", { p_id: x.id });
-      if (r.error || !r.data) { eroare(r.error, "Notele nu au putut fi încărcate."); return; }
-      const rez = r.data.note || [];
-      const tabel = h("table", { class: "ae-tabel" }, h("thead", null, h("tr", null, ["Probă", "Concurent", "Jurat", "Nota"].map((t) => h("th", { text: t })))),
-        h("tbody", null, rez.map((n) => h("tr", null, h("td", { text: n.proba }), h("td", { text: n.concurent + " · " + n.clasa }), h("td", { text: n.jurat }), h("td", { text: String(n.nota) })))));
-      fereastra("Note salvate: " + text(x), h("div", null, h("p", { class: "mic", text: dataOraRo(r.data.creat_la) + " · " + (r.data.actor || "") + (r.data.detalii ? " · " + r.data.detalii : "") }),
-        rez.length ? h("div", { class: "ae-tab" }, tabel) : h("p", { class: "mic", text: "Nicio notă salvată." }),
+      if (r.error || !r.data) { eroare(r.error, "Intrarea nu a putut fi încărcată."); return; }
+      const rez = r.data.note || [], stari = r.data.stari || [], rep = r.data.repere || [];
+      const tab = (cap, rows) => h("div", { class: "ae-tab" }, h("table", { class: "ae-tabel" }, h("thead", null, h("tr", null, cap.map((t) => h("th", { text: t })))), h("tbody", null, rows)));
+      const parti = [
+        rez.length ? h("div", null, h("h3", { text: "Note (" + rez.length + ")" }), tab(["Probă", "Concurent", "Jurat", "Nota"], rez.map((n) => h("tr", null, h("td", { text: n.proba }), h("td", { text: n.concurent + " · " + n.clasa }), h("td", { text: n.jurat }), h("td", { text: String(n.nota) }))))) : null,
+        stari.length ? h("div", null, h("h3", { text: "Probe închise de jurați (" + stari.length + ")" }), tab(["Probă", "Jurat"], stari.map((n) => h("tr", null, h("td", { text: n.proba }), h("td", { text: n.jurat }))))) : null,
+        rep.length ? h("div", null, h("h3", { text: "Repere (" + rep.length + ")" }), tab(["Concurent", "Jurat", "Reper"], rep.map((n) => h("tr", null, h("td", { text: n.concurent + " · " + n.clasa }), h("td", { text: n.jurat }), h("td", { text: n.reper }))))) : null
+      ].filter(Boolean);
+      fereastra("Salvat: " + text(x), h("div", null, h("p", { class: "mic", text: dataOraRo(r.data.creat_la) + " · " + (r.data.actor || "") + (r.data.detalii ? " · " + r.data.detalii : "") }),
+        ...(parti.length ? parti : [h("p", { class: "mic", text: "Nimic salvat." })]),
         h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", onclick: inchideFereastra, text: "Închide" }))));
     };
     const restaureaza = async (x) => {
-      if (!(await confirma("Restaurezi notele?", "Notele salvate se pun înapoi" + (x.proba ? " la „" + x.proba + "”" : " la toate probele") + ". Notele de acum din același loc se păstrează la rândul lor în Istoric.", "Restaurează"))) return;
+      if (!(await confirma("Restaurezi?", "Se pun înapoi notele salvate" + (x.nr_probe_inchise ? ", probele închise" : "") + (x.nr_repere ? " și reperele" : "") + (x.proba ? " la „" + x.proba + "”" : " (pentru toate probele)") + ". Ce există acum în același loc se păstrează la rândul lui în Istoric, deci poți reveni.", "Restaurează"))) return;
       const rr = await db.rpc("activitate_edu_istoric_restaureaza", { p_id: x.id });
-      if (rr.error) { eroare(rr.error, "Notele nu au putut fi restaurate."); return; }
-      mesajDupa = "Notele au fost restaurate (" + rr.data.restaurate + (rr.data.omise ? ", " + rr.data.omise + " omise pentru că persoana sau proba nu mai există" : "") + ").";
+      if (rr.error) { eroare(rr.error, "Restaurarea nu a putut fi făcută."); return; }
+      mesajDupa = "Restaurat: " + rr.data.restaurate + " note" + (rr.data.probe_inchise ? ", " + rr.data.probe_inchise + " probe închise" : "") + (rr.data.repere ? ", " + rr.data.repere + " repere" : "") + (rr.data.omise ? " (" + rr.data.omise + " note omise, fiindcă persoana sau proba nu mai există)" : "") + ".";
       await juriu(a, corp);
     };
     return h("div", { class: "card ae-s ae-c8" }, h("h2", { text: "Istoric" }),
-      h("p", { class: "mic", text: "Aici se păstrează notele șterse (la resetarea unei probe, la „Reia notarea de la zero”, la corecturi și la ștergerea unei probe sau a unui concurent). Poți să le vezi, iar la resetări le poți restaura. Istoricul nu se șterge și îl vezi doar tu." }),
+      h("p", { class: "mic", text: "Aici se păstrează ce se șterge: notele, probele închise și reperele la „Resetare generală”, notele la resetarea unei probe, la corecturi și la ștergerea unei probe sau a unui concurent. Le poți vedea, iar la resetări le poți restaura. Istoricul nu se șterge și îl vezi doar tu." }),
       ih.data.length ? ih.data.map((x) => h("div", { class: "ae-cerere" }, h("strong", { text: text(x) }),
-        h("p", { class: "mic", text: dataOraRo(x.creat_la) + " · " + (x.actor || "") + " · " + x.nr_note + (x.nr_note === 1 ? " notă" : " note") + (x.detalii ? " · " + x.detalii : "") + (x.restaurat_la ? " · restaurat " + dataOraRo(x.restaurat_la) : "") }),
-        h("div", { class: "rand-btn" }, x.nr_note ? h("button", { class: "btn neutru", type: "button", text: "Vezi notele", onclick: () => vezi(x) }) : null,
+        h("p", { class: "mic", text: dataOraRo(x.creat_la) + " · " + (x.actor || "") + " · " + x.nr_note + (x.nr_note === 1 ? " notă" : " note") + (x.nr_repere ? " · " + x.nr_repere + " repere" : "") + (x.nr_probe_inchise ? " · " + x.nr_probe_inchise + " probe închise" : "") + (x.detalii ? " · " + x.detalii : "") + (x.restaurat_la ? " · restaurat " + dataOraRo(x.restaurat_la) : "") }),
+        h("div", { class: "rand-btn" }, x.nr_note || x.nr_repere || x.nr_probe_inchise ? h("button", { class: "btn neutru", type: "button", text: "Vezi ce s-a salvat", onclick: () => vezi(x) }) : null,
           x.poate_restaura && !inchisa && progres.poate_modifica ? h("button", { class: "btn", type: "button", text: "Restaurează", onclick: () => restaureaza(x) }) : null)))
         : h("p", { class: "mic", text: "Încă nu e nimic în istoric." }));
   }
@@ -464,11 +468,11 @@ async function juriu(a, corp) {
       if (poate("administrator")) continut.push(h("p", { class: "mic", text: "Notarea se poate închide doar după ce toate notele sunt puse." }), h("div", { class: "rand-btn" }, inchide));
       else continut.push(h("p", { class: "mic", text: "Notarea o închide administratorul, după ce toate notele sunt puse." }));
     }
-    if (poate("administrator")) continut.push(h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Reia notarea de la zero", onclick: async () => {
-      if (!(await confirma("Reiei notarea de la zero?", "Se șterg TOATE notele date de juriu și notarea se redeschide. Concurenții, probele și juriul rămân. Notele se păstrează în „Istoric”, de unde le poți restaura.", "Reia de la zero", true))) return;
+    if (poate("administrator")) continut.push(h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Resetare generală", onclick: async () => {
+      if (!(await confirma("Resetare generală?", "Totul revine la zero: se șterg TOATE notele juriului, toate reperele juraților și cererile de redeschidere, toate probele se redeschid, iar notarea se redeschide dacă era închisă. Concurenții, probele și juriul rămân. Tot ce se șterge se păstrează în „Istoric”, de unde poți restaura notele, probele închise și reperele.", "Resetare generală", true))) return;
       const r = await db.rpc("activitate_edu_notare_reia", { p_cod: a.cod });
-      if (r.error) { eroare(r.error, "Notarea nu a putut fi reluată."); return; }
-      mesajDupa = "Notarea a fost reluată de la zero. Notele șterse sunt păstrate în Istoric.";
+      if (r.error) { eroare(r.error, "Resetarea generală nu a putut fi făcută."); return; }
+      mesajDupa = "Resetare generală făcută: totul a revenit la zero. Ce s-a șters este păstrat în Istoric.";
       await juriu(a, corp);
     } })));
     const carduri = [h("div", { class: "card ae-s ae-c1" }, continut)];
@@ -686,7 +690,7 @@ const GHID_CONSILIER = [
       "Nu vezi și nu poți rezolva cererile de redeschidere. Acestea ajung la administrator."] }]],
   ["ae-c6", "Ce nu poți face", [
     { ul: [
-      "Nu poți închide, redeschide sau relua notarea de la zero. Doar administratorul poate.",
+      "Nu poți închide, redeschide sau face resetarea generală. Doar administratorul poate.",
       "Nu poți schimba sau șterge notele juraților.",
       "Dacă ești și în juriu, ai și fila „Notarea mea” și o folosești ca orice jurat (vezi ghidul juriului, afișat mai jos).",
       "Raportul activității este încă în lucru și va fi completat de consilierul educativ și de administrator."] }]]
@@ -696,7 +700,7 @@ const GHID_ADMIN = [
   ["ae-c9", "Ce poți face ca administrator", [
     { ul: [
       "Tot ce poate face consilierul educativ: fișa de activitate, desfășurătorul, concurenții, probele cu baremul lor și juriul.",
-      "Singurul care poate închide, redeschide sau relua notarea de la zero.",
+      "Singurul care poate închide, redeschide sau face resetarea generală.",
       "Singurul care vede și rezolvă cererile de redeschidere ale juraților.",
       "Dacă nu ești în juriu, poți corecta sau șterge orice notă.",
       "Sus ai butoanele „Administrator” și „Jurat”. Cu „Jurat” vezi pagina exact cum o văd membrii juriului (notare, desfășurător, ghid). Dacă nu ești în juriu, e doar o previzualizare și nu se salvează nimic.",
@@ -707,7 +711,7 @@ const GHID_ADMIN = [
       "Bifează membrii juriului. Pot fi doar persoane cu cont activ în platformă.",
       "Probele se adaugă în ordinea desfășurării, pentru că jurații le primesc în ordinea adăugării.",
       "Nu schimba juriul și nu adăuga concurenți după ce a început notarea. Dacă scoți un jurat din juriu, notele lui, starea probelor și cererile lui se șterg."] },
-    { sfat: ["Verificarea de dinainte de seară", "Apasă butonul „Jurat” de sus ca să vezi cartonașele așa cum le vor vedea juraților. Apeși orice, dar nu se salvează nimic. Dacă vrei să încerci notarea cu note reale, bifează-te în juriu, iar la sfârșit folosește „Reia notarea de la zero”."] }]],
+    { sfat: ["Verificarea de dinainte de seară", "Apasă butonul „Jurat” de sus ca să vezi cartonașele așa cum le vor vedea juraților. Apeși orice, dar nu se salvează nimic. Dacă vrei să încerci notarea cu note reale, bifează-te în juriu, iar la sfârșit folosește „Resetare generală” ca să ștergi totul (se păstrează în Istoric)."] }]],
   ["ae-c4", "Cum decurge notarea (ce se întâmplă la jurați)", [
     { ul: [
       "Jurații primesc probele ca cartonașe, pe rând. La fiecare probă notează toți concurenții de la 1 la 5.",
@@ -733,7 +737,7 @@ const GHID_ADMIN = [
       "Notele șterse nu se pierd: le găsești în cardul „Istoric” din aceeași filă."] },
     { ul: [
       "La fiecare intrare din Istoric: „Vezi notele” arată un tabel cu probă, concurent, jurat și notă.",
-      "„Restaurează” (la resetări și la „Reia notarea de la zero”) pune notele salvate înapoi. Notele de acum din același loc se păstrează la rândul lor în Istoric, deci poți reveni oricând.",
+      "„Restaurează” (la resetările de probe și la „Resetare generală”) pune înapoi notele salvate, probele închise de jurați și, la resetarea generală, reperele. Ce există acum în același loc se păstrează la rândul lui în Istoric, deci poți reveni oricând.",
       "În Istoric apar și notele modificate sau șterse de tine în tabelul de note, și notele pierdute când ștergi o probă sau un concurent. Acestea se pot doar vedea, nu restaura.",
       "Istoricul nu se șterge și îl vezi doar tu, ca administrator."] }]],
   ["ae-c2", "Închiderea notării", [
@@ -743,7 +747,7 @@ const GHID_ADMIN = [
       "După închidere, clasamentul este final: nu se mai schimbă note, concurenți, probe sau juriu și nu se mai primesc cereri."] },
     { ul: [
       "„Redeschide notarea” – disponibil doar dacă nu ești în juriu. Notele rămân, iar jurații pot cere din nou redeschideri.",
-      "„Reia notarea de la zero” – șterge toate notele, starea probelor și cererile și redeschide notarea. Se cere confirmare. Notele șterse se păstrează în Istoric și le poți restaura."] }]],
+      "„Resetare generală” (în cardul Notarea) – totul revine la zero: șterge toate notele, reperele juraților și cererile, redeschide toate probele și redeschide notarea dacă era închisă. Concurenții, probele și juriul rămân. Se cere confirmare. Tot ce se șterge se păstrează în Istoric și poate fi restaurat (note, probe închise, repere)."] }]],
   ["ae-c8", "Clasamentul", [
     { ul: [
       "Clasamentul fiecărui concurent este suma tuturor notelor primite, de la toate probele și de la toți jurații. Vezi și totalul pe fiecare probă.",

@@ -1230,3 +1230,16 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-chip-max strong { text-decoration:underline; }
 .ae-clas-info { grid-column:2 / 4; } .ae-clas-info:empty { display:none; }
 .ae-progres-clas { display:flex; align-items:center; gap:10px; margin:6px 0 10px; } .ae-progres-clas .ae-bara { flex:1; margin:0; }
+
+/* cartonașe colorate (semafor 1–5) */
+.ae-carto button, .ae-nota-ro { --k:#64748b; }
+.ae-n1 { --k:#dc2626 !important; } .ae-n2 { --k:#ea6a0a !important; } .ae-n3 { --k:#eab308 !important; } .ae-n4 { --k:#65a30d !important; } .ae-n5 { --k:#15803d !important; }
+.ae-carto button { position:relative; border:2px solid var(--k); background:color-mix(in srgb, var(--k) 16%, transparent); color:var(--text); }
+.ae-carto button[aria-pressed="true"] { background:var(--k); color:#fff; border-color:var(--k); outline:3px solid var(--text); outline-offset:1px; transform:translateY(-1px); }
+.ae-carto button.ae-n3[aria-pressed="true"] { color:#111; }
+.ae-carto button[aria-pressed="true"]::after { content:"✓"; position:absolute; top:1px; right:5px; font-size:.7rem; }
+.ae-nota-ro.ae-n1, .ae-nota-ro.ae-n2, .ae-nota-ro.ae-n3, .ae-nota-ro.ae-n4, .ae-nota-ro.ae-n5 { border:2px solid var(--k); background:color-mix(in srgb, var(--k) 22%, transparent); }
+.ae-nrand.ae-g-miss, .ae-nrand.ae-g-mister { border-left:6px solid var(--g); padding-left:10px; border-radius:6px; margin-top:6px; background:color-mix(in srgb, var(--g) 6%, transparent); }
+.ae-pc0 .ae-pcap, .ae-pc1 .ae-pcap, .ae-pc2 .ae-pcap, .ae-pc3 .ae-pcap, .ae-pc4 .ae-pcap, .ae-pc5 .ae-pcap, .ae-pc6 .ae-pcap { padding:8px 10px; border-radius:10px; background:color-mix(in srgb, var(--ae) 14%, transparent); }
+.ae-st-inchisa .ae-pcap { background:color-mix(in srgb, #64748b 14%, transparent); }
+.ae-st-inchisa .ae-carto, .ae-st-inchisa .ae-nota-ro { opacity:.85; }
