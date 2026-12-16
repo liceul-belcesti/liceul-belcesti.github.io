@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216e";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216e";
+import { db, h, umple, poate } from "../core.js?v=20261216f";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216f";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["juriu", "Juriu"], ["raport", "Raport"]];
@@ -181,9 +181,9 @@ async function juriu(a, corp) {
   async function sectiuneNotare() {
     const necesare = progres.concurenti * progres.jurati.length;
     const puse = progres.jurati.reduce((t, j) => t + Number(j.note), 0);
-    const inchide = h("button", { class: "btn pericol", type: "button", text: "Închide notarea", disabled: !(necesare > 0 && puse === necesare) });
+    const inchide = h("button", { class: "btn pericol", type: "button", text: "Închide notarea", disabled: !progres.complet });
     inchide.addEventListener("click", async () => {
-      if (!(await confirma("Închizi notarea?", "După închidere notele, concurenții și juriul nu se mai pot schimba. Clasamentul devine vizibil.", "Închide notarea", true))) return;
+      if (!(await confirma("Închizi notarea?", "După închidere notele, concurenții și juriul nu se mai pot schimba. Clasamentul devine vizibil administratorilor și consilierului.", "Închide notarea", true))) return;
       const r = await db.rpc("activitate_edu_notare_inchide", { p_cod: a.cod });
       if (r.error) { eroare(r.error, "Notarea nu a putut fi închisă."); return; }
       await juriu(a, corp);
@@ -191,18 +191,28 @@ async function juriu(a, corp) {
     const continut = [h("h2", { text: "Notarea" })];
     if (inchisa) continut.push(h("p", { class: "mic", text: "Notarea este închisă." }));
     else {
-      continut.push(h("p", { class: "mic", text: necesare ? "Note puse: " + puse + " din " + necesare + "." : "Adaugă concurenți și membri în juriu ca să înceapă notarea." }));
-      progres.jurati.forEach((j) => continut.push(h("div", { class: "ae-rand" }, h("span", { text: j.nume }), h("span", { class: "mic", text: j.note + " din " + progres.concurenti + " note" }))));
+      if (progres.ascuns) continut.push(h("p", { class: "mic", text: "Fiind și în juriu, vezi notele ca ceilalți membri ai juriului. Clasamentul și notele celorlalți apar după închidere." }));
+      else {
+        continut.push(h("p", { class: "mic", text: necesare ? "Note puse: " + puse + " din " + necesare + "." : "Adaugă concurenți și membri în juriu ca să înceapă notarea." }));
+        progres.jurati.forEach((j) => continut.push(h("div", { class: "ae-rand" }, h("span", { text: j.nume }), h("span", { class: "mic", text: j.note + " din " + progres.concurenti + " note" }))));
+      }
       if (poate("administrator")) continut.push(h("p", { class: "mic", text: "Notarea se poate închide doar după ce toate notele sunt puse." }), h("div", { class: "rand-btn" }, inchide));
       else continut.push(h("p", { class: "mic", text: "Notarea o închide administratorul, după ce toate notele sunt puse." }));
     }
     const carduri = [h("div", { class: "card" }, continut)];
-    if (inchisa) {
-      const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
-      if (!cl.error && Array.isArray(cl.data)) {
-        const g = (k) => h("div", { class: "ae-grup" }, h("h3", { text: "Clasament " + CATEGORII[k] }),
-          cl.data.filter((c) => c.categorie === k).map((c) => h("div", { class: "ae-rand" }, h("span", { text: c.loc + ". " + c.nume + " · " + c.clasa }), h("strong", { text: c.suma + " p" }))));
-        carduri.push(h("div", { class: "card" }, h("h2", { text: "Clasament" }), g("miss"), g("mister")));
+    const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
+    if (!cl.error && cl.data && Array.isArray(cl.data.clasament)) {
+      const d = cl.data;
+      const g = (k) => h("div", { class: "ae-grup" }, h("h3", { text: "Clasament " + CATEGORII[k] }),
+        d.clasament.filter((c) => c.categorie === k).map((c) => h("div", { class: "ae-rand" }, h("span", { text: c.loc + ". " + c.nume + " · " + c.clasa }), h("strong", { text: c.suma + " p" }))));
+      carduri.push(h("div", { class: "card" }, h("h2", { text: d.inchisa ? "Clasament" : "Clasament în timp real" }),
+        d.inchisa ? null : h("p", { class: "mic", text: "Provizoriu: notarea nu este închisă. Îl vezi doar tu, ca administrator." }), g("miss"), g("mister")));
+      if (Array.isArray(d.note) && Array.isArray(d.jurati) && d.jurati.length) {
+        const nota = new Map(d.note.map((x) => [x.concurent + "|" + x.jurat, x.nota]));
+        const rand = (c) => h("tr", null, h("td", { text: c.nume + " (" + c.clasa + ")" }), d.jurati.map((j) => h("td", { class: "ae-c", text: String(nota.get(c.id + "|" + j.id) ?? "–") })), h("td", { class: "ae-c" }, h("strong", { text: String(c.suma) })));
+        carduri.push(h("div", { class: "card" }, h("h2", { text: "Notele fiecărui membru al juriului" }),
+          h("div", { class: "ae-tab" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Concurent" }), d.jurati.map((j) => h("th", { class: "ae-c", text: j.nume })), h("th", { class: "ae-c", text: "Total" }))),
+            h("tbody", null, d.clasament.map(rand))))));
       }
     }
     return carduri;
