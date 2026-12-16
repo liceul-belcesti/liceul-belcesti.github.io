@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261216a";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261216b";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -41,7 +41,7 @@ export const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ---------- Roluri și module ----------
 export const ETICHETE_ROL = {
-  administrator: "Administrator", director: "Director", director_adjunct: "Director adjunct", secretariat: "Secretariat", contabilitate: "Contabilitate",
+  administrator: "Administrator", director: "Director", director_adjunct: "Director adjunct", secretariat: "Secretariat", contabilitate: "Contabilitate", consilier_educativ: "Consilier educativ",
   profesor: "Profesor", parinte: "Părinte", elev: "Elev"
 };
 const PE_ROL = {
@@ -49,6 +49,7 @@ const PE_ROL = {
   director_adjunct: ["utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "dirigentie", "evaluare", "evnat", "bacalaureat", "scoalaaltfel", "saptamanaverde", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
   secretariat: ["azi", "pontaj", "structura", "anunturi", "orar", "scoalaaltfel", "saptamanaverde", "serviciu", "registru", "calendar", "administrare"],
   contabilitate: ["pontaj", "structura", "anunturi", "calendar", "administrare"],
+  consilier_educativ: ["alteactivitati"],
   profesor: ["pontaj", "orarmeu", "calendar", "cereri", "evaluare", "scoalaaltfel", "saptamanaverde", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
