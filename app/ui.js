@@ -1,5 +1,5 @@
 // Componente comune: pictograme, ferestre, mesaje, antet de pagină.
-import { h } from "./core.js?v=20261209zq";
+import { h } from "./core.js?v=20261216a";
 
 const P = {
   acasa: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
@@ -14,6 +14,7 @@ const P = {
   bifa: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
   bifa2: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   ceas: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  frunza: '<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19l8-8"/>',
   stea: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5l-5.4 3 1.2-6L3.3 9.3l6.1-.7z"/>',
   scut: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   straturi: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',

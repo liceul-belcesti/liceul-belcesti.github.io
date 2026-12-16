@@ -4,7 +4,7 @@
 //  - potrivire: text exact (fără diferență între litere mari/mici) sau expresie regulată, comparată cu textul butonului
 //  - unde: opțional, selector CSS al unui element-părinte în care trebuie să fie butonul (de exemplu „.ex-pregatire”)
 //  - in: opțional, se potrivește cu titlul ferestrei în care e butonul sau cu titlul cardului lui (pentru butoane cu același nume și efecte diferite)
-import { h } from "./core.js?v=20261209zq";
+import { h } from "./core.js?v=20261216a";
 
 const MODULE_FISIERE = {
   "": ["info-acasa"],
@@ -13,7 +13,7 @@ const MODULE_FISIERE = {
   ecrane: ["info-ecrane"], registru: ["info-registru"], utilizatori: ["info-utilizatori"], wifi: ["info-wifi"],
   evaluare: ["info-evaluare"], orarmeu: ["info-orarmeu"], dirigentie: ["info-dirigentie"],
   azi: ["info-azi"], orar: ["info-orar"], cereriform: ["info-cereriform"], pontaj: ["info-vechi"], administrare: ["info-vechi"],
-  structura: ["info-structura", "info-vechi"], altfel: ["info-altfel"], serviciu: ["info-serviciu"]
+  structura: ["info-structura", "info-vechi"], scoalaaltfel: ["info-altfel"], saptamanaverde: ["info-altfel"], serviciu: ["info-serviciu"]
 };
 const dictionare = new Map(); // fișier → intrări
 let intrari = [];
@@ -28,7 +28,7 @@ async function incarcaDictionare() {
   for (const f of fisiere) {
     if (dictionare.has(f)) continue;
     dictionare.set(f, []);
-    try { const m = await import("./" + f + ".js?v=20261209zq"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
+    try { const m = await import("./" + f + ".js?v=20261216a"); dictionare.set(f, m.default || []); } catch (_) { /* fără explicații pentru acest modul */ }
   }
   intrari = fisiere.flatMap((f) => dictionare.get(f) || []);
   gen++;
