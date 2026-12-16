@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216z";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216z";
+import { db, h, umple, poate } from "../core.js?v=20261217a";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217a";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -461,12 +461,20 @@ async function juriu(a, corp) {
       mesajDupa = "Restaurat: " + rr.data.restaurate + " note" + (rr.data.probe_inchise ? ", " + rr.data.probe_inchise + " probe închise" : "") + (rr.data.repere ? ", " + rr.data.repere + " repere" : "") + (rr.data.omise ? " (" + rr.data.omise + " note omise, fiindcă persoana sau proba nu mai există)" : "") + ".";
       await juriu(a, corp);
     };
+    const sterge = async (x) => {
+      if (!(await confirma("Ștergi definitiv?", "Se șterge intrarea „" + text(x) + "” din " + dataOraRo(x.creat_la) + ". Notele, probele închise și reperele salvate în ea se pierd și nu se mai pot restaura. Notele curente și celelalte intrări din Istoric nu se schimbă.", "Șterge definitiv", true))) return;
+      const rr = await db.rpc("activitate_edu_istoric_sterge", { p_id: x.id });
+      if (rr.error) { eroare(rr.error, "Intrarea nu a putut fi ștearsă."); return; }
+      mesajDupa = "Intrarea a fost ștearsă definitiv din Istoric.";
+      await juriu(a, corp);
+    };
     return h("div", { class: "card ae-s ae-c8" }, h("h2", { text: "Istoric" }),
-      h("p", { class: "mic", text: "Aici se păstrează ce se șterge: notele, probele închise și reperele la „Resetare generală”, notele la resetarea unei probe, la corecturi și la ștergerea unei probe sau a unui concurent. Le poți vedea, iar la resetări le poți restaura. Istoricul nu se șterge și îl vezi doar tu." }),
+      h("p", { class: "mic", text: "Aici se păstrează ce se șterge: notele, probele închise și reperele la „Resetare generală”, notele la resetarea unei probe, la corecturi și la ștergerea unei probe sau a unui concurent. Le poți vedea, iar la resetări le poți restaura. Poți șterge definitiv o intrare, cu confirmare. Istoricul îl vezi doar tu." }),
       ih.data.length ? ih.data.map((x) => h("div", { class: "ae-cerere" }, h("strong", { text: text(x) }),
         h("p", { class: "mic", text: dataOraRo(x.creat_la) + " · " + (x.actor || "") + " · " + x.nr_note + (x.nr_note === 1 ? " notă" : " note") + (x.nr_repere ? " · " + x.nr_repere + " repere" : "") + (x.nr_probe_inchise ? " · " + x.nr_probe_inchise + " probe închise" : "") + (x.detalii ? " · " + x.detalii : "") + (x.restaurat_la ? " · restaurat " + dataOraRo(x.restaurat_la) : "") }),
         h("div", { class: "rand-btn" }, x.nr_note || x.nr_repere || x.nr_probe_inchise ? h("button", { class: "btn neutru", type: "button", text: "Vezi ce s-a salvat", onclick: () => vezi(x) }) : null,
-          x.poate_restaura && !inchisa && progres.poate_modifica ? h("button", { class: "btn", type: "button", text: "Restaurează", onclick: () => restaureaza(x) }) : null)))
+          x.poate_restaura && !inchisa && progres.poate_modifica ? h("button", { class: "btn", type: "button", text: "Restaurează", onclick: () => restaureaza(x) }) : null,
+          progres.poate_modifica ? h("button", { class: "btn pericol", type: "button", text: "Șterge definitiv", onclick: () => sterge(x) }) : null)))
         : h("p", { class: "mic", text: "Încă nu e nimic în istoric." }));
   }
 
@@ -773,7 +781,7 @@ const GHID_ADMIN = [
       "La fiecare intrare din Istoric: „Vezi notele” arată un tabel cu probă, concurent, jurat și notă.",
       "„Restaurează” (la resetările de probe și la „Resetare generală”) pune înapoi notele salvate, probele închise de jurați și, la resetarea generală, reperele. Ce există acum în același loc se păstrează la rândul lui în Istoric, deci poți reveni oricând.",
       "În Istoric apar și notele modificate sau șterse de tine în tabelul de note, și notele pierdute când ștergi o probă sau un concurent. Acestea se pot doar vedea, nu restaura.",
-      "Istoricul nu se șterge și îl vezi doar tu, ca administrator."] }]],
+      "Fiecare intrare se poate șterge definitiv cu „Șterge definitiv”, după confirmare: se pierd doar notele, probele închise și reperele salvate în ea, nu cele curente. Istoricul îl vezi doar tu, ca administrator."] }]],
   ["ae-c2", "Închiderea notării", [
     { ol: [
       "Notarea se poate închide doar când fiecare jurat a pus toate notele la toate probele, și există cel puțin un concurent, o probă și un jurat.",

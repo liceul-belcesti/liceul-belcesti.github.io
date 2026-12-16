@@ -1,16 +1,16 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261216z";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261216z";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261216z";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261216z";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261216z";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261216z";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261216z";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261216z";
-import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261216z";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261216z";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261217a";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261217a";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261217a";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261217a";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261217a";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261217a";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261217a";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261217a";
+import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261217a";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261217a";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
