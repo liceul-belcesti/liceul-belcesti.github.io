@@ -1147,3 +1147,7 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-rand .btn { min-height:36px; padding:0 12px; }
 .ae-useri { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:4px 12px; max-height:340px; overflow:auto; margin:8px 0; }
 .ae-user { padding:6px 0; }
+.ae-nrand { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 12px; padding:10px 0; border-top:1px solid var(--line); }
+.ae-nota { width:230px; max-width:100%; }
+.ae-nota button[aria-pressed="true"] { background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.18); outline:2px solid var(--text); }
+.ae-nota button:disabled { opacity:.55; }

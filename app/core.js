@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261216d";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261216e";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -90,6 +90,7 @@ export function moduleleMele(roluri) {
   const gest = roluri.some((r) => ["administrator", "director", "director_adjunct"].includes(r));
   if ((gest ? stare.examen : stare.examenProf) && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
   if (stare.dirigentie && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("dirigentie"); // dirigintele sau învățătorul unei clase
+  if (stare.jurat) set.add("alteactivitati"); // membru al unui juriu (ex.: Balul bobocilor)
   set.delete("statprimite"); // apare doar celor cărora li s-au trimis statistici (și administratorul primește toate modulele din listă)
   if (stare.statprimite && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("statprimite"); // dirigintele sau profesorul căruia i s-au trimis statistici
   if (stare.documente && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("documente");

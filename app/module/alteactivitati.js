@@ -1,13 +1,18 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216d";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216d";
+import { db, h, umple, poate } from "../core.js?v=20261216e";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261216e";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["juriu", "Juriu"], ["raport", "Raport"]];
 
-export function randeaza(zona) {
-  if (!poate("administrator", "consilier_educativ")) {
+export async function randeaza(zona) {
+  const gest = poate("administrator", "consilier_educativ");
+  let jurat = [];
+  const ac = await db.rpc("activitati_edu_acces");
+  if (!ac.error && ac.data && Array.isArray(ac.data.jurat)) jurat = ac.data.jurat;
+  const vizibile = ACTIVITATI.filter((a) => gest || jurat.includes(a.cod));
+  if (!vizibile.length) {
     umple(zona, capPagina("Alte activități", "Excursii, concursuri, proiecte, vizite"),
       h("div", { class: "card" }, h("p", { text: "Pagina este în lucru. Aici vor fi propuse și raportate activitățile educative din tot anul." })));
     return;
@@ -16,23 +21,61 @@ export function randeaza(zona) {
 
   function lista() {
     umple(zona, capPagina("Alte activități", "Excursii, concursuri, proiecte, vizite"),
-      h("div", { class: "ae-lista" }, ACTIVITATI.map((a) => h("button", { type: "button", class: "card ae-card", onclick: () => activitate(a) },
-        h("strong", { text: a.titlu }), h("span", { class: "mic", text: a.sub })))));
+      h("div", { class: "ae-lista" }, vizibile.map((a) => h("button", { type: "button", class: "card ae-card", onclick: () => activitate(a) },
+        h("strong", { text: a.titlu }), h("span", { class: "mic", text: gest ? a.sub : "Notarea concurenților" })))));
   }
 
   function activitate(a) {
+    const eJurat = jurat.includes(a.cod);
+    const file = gest ? FILE.concat(eJurat ? [["notare", "Notarea mea"]] : []) : [["notare", "Notare"]];
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
     const arata = (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
-      else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata fișa de activitate." })));
+      else if (k === "notare") notarea(a, corp);
+      else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
-    FILE.forEach(([k, t]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
-    umple(zona, capPagina(a.titlu, "Activitate educativă", [h("button", { class: "btn neutru", type: "button", text: "Toate activitățile", onclick: lista })]), seg, corp);
-    arata("fisa");
+    file.forEach(([k, t]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
+    umple(zona, capPagina(a.titlu, "Activitate educativă", vizibile.length > 1 || gest ? [h("button", { class: "btn neutru", type: "button", text: "Toate activitățile", onclick: lista })] : null), file.length > 1 ? seg : null, corp);
+    arata(file[0][0]);
   }
+}
+
+let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
+const MESAJE = /^(Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
+
+// Notarea mea: fiecare membru al juriului dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
+async function notarea(a, corp) {
+  umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+  const { data, error } = await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
+  if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Notarea nu a putut fi încărcată. Încearcă din nou.") }))); return; }
+  const msg = mesaj("", "");
+  const sumar = h("p", { class: "mic" });
+  const note = new Map(data.concurenti.map((c) => [c.id, c.nota]));
+  const actualizeaza = () => { const n = [...note.values()].filter((x) => x != null).length; sumar.textContent = "Ai notat " + n + " din " + note.size + " concurenți." + (data.inchisa ? " Notarea este închisă." : ""); };
+  const rand = (c) => {
+    const butoane = h("div", { class: "segment ae-nota" });
+    const deseneaza = () => butoane.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(note.get(c.id) === Number(b.dataset.n))));
+    [1, 2, 3, 4, 5].forEach((n) => butoane.append(h("button", { type: "button", "data-n": String(n), "aria-pressed": "false", disabled: data.inchisa, text: String(n), onclick: async () => {
+      arataMesaj(msg, "");
+      const r = await db.rpc("activitate_edu_noteaza", { p_cod: a.cod, p_concurent: c.id, p_nota: n });
+      if (r.error) { arataMesaj(msg, mesajServer(r.error, "Nota nu a fost salvată. Încearcă din nou.")); return; }
+      note.set(c.id, n); deseneaza(); actualizeaza();
+    } })));
+    deseneaza();
+    return h("div", { class: "ae-nrand" }, h("div", null, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa })), butoane);
+  };
+  const grup = (k) => {
+    const l = data.concurenti.filter((c) => c.categorie === k);
+    return l.length ? h("div", { class: "ae-grup" }, h("h3", { text: CATEGORII[k] }), l.map(rand)) : null;
+  };
+  actualizeaza();
+  umple(corp, msg, h("div", { class: "card" }, h("h2", { text: "Notarea concurenților" }),
+    h("p", { class: "mic", text: "Dă fiecărui concurent o notă de la 1 la 5. Nota se salvează când o apeși și o poți schimba cât timp notarea este deschisă." }),
+    sumar, data.concurenti.length ? [grup("miss"), grup("mister")] : h("p", { class: "mic", text: "Nu sunt încă concurenți." })));
 }
 
 async function fisa(a, corp) {
@@ -69,15 +112,19 @@ async function juriu(a, corp) {
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
   const { data, error } = await db.rpc("activitate_edu_juriu_stare", { p_cod: a.cod });
   if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: "Pagina nu a putut fi încărcată. Încearcă din nou." }))); return; }
+  const pr = await db.rpc("activitate_edu_notare_progres", { p_cod: a.cod });
+  const progres = pr.data || { inchisa: false, concurenti: 0, jurati: [] };
+  const inchisa = !!progres.inchisa;
   const msg = mesaj("", "");
-  const eroare = (e, implicit) => arataMesaj(msg, /^(Nu ai acces|Scrie|Alege|Activitatea)/.test((e && e.message) || "") ? e.message : implicit);
+  if (mesajDupa) { arataMesaj(msg, mesajDupa, "ok"); mesajDupa = ""; }
+  const eroare = (e, implicit) => arataMesaj(msg, mesajServer(e, implicit));
   const alesi = new Set(data.juriu);
 
   // --- concurenți ---
   const nume = h("input", { type: "text", maxlength: "120", autocomplete: "off" });
   const clasa = h("input", { type: "text", maxlength: "30", placeholder: "ex.: 9A", autocomplete: "off" });
   const cat = h("select", null, Object.entries(CATEGORII).map(([k, t]) => h("option", { value: k, text: t })));
-  const adauga = h("button", { class: "btn", type: "button", text: "Adaugă concurentul" });
+  const adauga = h("button", { class: "btn", type: "button", text: "Adaugă concurentul", disabled: inchisa });
   adauga.addEventListener("click", async () => {
     adauga.disabled = true; arataMesaj(msg, "");
     const r = await db.rpc("activitate_edu_concurent_adauga", { p_cod: a.cod, p_nume: nume.value, p_clasa: clasa.value, p_categorie: cat.value });
@@ -89,7 +136,7 @@ async function juriu(a, corp) {
     const lista = data.concurenti.filter((c) => c.categorie === k);
     return h("div", { class: "ae-grup" }, h("h3", { text: CATEGORII[k] + " (" + lista.length + ")" }),
       lista.length ? lista.map((c) => h("div", { class: "ae-rand" }, h("span", { text: c.nume + " · " + c.clasa }),
-        h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
+        inchisa ? null : h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
           if (!(await confirma("Ștergi concurentul?", c.nume + " (" + c.clasa + ") va fi scos din listă.", "Șterge", true))) return;
           const r = await db.rpc("activitate_edu_concurent_sterge", { p_id: c.id });
           if (r.error) { eroare(r.error, "Ștergerea nu a reușit."); return; }
@@ -101,12 +148,12 @@ async function juriu(a, corp) {
   const cauta = h("input", { type: "search", placeholder: "Caută un utilizator…", autocomplete: "off", "aria-label": "Caută un utilizator" });
   const sumar = h("p", { class: "mic" });
   const lista = h("div", { class: "ae-useri" });
-  const salvJ = h("button", { class: "btn", type: "button", text: "Salvează juriul" });
+  const salvJ = h("button", { class: "btn", type: "button", text: "Salvează juriul", disabled: inchisa });
   const deseneaza = () => {
     const t = faraDia(cauta.value);
     sumar.textContent = "Membri în juriu: " + alesi.size;
     umple(lista, data.utilizatori.filter((u) => alesi.has(u.id) || !t || faraDia(u.nume).includes(t)).map((u) => {
-      const cb = h("input", { type: "checkbox" }); cb.checked = alesi.has(u.id);
+      const cb = h("input", { type: "checkbox" }); cb.checked = alesi.has(u.id); cb.disabled = inchisa;
       cb.addEventListener("change", () => { if (cb.checked) alesi.add(u.id); else alesi.delete(u.id); sumar.textContent = "Membri în juriu: " + alesi.size; });
       return h("label", { class: "rg-bifa ae-user" }, cb, " " + u.nume);
     }));
@@ -117,7 +164,8 @@ async function juriu(a, corp) {
     const r = await db.rpc("activitate_edu_juriu_seteaza", { p_cod: a.cod, p_useri: [...alesi] });
     salvJ.disabled = false;
     if (r.error) { eroare(r.error, "Salvarea nu a reușit. Încearcă din nou."); return; }
-    arataMesaj(msg, "Juriul a fost salvat.", "ok");
+    mesajDupa = "Juriul a fost salvat.";
+    await juriu(a, corp);
   });
   deseneaza();
 
@@ -127,5 +175,36 @@ async function juriu(a, corp) {
       h("div", { class: "rand-btn" }, adauga), grup("miss"), grup("mister")),
     h("div", { class: "card" }, h("h2", { text: "Membrii juriului" }),
       h("p", { class: "mic", text: "Bifează persoanele din juriu. Dacă cineva nu are cont, creează-i întâi unul din „Utilizatori”." }),
-      cauta, sumar, lista, h("div", { class: "rand-btn" }, salvJ)));
+      cauta, sumar, lista, h("div", { class: "rand-btn" }, salvJ)),
+    await sectiuneNotare());
+
+  async function sectiuneNotare() {
+    const necesare = progres.concurenti * progres.jurati.length;
+    const puse = progres.jurati.reduce((t, j) => t + Number(j.note), 0);
+    const inchide = h("button", { class: "btn pericol", type: "button", text: "Închide notarea", disabled: !(necesare > 0 && puse === necesare) });
+    inchide.addEventListener("click", async () => {
+      if (!(await confirma("Închizi notarea?", "După închidere notele, concurenții și juriul nu se mai pot schimba. Clasamentul devine vizibil.", "Închide notarea", true))) return;
+      const r = await db.rpc("activitate_edu_notare_inchide", { p_cod: a.cod });
+      if (r.error) { eroare(r.error, "Notarea nu a putut fi închisă."); return; }
+      await juriu(a, corp);
+    });
+    const continut = [h("h2", { text: "Notarea" })];
+    if (inchisa) continut.push(h("p", { class: "mic", text: "Notarea este închisă." }));
+    else {
+      continut.push(h("p", { class: "mic", text: necesare ? "Note puse: " + puse + " din " + necesare + "." : "Adaugă concurenți și membri în juriu ca să înceapă notarea." }));
+      progres.jurati.forEach((j) => continut.push(h("div", { class: "ae-rand" }, h("span", { text: j.nume }), h("span", { class: "mic", text: j.note + " din " + progres.concurenti + " note" }))));
+      if (poate("administrator")) continut.push(h("p", { class: "mic", text: "Notarea se poate închide doar după ce toate notele sunt puse." }), h("div", { class: "rand-btn" }, inchide));
+      else continut.push(h("p", { class: "mic", text: "Notarea o închide administratorul, după ce toate notele sunt puse." }));
+    }
+    const carduri = [h("div", { class: "card" }, continut)];
+    if (inchisa) {
+      const cl = await db.rpc("activitate_edu_clasament", { p_cod: a.cod });
+      if (!cl.error && Array.isArray(cl.data)) {
+        const g = (k) => h("div", { class: "ae-grup" }, h("h3", { text: "Clasament " + CATEGORII[k] }),
+          cl.data.filter((c) => c.categorie === k).map((c) => h("div", { class: "ae-rand" }, h("span", { text: c.loc + ". " + c.nume + " · " + c.clasa }), h("strong", { text: c.suma + " p" }))));
+        carduri.push(h("div", { class: "card" }, h("h2", { text: "Clasament" }), g("miss"), g("mister")));
+      }
+    }
+    return carduri;
+  }
 }
