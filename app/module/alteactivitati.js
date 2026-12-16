@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216m";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216m";
+import { db, h, umple, poate } from "../core.js?v=20261216n";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216n";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -35,7 +35,7 @@ export async function randeaza(zona) {
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
       else if (k === "desfasurator") desfasurator(a, corp);
-      else if (k === "ghid") ghid(corp);
+      else if (k === "ghid") ghid(corp, { admin: poate("administrator"), consilier: poate("consilier_educativ"), jurat: eJurat });
       else if (k === "notare") notarea(a, corp);
       else if (k === "previzualizare") notarea(a, corp, true);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
@@ -401,30 +401,171 @@ async function desfasurator(a, corp) {
     data.poate_edita ? [h("div", { class: "ae-form1" }, camp("Moment nou sau modificat", nume)), h("div", { class: "rand-btn" }, salv, renunta)] : null));
 }
 
-// Ghid: regulile Balului bobocilor, pe înțelesul fiecăruia (administratori, consilier, juriu)
-function ghid(corp) {
-  const sec = (clasa, titlu, puncte) => h("div", { class: "card ae-s " + clasa }, h("h2", { text: titlu }), h("ul", { class: "ae-ghid" }, puncte.map((p) => h("li", { text: p }))));
-  umple(corp,
-    sec("ae-c4", "Pentru membrii juriului", [
-      "La „Notare” vezi probele ca cartonașe, în ordinea din desfășurător. Doar proba curentă este deschisă; cele următoare sunt blocate.",
-      "La fiecare probă citești baremul (ce înseamnă notele 1–5) și dai fiecărui concurent o notă, apăsând cartonașul cu numărul ales. Nota se salvează imediat și o poți schimba cât timp proba este deschisă.",
-      "Când ai notat toți concurenții, apeși „Închide proba și treci la următoarea”. Proba se închide automat pentru tine și se deschide următoarea.",
-      "La o probă închisă îți vezi notele, dar nu le mai poți modifica.",
-      "Dacă ai greșit și vrei să schimbi o notă, apeși „Cere redeschiderea”, scrii motivul și aștepți. Administratorul aprobă sau respinge cererea.",
-      "Dacă cererea e aprobată, proba se redeschide doar pentru tine. După ce îți corectezi notele, apeși „Închide proba” ca s-o blochezi la loc.",
-      "Nu vezi notele celorlalți jurați și nici clasamentul."]),
-    sec("ae-c9", "Pentru administrator", [
-      "În fila „Juriu” adaugi concurenții, probele cu baremul lor și bifezi membrii juriului. Cererile de redeschidere apar într-un card separat, cu Aprobă și Respinge.",
-      "Aprobarea redeschide proba doar pentru juratul care a cerut-o. Nu merge cât timp notarea este închisă; o redeschizi întâi.",
-      "Dacă nu ești în juriu, vezi în timp real clasamentul, câte note a dat fiecare jurat și un tabel cu toate notele, pe care poți să le schimbi sau să le ștergi. Dacă ești și în juriu, vezi doar ca ceilalți jurați.",
-      "Notarea o închizi doar tu, și doar când toate notele sunt puse. După închidere nu se mai schimbă nici notele, nici concurenții, nici probele, nici juriul.",
-      "Dacă nu ești în juriu poți redeschide notarea închisă sau o poți relua de la zero (se șterg toate notele, pentru probe și încercări).",
-      "„Vezi ca jurat” îți arată exact cartonașele juraților, ca previzualizare, fără să salveze nimic."]),
-    sec("ae-c2", "Pentru consilierul educativ", [
-      "Completezi fișa de activitate, desfășurătorul, concurenții, probele și baremul, și alegi juriul, cât timp notarea este deschisă.",
-      "Clasamentul apare după ce administratorul închide notarea. Până atunci vezi doar câte note a dat fiecare jurat.",
-      "Nu poți închide, redeschide sau relua notarea și nu poți modifica notele juraților."]),
-    sec("ae-c5", "Clasamentul", [
-      "Clasamentul fiecărui concurent este suma tuturor notelor primite, de la toate probele și de la toți jurații.",
-      "Miss boboc și Mister boboc se clasează separat. Concurenții cu același total au același loc."]));
+// Ghid: fiecare categorie își vede propriul ghid (juriu / consilier educativ / administrator)
+// Un bloc este { p: "text" }, { ol: [pași] }, { ul: [puncte] } sau { sfat: ["titlu", "text"] }.
+const GHID_JURIU = [
+  ["ae-c4", "Cum arată ecranul de notare", [
+    { p: "La „Notare” vezi un cartonaș pentru fiecare probă, în ordinea din desfășurător. Pe fiecare cartonaș scrie numărul probei, numele ei și o etichetă colorată cu starea:" },
+    { ul: [
+      "Deschisă – este proba la care notezi acum. Lângă etichetă vezi câți concurenți ai notat din câți sunt (de exemplu „Deschisă · 3/15” înseamnă că ai notat 3 din 15).",
+      "Închisă – ai terminat-o. Îți vezi notele, dar nu le mai poți schimba.",
+      "Blocată – este o probă viitoare. Nu se poate deschide până nu închizi proba dinainte. Nu îi vezi nici baremul, nici concurenții."] },
+    { p: "Pe cartonașul deschis găsești, de sus în jos: baremul probei, lista Miss boboc, lista Mister boboc și, la sfârșit, butonul de închidere a probei. Pentru fiecare concurent vezi numele, clasa și cinci cartonașe cu cifrele 1, 2, 3, 4, 5." },
+    { p: "Poți strânge sau deschide un cartonaș apăsând pe titlul lui. Asta schimbă doar ce vezi pe ecran, nu modifică nicio notă. Cartonașele blocate nu se pot deschide." }]],
+  ["ae-c1", "Cum dai o notă", [
+    { ol: [
+      "Citește baremul probei, scris chiar sub titlu (vezi secțiunea următoare).",
+      "Găsește concurentul în lista Miss boboc sau Mister boboc.",
+      "Apasă cifra de la 1 la 5 pe care vrei s-o dai. Cifra aleasă se înnegrește: asta înseamnă că nota a fost salvată.",
+      "Dacă te răzgândești, apasă altă cifră la același concurent. Nota nouă o înlocuiește pe cea veche. Cât timp proba este deschisă, poți schimba o notă de câte ori ai nevoie.",
+      "Treci la următorul concurent. Nu trebuie să notezi în ordine, dar trebuie să-i notezi pe toți."] },
+    { sfat: ["Nu există butonul „Salvează”", "Fiecare apăsare se salvează imediat. Dacă pe ecran apare un mesaj roșu, nota nu s-a salvat: apasă-o din nou. O notă o poți doar schimba, nu o poți șterge, iar un concurent rămas fără notă te oprește din a închide proba."] }]],
+  ["ae-c3", "Cum folosești baremul", [
+    { p: "Baremul este un text care explică ce înseamnă notele pentru proba respectivă. Citește-l la începutul fiecărei probe, pentru că fiecare probă are propriul ei barem." },
+    { ul: [
+      "Nota 1 înseamnă că elevul a participat, nimic mai mult. Toți concurenții primesc cel puțin 1, deoarece nu există „zero”.",
+      "Nota 5 este cea mai mare și o primește doar cine îndeplinește cel mai bine ce scrie în barem.",
+      "Notele 2, 3 și 4 sunt trepte între participare și performanța maximă. Baremul îți spune la ce se referă fiecare.",
+      "Folosește toată scala. Dacă toți concurenții primesc 5 sau toți primesc 1, nota nu mai arată diferența dintre ei."] }]],
+  ["ae-c2", "Cum închizi proba", [
+    { p: "Când ai terminat de notat toți concurenții dintr-o probă, o închizi. Astfel treci la următoarea." },
+    { ol: [
+      "Verifică la titlul probei: contorul trebuie să arate toți concurenții notați (de exemplu 15/15). Sub liste apare mesajul „Ai notat toți concurenții la această probă.”",
+      "Apasă butonul „Închide proba și treci la următoarea”. La ultima probă butonul se numește doar „Închide proba”.",
+      "Apare o fereastră de confirmare. Citește mesajul și apasă „Închide proba” ca să confirmi. Dacă te-ai răzgândit, renunți și proba rămâne deschisă.",
+      "Proba se închide pentru tine, iar proba următoare se deschide singură. Nu trebuie să cauți și să apeși nimic în plus."] },
+    { sfat: ["Butonul este stins (gri)?", "Înseamnă că mai ai concurenți nenotați la proba respectivă. Derulează listele Miss boboc și Mister boboc și caută rândul la care niciuna dintre cifre nu este înnegrită."] },
+    { p: "Închiderea este doar a ta. Nu închide proba pentru ceilalți membri ai juriului și nu depinzi de ei: fiecare jurat înaintează în ritmul lui." }]],
+  ["ae-c5", "Ultima probă și sfârșitul notării", [
+    { ul: [
+      "După ce închizi ultima probă, ai terminat de notat. Nu mai ai nimic de apăsat.",
+      "Notarea se încheie oficial când administratorul o închide, după ce toți membrii juriului au pus toate notele. De la acel moment nu se mai poate schimba nicio notă și nu se mai pot cere redeschideri.",
+      "Clasamentul îl văd administratorul și consilierul educativ, după închiderea notării. Tu nu vezi clasamentul și nici notele colegilor."] }]],
+  ["ae-c9", "Ai greșit o notă la o probă închisă", [
+    { p: "Dacă proba e închisă, nu poți schimba singur nota, dar poți cere administratorului să o redeschidă." },
+    { ol: [
+      "Deschide cartonașul probei închise (apasă pe titlu).",
+      "Apasă „Cere redeschiderea”.",
+      "În fereastra care apare, scrie pe scurt motivul (de exemplu: „am apăsat 5 în loc de 3 la Ion”). Motivul este obligatoriu și poate avea cel mult 500 de caractere.",
+      "Apasă „Trimite cererea”. La proba respectivă apare mesajul „Ai cerut redeschiderea. Cererea așteaptă răspunsul administratorului.”",
+      "Administratorul vede cererea în fila Juriu și o aprobă sau o respinge. Nu primești notificare: ca să vezi răspunsul, redeschide sau reîncarcă pagina."] },
+    { p: "Dacă cererea e aprobată:" },
+    { ul: [
+      "Proba redevine „Deschisă”, doar pentru tine. Ceilalți jurați nu sunt afectați.",
+      "Îți corectezi notele, apoi apeși din nou „Închide proba” ca s-o blochezi la loc. Nu uita acest pas: proba rămâne deschisă până o închizi.",
+      "Proba la care ajunseseși rămâne deschisă, iar notele de acolo nu se pierd."] },
+    { p: "Dacă cererea e respinsă, proba rămâne închisă, iar la ea apare „Cererea ta anterioară a fost respinsă.”. Poți apăsa „Cere din nou redeschiderea” cu un motiv nou." },
+    { sfat: ["Câte cereri poți trimite", "Poți avea o singură cerere în așteptare pentru aceeași probă. Dacă ai trimis-o deja, aștepți răspunsul. Pentru probe diferite poți avea câte o cerere pentru fiecare."] }]],
+  ["ae-c6", "Ce nu vezi și ce nu poți face", [
+    { p: "Aceste limite sunt voite, ca notarea să fie corectă. Nu sunt o defecțiune." },
+    { ul: [
+      "Nu vezi notele celorlalți membri ai juriului.",
+      "Nu vezi clasamentul, nici cât de mult înaintează colegii.",
+      "Nu vezi baremul și concurenții probelor blocate.",
+      "Nu poți nota o probă blocată sau una închisă.",
+      "Nu poți sări peste un concurent și nu poți șterge o notă, doar o poți schimba cât proba e deschisă.",
+      "Nu poți schimba probele, baremele sau lista concurenților."] }]],
+  ["ae-c7", "Probleme frecvente", [
+    { ul: [
+      "Apar mesajul roșu și nota nu se salvează: verifică internetul și apasă din nou cifra. Cifra înnegrită arată că nota este salvată.",
+      "Mi-a căzut internetul în timpul probei: notele pe care le vedeai înnegrite erau deja salvate. Când revii, reîncarcă pagina și verifică contorul de la titlul probei (de exemplu 9/15), apoi continuă de unde ai rămas.",
+      "Butonul de închidere a probei este gri: mai ai cel puțin un concurent nenotat, caută-l în ambele liste.",
+      "Proba următoare este blocată: se deschide abia după ce o închizi pe cea dinainte.",
+      "Am închis proba din greșeală: trimite o cerere de redeschidere, așa cum este descris mai sus.",
+      "Scrie „Notarea este închisă”: administratorul a încheiat notarea. Nu se mai poate schimba nimic.",
+      "Nu văd pagina „Alte activități” sau nu apare Balul bobocilor: nu ești bifat în juriu sau contul nu are acces. Spune-i administratorului."] }]],
+  ["ae-c8", "Reguli de corectitudine", [
+    { ul: [
+      "Notează individual, după baremul probei, și fără să discuți notele cu ceilalți membri ai juriului în timpul probei.",
+      "Notează fiecare concurent în funcție de ce a făcut la proba respectivă, nu de ce a făcut la probele anterioare.",
+      "Notele tale se adună cu ale celorlalți jurați. Clasamentul fiecărui concurent este suma tuturor notelor, de la toate probele și de la toți jurații."] }]]
+];
+
+const GHID_CONSILIER = [
+  ["ae-c2", "Ce poți face ca Consilier educativ", [
+    { ul: [
+      "În fila „Fișă de activitate” completezi data, locul, clasele, responsabilul, descrierea și bugetul.",
+      "În fila „Desfășurător” adaugi, redenumești, muți și ștergi momentele programului. Desfășurătorul îl văd și membrii juriului, fără detalii.",
+      "În fila „Juriu” adaugi sau ștergi concurenții (Miss boboc și Mister boboc), adaugi probele și scrii baremul fiecăreia, și bifezi membrii juriului.",
+      "Poți face aceste modificări doar cât timp notarea nu este închisă."] }]],
+  ["ae-c1", "Cum pregătești probele și baremele", [
+    { ol: [
+      "În fila „Juriu”, la „Probe și barem”, adaugă fiecare probă cu un nume clar.",
+      "Scrie la fiecare probă baremul: ce înseamnă notele de la 1 la 5. Nota 1 este pentru participare, iar scala crește de aici până la 5.",
+      "Jurații primesc probele în ordinea în care le-ai adăugat, una câte una. Adaugă-le deci în ordinea desfășurătorului.",
+      "Adaugă concurenții înainte de începerea notării."] },
+    { sfat: ["Fii atent înainte de începerea notării", "Dacă adaugi un concurent după ce jurații au închis probe, ei vor avea acolo un concurent nenotat și vor trebui să ceară administratorului redeschiderea probelor. Termină lista concurenților înainte să înceapă notarea."] }]],
+  ["ae-c4", "Ce vezi în timpul notării", [
+    { ul: [
+      "Vezi doar câte note a dat fiecare jurat din totalul necesar. Nu vezi valorile notelor.",
+      "Clasamentul apare după ce administratorul închide notarea.",
+      "Nu vezi și nu poți rezolva cererile de redeschidere. Acestea ajung la administrator."] }]],
+  ["ae-c6", "Ce nu poți face", [
+    { ul: [
+      "Nu poți închide, redeschide sau relua notarea de la zero. Doar administratorul poate.",
+      "Nu poți schimba sau șterge notele juraților.",
+      "Dacă ești și în juriu, ai și fila „Notarea mea” și o folosești ca orice jurat (vezi ghidul juriului, afișat mai jos).",
+      "Raportul activității este încă în lucru și va fi completat de consilierul educativ și de administrator."] }]]
+];
+
+const GHID_ADMIN = [
+  ["ae-c9", "Ce poți face ca administrator", [
+    { ul: [
+      "Tot ce poate face consilierul educativ: fișa de activitate, desfășurătorul, concurenții, probele cu baremul lor și juriul.",
+      "Singurul care poate închide, redeschide sau relua notarea de la zero.",
+      "Singurul care vede și rezolvă cererile de redeschidere ale juraților.",
+      "Dacă nu ești în juriu, poți corecta sau șterge orice notă."] }]],
+  ["ae-c1", "Pregătirea notării", [
+    { ol: [
+      "În fila „Juriu” adaugă concurenții și probele cu baremele lor.",
+      "Bifează membrii juriului. Pot fi doar persoane cu cont activ în platformă.",
+      "Probele se adaugă în ordinea desfășurării, pentru că jurații le primesc în ordinea adăugării.",
+      "Nu schimba juriul și nu adăuga concurenți după ce a început notarea. Dacă scoți un jurat din juriu, notele lui, starea probelor și cererile lui se șterg."] },
+    { sfat: ["Verificarea de dinainte de seară", "Folosește „Vezi ca jurat” ca să vezi cartonașele așa cum le vor vedea juraților. Apeși orice, dar nu se salvează nimic. Dacă vrei să încerci notarea cu note reale, intră cu un cont de jurat, iar la sfârșit folosește „Reia notarea de la zero”."] }]],
+  ["ae-c4", "Cum decurge notarea (ce se întâmplă la jurați)", [
+    { ul: [
+      "Jurații primesc probele ca cartonașe, pe rând. La fiecare probă notează toți concurenții de la 1 la 5.",
+      "Un jurat închide proba lui doar după ce a notat toți concurenții. Proba următoare i se deschide automat.",
+      "Dacă un jurat greșește o notă într-o probă închisă, îți trimite o cerere de redeschidere. Nu primești alertă, deci verifică din când în când fila Juriu."] }]],
+  ["ae-c3", "Cererile de redeschidere", [
+    { ol: [
+      "În fila „Juriu” apare cardul „Cereri de redeschidere”, cu numărul cererilor în așteptare. Fiecare cerere arată juratul, proba, motivul și ora.",
+      "Apasă „Aprobă” ca să redeschizi proba, doar pentru acel jurat. El își corectează notele și închide proba din nou.",
+      "Apasă „Respinge” dacă nu ești de acord. Juratul vede că cererea a fost respinsă și poate cere din nou.",
+      "Mai jos vezi ultimele cereri rezolvate, cu rezultatul și ora."] },
+    { sfat: ["Aprobarea nu merge după închiderea notării", "Dacă notarea este închisă, redeschide-o întâi, apoi aprobă cererea."] }]],
+  ["ae-c5", "Ce vezi în timp real", [
+    { ul: [
+      "Dacă nu ești în juriu, vezi clasamentul, câte note a dat fiecare jurat și un tabel cu toate notele, pe jurați și pe probe.",
+      "Poți schimba o notă din tabel alegând valoarea nouă, sau o poți șterge.",
+      "Dacă ești și în juriu, vezi doar notele tale, ca ceilalți jurați, și clasamentul abia după închiderea notării. Poți totuși închide notarea."] }]],
+  ["ae-c2", "Închiderea notării", [
+    { ol: [
+      "Notarea se poate închide doar când fiecare jurat a pus toate notele la toate probele, și există cel puțin un concurent, o probă și un jurat.",
+      "În fila „Juriu” apasă „Închide notarea” și confirmă.",
+      "După închidere, clasamentul este final: nu se mai schimbă note, concurenți, probe sau juriu și nu se mai primesc cereri."] },
+    { ul: [
+      "„Redeschide notarea” – disponibil doar dacă nu ești în juriu. Notele rămân, iar jurații pot cere din nou redeschideri.",
+      "„Reia notarea de la zero” – șterge toate notele, starea probelor și cererile și redeschide notarea. Se cere confirmare. Folosește-l pentru probe și încercări, nu pe date reale: nu poate fi anulat."] }]],
+  ["ae-c8", "Clasamentul", [
+    { ul: [
+      "Clasamentul fiecărui concurent este suma tuturor notelor primite, de la toate probele și de la toți jurații. Vezi și totalul pe fiecare probă.",
+      "Miss boboc și Mister boboc se clasează separat. Concurenții cu același total au același loc."] }]]
+];
+
+function ghid(corp, rol) {
+  const bloc = (b) => {
+    if (b.p) return h("p", { text: b.p });
+    if (b.ol) return h("ol", { class: "ae-ghid" }, b.ol.map((x) => h("li", { text: x })));
+    if (b.ul) return h("ul", { class: "ae-ghid" }, b.ul.map((x) => h("li", { text: x })));
+    if (b.sfat) return h("div", { class: "ae-barem" }, h("strong", { text: b.sfat[0] }), h("p", { text: b.sfat[1] }));
+    return null;
+  };
+  const ghidul = (titlu, lista) => [h("div", { class: "card" }, h("h2", { text: titlu })),
+    ...lista.map(([clasa, t, blocuri]) => h("div", { class: "card ae-s " + clasa }, h("h2", { text: t }), blocuri.map(bloc)))];
+  const parti = [];
+  if (rol.admin) parti.push(...ghidul("Ghidul administratorului", GHID_ADMIN));
+  else if (rol.consilier) parti.push(...ghidul("Ghidul consilierului educativ", GHID_CONSILIER));
+  if (rol.jurat) parti.push(...ghidul("Ghidul membrului juriului", GHID_JURIU));
+  umple(corp, parti.length ? parti : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu există un ghid pentru contul tău." })));
 }
