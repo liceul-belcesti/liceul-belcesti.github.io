@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216r";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216r";
+import { db, h, umple, poate } from "../core.js?v=20261216s";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216s";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -9,8 +9,8 @@ const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurăto
 export async function randeaza(zona) {
   const gest = poate("administrator", "consilier_educativ");
   let jurat = [];
-  const ac = await db.rpc("activitati_edu_acces");
-  if (!ac.error && ac.data && Array.isArray(ac.data.jurat)) jurat = ac.data.jurat;
+  const incarcaJurat = async () => { const r = await db.rpc("activitati_edu_acces"); if (!r.error && r.data && Array.isArray(r.data.jurat)) jurat = r.data.jurat; };
+  await incarcaJurat();
   const vizibile = ACTIVITATI.filter((a) => gest || jurat.includes(a.cod));
   if (!vizibile.length) {
     umple(zona, capPagina("Alte activități", "Excursii, concursuri, proiecte, vizite"),
@@ -26,22 +26,24 @@ export async function randeaza(zona) {
   }
 
   function activitate(a) {
-    const eJurat = jurat.includes(a.cod), eAdmin = poate("administrator");
+    const eAdmin = poate("administrator");
+    const eJurat = () => jurat.includes(a.cod); // se actualizează din server: administratorul se poate bifa în juriu cât pagina e deschisă
     const JURAT = [["concurenti", "Concurenți"], ["notare", "Notare"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
     let mod = "admin"; // administratorul alege dacă vede pagina ca administrator sau ca jurat
-    const fileAcum = () => !gest ? JURAT : eAdmin ? (mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
+    const fileAcum = () => !gest ? JURAT : eAdmin ? (mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat() ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
     const comutator = eAdmin ? h("div", { class: "segment ae-mod", role: "tablist", "aria-label": "Vezi pagina ca" }) : null;
-    const arata = (k) => {
+    const arata = async (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
       const caJurat = !gest || mod === "jurat";
+      if (k === "notare" || k === "concurenti") { umple(corp, h("p", { class: "mic", text: "Se încarcă…" })); await incarcaJurat(); }
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
       else if (k === "desfasurator") desfasurator(a, corp);
-      else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat });
-      else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat);
-      else if (k === "concurenti") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat, true);
+      else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat() });
+      else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat());
+      else if (k === "concurenti") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), true);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
     const taburi = () => {
@@ -75,7 +77,7 @@ async function notarea(a, corp, previzualizare, doarConcurenti) {
   const repere = {}; // reperul meu pentru fiecare concurent (privat)
   (data.concurenti || []).forEach((c) => { repere[c.id] = c.reper || ""; });
   const msg = mesaj("", "");
-  if (previzualizare) arataMesaj(msg, "Previzualizare: așa vede notarea un membru al juriului. Poți apăsa cartonașele și butoanele, dar nu se salvează nimic.", "ok");
+  if (previzualizare) arataMesaj(msg, "Nu ești în juriu, deci aceasta este doar o previzualizare: nu se salvează nimic (nici note, nici repere). Ca să notezi sau să scrii repere, bifează-te în fila Juriu (modul Administrator), apoi revino aici.", "ok");
   const extinse = new Set(data.probe.filter((r) => r.stare === "deschisa").map((r) => r.id));
   const stareDe = (r) => (data.inchisa ? "inchisa" : r.stare);
   const ETICHETA = { deschisa: "Deschisă", inchisa: "Închisă", blocata: "Blocată" };
