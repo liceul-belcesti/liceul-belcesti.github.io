@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261216s";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216s";
+import { db, h, umple, poate } from "../core.js?v=20261216t";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261216t";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -30,19 +30,20 @@ export async function randeaza(zona) {
     const eJurat = () => jurat.includes(a.cod); // se actualizează din server: administratorul se poate bifa în juriu cât pagina e deschisă
     const JURAT = [["concurenti", "Concurenți"], ["notare", "Notare"], ["desfasurator", "Desfășurător"], ["ghid", "Ghid"]];
     let mod = "admin"; // administratorul alege dacă vede pagina ca administrator sau ca jurat
-    const fileAcum = () => !gest ? JURAT : eAdmin ? (mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat() ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
+    const restrans = () => eAdmin && eJurat(); // administrator care e și în juriu: vede doar partea de jurat și poate aproba rezultatele finale
+    const fileAcum = () => !gest ? JURAT : eAdmin ? (restrans() || mod === "jurat" ? JURAT : FILE) : FILE.concat(eJurat() ? [["concurenti", "Concurenți"], ["notare", "Notarea mea"]] : []);
     const corp = h("div", { class: "ae-corp" });
     const seg = h("div", { class: "segment", role: "tablist" });
     const comutator = eAdmin ? h("div", { class: "segment ae-mod", role: "tablist", "aria-label": "Vezi pagina ca" }) : null;
     const arata = async (k) => {
       seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k)));
-      const caJurat = !gest || mod === "jurat";
+      const caJurat = !gest || restrans() || mod === "jurat";
       if (k === "notare" || k === "concurenti") { umple(corp, h("p", { class: "mic", text: "Se încarcă…" })); await incarcaJurat(); }
       if (k === "fisa") fisa(a, corp);
       else if (k === "juriu") juriu(a, corp);
       else if (k === "desfasurator") desfasurator(a, corp);
-      else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat() });
-      else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat());
+      else if (k === "ghid") ghid(corp, caJurat ? { admin: false, consilier: false, jurat: true, adminJurat: restrans() } : { admin: eAdmin, consilier: poate("consilier_educativ"), jurat: eJurat() });
+      else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), false, restrans());
       else if (k === "concurenti") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), true);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
@@ -50,6 +51,7 @@ export async function randeaza(zona) {
       const file = fileAcum();
       umple(seg, file.map(([k, t]) => h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: t, onclick: () => arata(k) })));
       seg.hidden = file.length < 2;
+      if (comutator) comutator.hidden = restrans();
       arata(file[0][0]);
     };
     if (comutator) {
@@ -68,7 +70,7 @@ const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.mess
 
 // Notarea mea: probele sunt cartonașe, deschise pe rând. La fiecare probă, juratul dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
 // Când închide proba (după ce a notat toți concurenții), se deschide următoarea; o probă închisă se poate redeschide doar la cererea juratului, aprobată de administrator.
-async function notarea(a, corp, previzualizare, doarConcurenti) {
+async function notarea(a, corp, previzualizare, doarConcurenti, aprobare) {
   umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
   let { data, error } = previzualizare ? await db.rpc("activitate_edu_juriu_stare", { p_cod: a.cod }) : await db.rpc("activitate_edu_notare_mea", { p_cod: a.cod });
   if (error || !data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(error, "Notarea nu a putut fi încărcată. Încearcă din nou.") }))); return; }
@@ -190,10 +192,31 @@ async function notarea(a, corp, previzualizare, doarConcurenti) {
     return h("div", { class: "card ae-s ae-pc" + (i % 7) + (stare === "blocata" ? " ae-blocat" : "") }, cap, continut);
   };
   if (doarConcurenti) { umple(corp, msg, cardConcurenti()); return; }
+  // administrator care e și jurat: poate doar să aprobe rezultatele finale (să închidă notarea), când toate notele sunt puse
+  const zonaAprobare = aprobare ? h("div") : null;
+  async function incarcaAprobare() {
+    if (!zonaAprobare) return;
+    const pr = await db.rpc("activitate_edu_notare_progres", { p_cod: a.cod });
+    const d = pr.data;
+    if (pr.error || !d) { umple(zonaAprobare, null); return; }
+    if (d.inchisa) { umple(zonaAprobare, h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Rezultate aprobate" }), h("p", { text: "Rezultatele finale au fost aprobate, iar notarea este închisă. Nu se mai poate schimba nicio notă." }))); return; }
+    const buton = h("button", { class: "btn", type: "button", text: "Aprobă rezultatele finale", disabled: !d.complet });
+    buton.addEventListener("click", async () => {
+      if (!(await confirma("Aprobi rezultatele finale?", "Notarea se închide pentru toți membrii juriului și nu se mai poate schimba nicio notă.", "Aprobă rezultatele"))) return;
+      buton.disabled = true; arataMesaj(msg, "");
+      const r = await db.rpc("activitate_edu_notare_inchide", { p_cod: a.cod });
+      if (r.error) { buton.disabled = false; arataMesaj(msg, mesajServer(r.error, "Rezultatele nu au putut fi aprobate. Încearcă din nou.")); return; }
+      await notarea(a, corp, false, false, true);
+    });
+    umple(zonaAprobare, h("div", { class: "card ae-s ae-c5" }, h("h2", { text: "Aprobarea rezultatelor finale" }),
+      h("p", { class: "mic", text: d.complet ? "Toate notele sunt puse de toți membrii juriului. Poți aproba rezultatele finale." : "Butonul se activează când toți membrii juriului au pus toate notele, la toate probele. Mai așteptăm notele juriului." }),
+      h("div", { class: "rand-btn" }, buton)));
+  }
   function deseneaza() {
     umple(corp, msg, h("div", { class: "card ae-s ae-c1" }, h("h2", { text: "Notarea concurenților" }),
       h("p", { class: "mic", text: "Probele se deschid pe rând. La fiecare probă dă fiecărui concurent o notă de la 1 la 5, apăsând cartonașul, apoi închide proba ca să treci la următoarea. Notele din probele închise se văd, dar nu se mai pot schimba." })),
-      data.probe.length ? data.probe.map(cartonas) : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu sunt încă probe. Administratorul sau consilierul le adaugă." })));
+      data.probe.length ? data.probe.map(cartonas) : h("div", { class: "card" }, h("p", { class: "mic", text: "Nu sunt încă probe. Administratorul sau consilierul le adaugă." })), zonaAprobare);
+    incarcaAprobare();
   }
   deseneaza();
 }
@@ -636,6 +659,15 @@ const GHID_ADMIN = [
       "Miss boboc și Mister boboc se clasează separat. Concurenții cu același total au același loc."] }]]
 ];
 
+function ghidAprobare() {
+  return [h("div", { class: "card ae-s ae-c9" }, h("h2", { text: "Aprobarea rezultatelor finale" }),
+    h("ul", { class: "ae-ghid" }, [
+      "Ești și administrator, dar în notare ești membru al juriului, deci vezi doar partea de jurat.",
+      "La sfârșitul filei „Notare” ai butonul „Aprobă rezultatele finale”. Se activează doar când toți membrii juriului au pus toate notele, la toate probele.",
+      "Apăsat, cere o confirmare și apoi închide notarea pentru toată lumea. După aprobare nu se mai poate schimba nicio notă.",
+      "Cererile de redeschidere și celelalte setări le rezolvă administratorul care nu e în juriu."].map((x) => h("li", { text: x }))))];
+}
+
 function ghid(corp, rol) {
   const bloc = (b) => {
     if (b.p) return h("p", { text: b.p });
@@ -660,7 +692,7 @@ function ghid(corp, rol) {
     const g = vizibile.find(([x]) => x === k);
     umple(zona, ghidul(g[2], g[3]));
   };
-  if (vizibile.length === 1) { arata(vizibile[0][0]); umple(corp, zona); return; }
+  if (vizibile.length === 1) { arata(vizibile[0][0]); if (rol.adminJurat) zona.append(...ghidAprobare()); umple(corp, zona); return; }
   const seg = h("div", { class: "segment", role: "tablist" });
   vizibile.forEach(([k, et]) => seg.append(h("button", { type: "button", role: "tab", "data-k": k, "aria-selected": "false", text: et, onclick: () => { seg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === k))); arata(k); } })));
   seg.querySelector("button").setAttribute("aria-selected", "true"); arata(vizibile[0][0]);
