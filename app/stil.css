@@ -1156,3 +1156,13 @@ select.bd-in { appearance:auto; padding:4px 6px; text-align-last:center; cursor:
 .ae-tab th, .ae-tab td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
 .ae-tab .ae-c { text-align:center; }
 .ae-sel { min-height:34px; padding:0 6px; border:1.5px solid var(--line); border-radius:8px; background:var(--card); }
+.ae-carto { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; width:290px; max-width:100%; }
+.ae-carto button { margin:0; min-height:52px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); font-size:1.25rem; font-weight:800; }
+.ae-carto button[aria-pressed="true"] { background:var(--text); color:var(--card); border-color:var(--text); }
+.ae-carto button:disabled { opacity:.55; }
+.ae-barem { margin:8px 0 4px; padding:10px 12px; border:1.5px dashed var(--line); border-radius:12px; }
+.ae-barem p, .ae-barem-txt { margin:4px 0 0; white-space:pre-wrap; }
+.ae-proba { padding:10px 0; border-top:1px solid var(--line); }
+.ae-rand0 { border-top:0; padding:0 0 4px; }
+.ae-btns { display:flex; gap:8px; }
+.ae-form1 { margin-top:12px; }
