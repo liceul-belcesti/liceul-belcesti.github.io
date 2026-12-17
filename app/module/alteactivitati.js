@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261217b";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217b";
+import { db, h, umple, poate } from "../core.js?v=20261217c";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217c";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -46,6 +46,7 @@ export async function randeaza(zona) {
       else if (k === "notare") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), false, restrans());
       else if (k === "concurenti") notarea(a, corp, eAdmin && mod === "jurat" && !eJurat(), true);
       else if (k === "rezultat") rezultat(a, corp);
+      else if (k === "raport") raport(a, corp);
       else umple(corp, h("div", { class: "card" }, h("p", { text: "În lucru. Această parte o construim după ce este gata notarea." })));
     };
     const taburi = () => {
@@ -128,9 +129,186 @@ async function rezultat(a, corp) {
     h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "Borderou: notele fiecărui jurat" }), d.probe.map(tabel)));
 }
 
+
+// Raport: date generale, rezultate finale, buget real, observații. Se poate tipări (alb-negru, A4) și finaliza (doar administratorul).
+let mesajRaport = "";
+const leiRo = (n) => (Number(n) || 0).toLocaleString("ro-RO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " lei";
+const dataZi = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join(".") : "");
+
+async function raport(a, corp) {
+  umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
+  const r = await db.rpc("activitate_edu_raport_citeste", { p_cod: a.cod });
+  if (r.error || !r.data) { umple(corp, h("div", { class: "card" }, h("p", { text: mesajServer(r.error, "Raportul nu a putut fi încărcat. Încearcă din nou.") }))); return; }
+  const d = r.data, final = !!d.finalizat_la, edit = !final;
+  const msg = mesaj("", "");
+  if (mesajRaport) { arataMesaj(msg, mesajRaport, "ok"); mesajRaport = ""; }
+  const cheltuieli = Array.isArray(d.cheltuieli) ? d.cheltuieli.slice() : [];
+  const total = () => cheltuieli.reduce((t, c) => t + Number(c.suma), 0);
+
+  // câmpuri editabile
+  const spect = h("input", { type: "number", min: "0", step: "1", inputmode: "numeric", value: d.spectatori == null ? "" : String(d.spectatori), disabled: !edit });
+  const profi = h("input", { type: "text", maxlength: "500", value: d.profesori || "", autocomplete: "off", placeholder: "ex.: Nohai Iuliana, diriginții claselor a IX-a", disabled: !edit });
+  const mk = (v) => { const t = h("textarea", { maxlength: "4000", rows: "4", disabled: !edit }); t.value = v || ""; return t; };
+  const bune = mk(d.obs_bune), imbun = mk(d.obs_imbunatatire), altele = mk(d.obs_altele);
+
+  const valori = () => {
+    const sp = spect.value.trim();
+    return { p_cod: a.cod, p_spectatori: sp === "" ? null : Math.round(Number(sp)), p_profesori: profi.value, p_bune: bune.value, p_imbunatatire: imbun.value, p_altele: altele.value };
+  };
+  const salveaza = async () => {
+    const v = valori();
+    if (v.p_spectatori !== null && (!Number.isFinite(v.p_spectatori) || v.p_spectatori < 0)) { arataMesaj(msg, "Numărul de elevi prezenți trebuie să fie un număr întreg, zero sau mai mare."); return false; }
+    const rr = await db.rpc("activitate_edu_raport_salveaza", v);
+    if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Salvarea nu a reușit. Încearcă din nou.")); return false; }
+    return true;
+  };
+  const salv = h("button", { class: "btn", type: "button", text: "Salvează raportul" });
+  salv.addEventListener("click", async () => {
+    salv.disabled = true; arataMesaj(msg, "");
+    if (await salveaza()) arataMesaj(msg, "Raportul a fost salvat.", "ok");
+    salv.disabled = false;
+  });
+
+  // buget: se actualizează pe loc, fără să piardă ce ai scris în celelalte câmpuri
+  const bugetZona = h("div");
+  const planificat = d.buget_planificat == null ? null : Number(d.buget_planificat);
+  const desenBuget = () => {
+    const real = total();
+    const dif = planificat == null ? null : real - planificat;
+    const rand = (c) => h("div", { class: "ae-rand ae-rand0" }, h("span", null, h("strong", { text: c.descriere })), h("span", { class: "ae-suma", text: leiRo(c.suma) }),
+      edit ? h("span", { class: "ae-btns" },
+        h("button", { class: "btn neutru", type: "button", text: "Modifică", onclick: () => modificaCh(c) }),
+        h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
+          if (!(await confirma("Ștergi cheltuiala?", "„" + c.descriere + "” (" + leiRo(c.suma) + ") se șterge din raport.", "Șterge", true))) return;
+          const rr = await db.rpc("activitate_edu_cheltuiala_sterge", { p_cod: a.cod, p_id: c.id });
+          if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Cheltuiala nu a putut fi ștearsă.")); return; }
+          cheltuieli.splice(cheltuieli.findIndex((x) => x.id === c.id), 1); desenBuget();
+        } })) : null);
+    const descr = h("input", { type: "text", maxlength: "200", placeholder: "ex.: premii, diplome, decor", autocomplete: "off" });
+    const suma = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", placeholder: "lei" });
+    const adauga = h("button", { class: "btn", type: "button", text: "Adaugă cheltuiala" });
+    adauga.addEventListener("click", async () => {
+      arataMesaj(msg, "");
+      const sv = Number(suma.value);
+      if (!descr.value.trim()) { arataMesaj(msg, "Scrie ce s-a cumpărat sau plătit."); return; }
+      if (suma.value.trim() === "" || !Number.isFinite(sv) || sv < 0) { arataMesaj(msg, "Suma trebuie să fie un număr pozitiv, în lei."); return; }
+      adauga.disabled = true;
+      const rr = await db.rpc("activitate_edu_cheltuiala_salveaza", { p_cod: a.cod, p_id: null, p_descriere: descr.value, p_suma: sv });
+      adauga.disabled = false;
+      if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Cheltuiala nu a putut fi adăugată.")); return; }
+      cheltuieli.push({ id: rr.data, descriere: descr.value.trim(), suma: Math.round(sv * 100) / 100 }); desenBuget();
+    });
+    umple(bugetZona,
+      h("div", { class: "ae-buget-sumar" },
+        h("div", null, h("span", { class: "mic", text: "Buget planificat (din Fișă)" }), h("strong", { text: planificat == null ? "necompletat" : leiRo(planificat) })),
+        h("div", null, h("span", { class: "mic", text: "Cheltuit în realitate" }), h("strong", { text: leiRo(real) })),
+        dif == null ? null : h("div", null, h("span", { class: "mic", text: dif > 0 ? "Depășire față de plan" : dif < 0 ? "Economie față de plan" : "Față de plan" }), h("strong", { text: dif === 0 ? "la fel" : leiRo(Math.abs(dif)) }))),
+      cheltuieli.length ? cheltuieli.map(rand) : h("p", { class: "mic", text: "Nu ai adăugat încă nicio cheltuială." }),
+      edit ? h("div", { class: "ae-adauga" }, camp("Ce s-a cumpărat sau plătit", descr), camp("Suma (lei)", suma), h("div", { class: "rand-btn" }, adauga)) : null);
+  };
+  const modificaCh = (c) => {
+    const descr = h("input", { type: "text", maxlength: "200", value: c.descriere, autocomplete: "off" });
+    const suma = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", value: String(c.suma) });
+    const m2 = mesaj("", "");
+    const ok = h("button", { class: "btn", type: "button", text: "Salvează" });
+    ok.addEventListener("click", async () => {
+      const sv = Number(suma.value);
+      if (!descr.value.trim()) { arataMesaj(m2, "Scrie ce s-a cumpărat sau plătit."); return; }
+      if (suma.value.trim() === "" || !Number.isFinite(sv) || sv < 0) { arataMesaj(m2, "Suma trebuie să fie un număr pozitiv, în lei."); return; }
+      ok.disabled = true;
+      const rr = await db.rpc("activitate_edu_cheltuiala_salveaza", { p_cod: a.cod, p_id: c.id, p_descriere: descr.value, p_suma: sv });
+      ok.disabled = false;
+      if (rr.error) { arataMesaj(m2, mesajServer(rr.error, "Cheltuiala nu a putut fi salvată.")); return; }
+      c.descriere = descr.value.trim(); c.suma = Math.round(sv * 100) / 100; inchideFereastra(); desenBuget();
+    });
+    fereastra("Modifică cheltuiala", h("div", null, m2, camp("Ce s-a cumpărat sau plătit", descr), camp("Suma (lei)", suma),
+      h("div", { class: "rand-btn" }, ok, h("button", { class: "btn neutru", type: "button", text: "Renunță", onclick: inchideFereastra }))));
+  };
+  desenBuget();
+
+  // rezultate
+  const podium = (k) => {
+    const l = (d.rezultate || []).filter((c) => c.categorie === k);
+    return h("div", { class: "ae-grup ae-g-" + k }, h("h3", { text: CATEGORII[k] }),
+      l.length ? l.map((c) => h("div", { class: "ae-clas ae-pod" + Math.min(c.loc, 4) }, h("div", { class: "ae-loc", "aria-label": "Locul " + c.loc, text: String(c.loc) }),
+        h("div", { class: "ae-clas-nume" }, h("strong", { text: c.nume }), h("span", { class: "mic", text: " · " + c.clasa })),
+        h("div", { class: "ae-total" }, h("strong", { text: String(c.suma) }), h("span", { class: "mic", text: " p" })))) : h("p", { class: "mic", text: "Niciun concurent." }));
+  };
+
+  // finalizare (doar administratorul)
+  const finalizeaza = async (valoare) => {
+    if (valoare) {
+      if (!d.inchisa) { arataMesaj(msg, "Raportul se poate finaliza după închiderea notării."); return; }
+      if (!(await confirma("Finalizezi raportul?", "După finalizare nimeni nu mai poate modifica raportul (nici cheltuielile, nici observațiile), până îl redeschizi tu. Ce ai scris acum în câmpuri se salvează înainte.", "Finalizează"))) return;
+      if (!(await salveaza())) return;
+    } else if (!(await confirma("Redeschizi raportul?", "Raportul poate fi din nou completat și modificat.", "Redeschide"))) return;
+    const rr = await db.rpc("activitate_edu_raport_finalizeaza", { p_cod: a.cod, p_finalizat: valoare });
+    if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Operația nu a reușit. Încearcă din nou.")); return; }
+    mesajRaport = valoare ? "Raportul a fost finalizat." : "Raportul a fost redeschis.";
+    await raport(a, corp);
+  };
+
+  // tipărire: un bloc alb-negru, atașat direct la body, care e singurul vizibil la imprimare
+  const tipareste = () => {
+    const tab = (cap, rows) => h("table", null, cap ? h("thead", null, h("tr", null, cap.map((t) => h("th", { text: t })))) : null, h("tbody", null, rows));
+    const rez = (k) => (d.rezultate || []).filter((c) => c.categorie === k);
+    const real = total(), dif = planificat == null ? null : real - planificat;
+    const para = (t) => h("p", { text: t && t.trim() ? t.trim() : "–" });
+    const bloc = h("div", { class: "ae-raport-print" },
+      h("p", { class: "ae-rp-scoala", text: "Liceul Tehnologic „Victor Mihăilescu Craiu” Belcești" }),
+      h("h1", { text: "Raport de activitate: " + d.titlu }),
+      h("h2", { text: "1. Date generale" }),
+      tab(null, [
+        ["Data", dataZi(d.data) || "–"], ["Locul", d.loc || "–"], ["Clase participante", d.clase || "–"], ["Responsabil", d.responsabil || "–"],
+        ["Concurenți", (d.concurenti.miss + d.concurenti.mister) + " (" + d.concurenti.miss + " Miss boboc, " + d.concurenti.mister + " Mister boboc)"],
+        ["Juriu", d.jurati.length ? d.jurati.join(", ") : "–"], ["Elevi prezenți (public)", spect.value.trim() || "–"], ["Profesori implicați", profi.value.trim() || "–"]
+      ].map(([x, y]) => h("tr", null, h("th", { text: x }), h("td", { text: y })))),
+      h("h2", { text: "2. Rezultate finale" }),
+      d.rezultate ? ["miss", "mister"].map((k) => h("div", null, h("h3", { text: CATEGORII[k] }), rez(k).length ? tab(["Loc", "Nume", "Clasa", "Puncte"], rez(k).map((c) => h("tr", null, h("td", { text: String(c.loc) }), h("td", { text: c.nume }), h("td", { text: c.clasa }), h("td", { text: String(c.suma) })))) : h("p", { text: "–" }))) : h("p", { text: "Notarea nu este încă închisă." }),
+      h("h2", { text: "3. Buget" }),
+      h("p", { text: "Buget planificat: " + (planificat == null ? "necompletat" : leiRo(planificat)) + ". Cheltuit în realitate: " + leiRo(real) + (dif == null ? "." : dif > 0 ? ". Depășire față de plan: " + leiRo(dif) + "." : dif < 0 ? ". Economie față de plan: " + leiRo(-dif) + "." : ". Exact cât planul.") }),
+      cheltuieli.length ? tab(["Cheltuială", "Suma"], cheltuieli.map((c) => h("tr", null, h("td", { text: c.descriere }), h("td", { text: leiRo(c.suma) })))) : h("p", { text: "Nicio cheltuială înregistrată." }),
+      h("h2", { text: "4. Observații" }),
+      h("h3", { text: "Ce a mers bine" }), para(bune.value), h("h3", { text: "Ce poate fi îmbunătățit" }), para(imbun.value), h("h3", { text: "Alte observații" }), para(altele.value),
+      h("div", { class: "ae-rp-semn" }, h("span", { text: "Responsabil: ______________________" }), h("span", { text: "Director: ______________________" })),
+      h("p", { class: "ae-rp-data", text: "Întocmit la " + dataZi(new Date().toISOString()) + (final ? ". Raport finalizat la " + dataZi(d.finalizat_la) + "." : ". Raport în lucru (nefinalizat).") }));
+    document.body.append(bloc); document.body.classList.add("ae-printare");
+    let curat = false;
+    const curata = () => { if (curat) return; curat = true; bloc.remove(); document.body.classList.remove("ae-printare"); window.removeEventListener("afterprint", curata); };
+    window.addEventListener("afterprint", curata);
+    setTimeout(curata, 120000);
+    window.print();
+  };
+
+  umple(corp,
+    h("div", { class: "card ae-s ae-c5" }, msg,
+      h("div", { class: "ae-rand ae-rand0" }, h("h2", { text: "Raportul activității" }), h("span", { class: "ae-badge " + (final ? "ae-b-ok" : ""), text: final ? "Finalizat la " + dataZi(d.finalizat_la) : "Ciornă" })),
+      h("p", { class: "mic", text: final ? "Raportul este finalizat și nu se mai poate modifica. Administratorul îl poate redeschide." : "Completează cele patru părți, apoi salvează. Administratorul finalizează raportul după închiderea notării." }),
+      h("div", { class: "rand-btn" },
+        h("button", { class: "btn neutru", type: "button", text: "Tipărește", onclick: tipareste }),
+        d.poate_finaliza ? (final ? h("button", { class: "btn neutru", type: "button", text: "Redeschide raportul", onclick: () => finalizeaza(false) })
+          : h("button", { class: "btn", type: "button", text: "Finalizează raportul", disabled: !d.inchisa, title: d.inchisa ? "" : "După închiderea notării", onclick: () => finalizeaza(true) })) : null)),
+    h("div", { class: "card ae-s ae-c1" }, h("h2", { text: "1. Date generale" }),
+      h("p", { class: "mic", text: "Data, locul, clasele și responsabilul se iau din Fișă. Concurenții și juriul se iau din fila Juriu." }),
+      h("div", { class: "ae-date" }, [
+        ["Data", dataZi(d.data)], ["Locul", d.loc], ["Clase participante", d.clase], ["Responsabil", d.responsabil],
+        ["Concurenți", (d.concurenti.miss + d.concurenti.mister) + " (" + d.concurenti.miss + " Miss boboc, " + d.concurenti.mister + " Mister boboc)"],
+        ["Juriu", d.jurati.join(", ")]
+      ].map(([x, y]) => h("div", null, h("span", { class: "mic", text: x }), h("strong", { text: y || "necompletat în Fișă" })))),
+      camp("Elevi prezenți (public)", spect), camp("Profesori implicați", profi)),
+    h("div", { class: "card ae-s ae-c2" }, h("h2", { text: "2. Rezultate finale" }),
+      d.inchisa ? [h("p", { class: "mic", text: "Primele trei locuri, luate automat din note. Rezultatele sunt finale." }), podium("miss"), podium("mister")]
+        : h("p", { class: "mic", text: "Rezultatele apar după ce administratorul închide notarea." })),
+    h("div", { class: "card ae-s ae-c3" }, h("h2", { text: "3. Buget" }), bugetZona),
+    h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "4. Observații" }),
+      camp("Ce a mers bine", bune), camp("Ce poate fi îmbunătățit", imbun), camp("Alte observații", altele),
+      edit ? h("div", { class: "rand-btn" }, salv) : null,
+      edit ? h("p", { class: "mic", text: "„Salvează raportul” salvează datele generale și observațiile. Cheltuielile se salvează singure, la fiecare adăugare." }) : null));
+}
+
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
 const dataOraRo = (t) => (t ? new Date(t).toLocaleString("ro-RO", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Bucharest" }) : "");
-const MESAJE = /^(Rezultatul|Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Raportul|Cheltuiala|Suma|Descrierea|Numărul|Rezultatul|Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: probele sunt cartonașe, deschise pe rând. La fiecare probă, juratul dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -733,12 +911,24 @@ const GHID_CONSILIER = [
       "Vezi doar câte note a dat fiecare jurat din totalul necesar. Nu vezi valorile notelor.",
       "Clasamentul și borderoul complet apar la butonul „Rezultat”, după ce administratorul închide notarea.",
       "Nu vezi și nu poți rezolva cererile de redeschidere. Acestea ajung la administrator."] }]],
+  ["ae-c4", "Raportul activității", [
+    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are patru părți." },
+    { ol: [
+      "Date generale: data, locul, clasele și responsabilul se iau singure din Fișă, iar numărul concurenților și numele juraților din fila Juriu. Tu completezi numărul de elevi prezenți ca public și profesorii implicați.",
+      "Rezultate finale: podiumul Miss și Mister apare singur, cu punctele, după închiderea notării.",
+      "Buget: bugetul planificat vine din Fișă. Adaugi fiecare cheltuială reală (ce s-a cumpărat și suma). Platforma face totalul și arată dacă ai depășit sau ai economisit față de plan.",
+      "Observații: scrii ce a mers bine, ce poate fi îmbunătățit și alte observații.",
+      "Apeși „Salvează raportul”. Cheltuielile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
+    { ul: [
+      "„Tipărește” scoate raportul pe o foaie A4, alb-negru, cu locuri de semnătură pentru responsabil și director.",
+      "Doar administratorul poate finaliza raportul (după închiderea notării) și îl poate redeschide. După finalizare nimeni nu mai modifică nimic.",
+      "Raportul îl văd administratorul și consilierul educativ, nu și juriul."] }]],
   ["ae-c6", "Ce nu poți face", [
     { ul: [
       "Nu poți închide, redeschide sau face resetarea generală. Doar administratorul poate.",
       "Nu poți schimba sau șterge notele juraților.",
       "Dacă ești și în juriu, ai și fila „Notarea mea” și o folosești ca orice jurat (vezi ghidul juriului, afișat mai jos).",
-      "Raportul activității este încă în lucru și va fi completat de consilierul educativ și de administrator."] }]]
+      "Nu poți finaliza sau redeschide raportul activității. Doar administratorul poate."] }]]
 ];
 
 const GHID_ADMIN = [
@@ -785,6 +975,18 @@ const GHID_ADMIN = [
       "„Restaurează” (la resetările de probe și la „Resetare generală”) pune înapoi notele salvate, probele închise de jurați și, la resetarea generală, reperele. Ce există acum în același loc se păstrează la rândul lui în Istoric, deci poți reveni oricând.",
       "În Istoric apar și notele modificate sau șterse de tine în tabelul de note, și notele pierdute când ștergi o probă sau un concurent. Acestea se pot doar vedea, nu restaura.",
       "Fiecare intrare se poate șterge definitiv cu „Șterge definitiv”, după confirmare: se pierd doar notele, probele închise și reperele salvate în ea, nu cele curente. Istoricul îl vezi doar tu, ca administrator."] }]],
+  ["ae-c4", "Raportul activității", [
+    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are patru părți." },
+    { ol: [
+      "Date generale: data, locul, clasele și responsabilul se iau singure din Fișă, iar numărul concurenților și numele juraților din fila Juriu. Tu completezi numărul de elevi prezenți ca public și profesorii implicați.",
+      "Rezultate finale: podiumul Miss și Mister apare singur, cu punctele, după închiderea notării.",
+      "Buget: bugetul planificat vine din Fișă. Adaugi fiecare cheltuială reală (ce s-a cumpărat și suma). Platforma face totalul și arată dacă ai depășit sau ai economisit față de plan.",
+      "Observații: scrii ce a mers bine, ce poate fi îmbunătățit și alte observații.",
+      "Apeși „Salvează raportul”. Cheltuielile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
+    { ul: [
+      "„Tipărește” scoate raportul pe o foaie A4, alb-negru, cu locuri de semnătură pentru responsabil și director.",
+      "Doar administratorul poate finaliza raportul (după închiderea notării) și îl poate redeschide. După finalizare nimeni nu mai modifică nimic.",
+      "Raportul îl văd administratorul și consilierul educativ, nu și juriul."] }]],
   ["ae-c2", "Închiderea notării", [
     { ol: [
       "Notarea se poate închide doar când fiecare jurat a pus toate notele la toate probele, și există cel puțin un concurent, o probă și un jurat.",

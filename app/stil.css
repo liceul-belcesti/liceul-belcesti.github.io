@@ -1264,3 +1264,26 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 
 /* după ce o notă e aleasă, celelalte cifre devin gri; a doua apăsare pe cea aleasă o șterge */
 .ae-carto.ae-aleasa button[aria-pressed="false"] { background:color-mix(in srgb, var(--muted, #64748b) 12%, transparent); border-color:var(--line); color:var(--muted, #64748b); }
+
+/* raport */
+.ae-date { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px 16px; margin:8px 0 12px; }
+.ae-date div { display:flex; flex-direction:column; } .ae-date strong { font-weight:600; }
+.ae-suma { font-weight:700; white-space:nowrap; }
+.ae-adauga { margin-top:12px; padding-top:10px; border-top:1px dashed var(--line); }
+.ae-raport-print { display:none; }
+@media print {
+  body.ae-printare > *:not(.ae-raport-print) { display:none !important; }
+  body.ae-printare { background:#fff !important; }
+  .ae-raport-print { display:block; color:#000; background:#fff; font-family:Georgia, "Times New Roman", serif; font-size:11.5pt; line-height:1.4; }
+  .ae-raport-print h1 { font-size:17pt; margin:6pt 0 10pt; } .ae-raport-print h2 { font-size:13pt; margin:14pt 0 5pt; border-bottom:1px solid #000; } .ae-raport-print h3 { font-size:11.5pt; margin:8pt 0 3pt; }
+  .ae-raport-print table { width:100%; border-collapse:collapse; margin:4pt 0; } .ae-raport-print th, .ae-raport-print td { border:1px solid #000; padding:3pt 6pt; text-align:left; vertical-align:top; }
+  .ae-raport-print th { font-weight:700; width:32%; }
+  .ae-raport-print thead th { width:auto; background:#fff; }
+  .ae-raport-print p { margin:3pt 0; white-space:pre-wrap; }
+  .ae-rp-scoala { font-size:10pt; }
+  .ae-rp-semn { display:flex; justify-content:space-between; margin-top:36pt; } .ae-rp-data { margin-top:14pt; font-size:9.5pt; }
+  @page { size:A4; margin:16mm; }
+}
+
+.ae-buget-sumar { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; margin:8px 0 12px; }
+.ae-buget-sumar > div { display:flex; flex-direction:column; } .ae-buget-sumar strong { font-size:1.1rem; }
