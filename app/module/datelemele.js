@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple } from "../core.js?v=20261218e";
-import { capPagina, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218e";
+import { db, h, umple, poate } from "../core.js?v=20261218f";
+import { capPagina, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218f";
 
 const BUCKET = "date-personale";
 const TIPURI = [
@@ -118,4 +118,36 @@ export async function randeaza(zona) {
 
   umple(corp, formul, fisiere);
   for (const t of TIPURI) await deseneazaTip(t);
+  if (poate("administrator")) corp.append(await listaAngajati());
+}
+
+// Administratorul vede datele și fotografiile tuturor angajaților (doar citire)
+async function listaAngajati() {
+  const card = h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Datele angajaților" })),
+    h("p", { class: "mic", text: "Vizibil doar pentru administrator. Apasă pe un nume ca să vezi datele și fotografiile." }));
+  const { data, error } = await db.rpc("naveta_date_toti");
+  if (error) { card.append(mesaj("Lista nu a putut fi încărcată.")); return card; }
+  for (const p of data || []) {
+    const complet = p.ci_serie && p.ci_numar && p.cnp && p.localitate;
+    const det = h("details", { style: "margin:6px 0;padding:6px 0;border-top:1px solid #ccc" },
+      h("summary", { text: p.nume + (complet ? "" : p.cnp || p.ci_numar || p.localitate ? " — date incomplete" : " — nu a completat") }));
+    const linie = (e, v) => h("p", { class: "mic" }, h("b", { text: e + ": " }), v || "—");
+    det.append(linie("Act de identitate", [p.ci_serie, p.ci_numar].filter(Boolean).join(" ")), linie("CNP", p.cnp), linie("Localitatea de reședință", p.localitate));
+    let incarcat = false;
+    det.addEventListener("toggle", async () => {
+      if (!det.open || incarcat) return; incarcat = true;
+      for (const t of TIPURI) {
+        const ls = await db.storage.from(BUCKET).list(p.user_id + "/" + t.cod, { limit: 20, sortBy: { column: "name", order: "asc" } });
+        const lista = (ls.data || []).filter((x) => x.name && x.id);
+        const gal = h("div", { style: "display:flex;flex-wrap:wrap;gap:12px;margin:6px 0" });
+        det.append(h("p", { class: "mic" }, h("b", { text: t.titlu + ": " }), lista.length ? "" : "nicio fotografie"), gal);
+        if (!lista.length) continue;
+        const cai = lista.map((x) => p.user_id + "/" + t.cod + "/" + x.name);
+        const sg = await db.storage.from(BUCKET).createSignedUrls(cai, 3600);
+        (sg.data || []).forEach((x) => { if (x.signedUrl) gal.append(h("a", { href: x.signedUrl, target: "_blank", rel: "noopener" }, h("img", { src: x.signedUrl, alt: t.titlu, style: "width:150px;height:105px;object-fit:cover;border:1px solid #999;border-radius:4px" }))); });
+      }
+    });
+    card.append(det);
+  }
+  return card;
 }
