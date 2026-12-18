@@ -1,9 +1,9 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261218f";
-import * as auth from "./auth.js?v=20261218f";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261218f";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261218f";
-import { pornesteActualizarea } from "./versiune.js?v=20261218f";
+import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261218g";
+import * as auth from "./auth.js?v=20261218g";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261218g";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261218g";
+import { pornesteActualizarea } from "./versiune.js?v=20261218g";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
@@ -20,6 +20,7 @@ async function verificaAcces(sesiune) {
   stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.prenume = prenumeSalut(data.angajat_nume, data.nume); stare.roluri = data.roluri || []; stare.angajat = !!data.angajat_nume;
   try { const { data: acces } = await db.rpc("examen_acces"); stare.examen = acces === true; } catch (_) { stare.examen = false; }
   try { const { data: ap } = await db.rpc("examen_acces_profesor"); stare.examenProf = ap === true; } catch (_) { stare.examenProf = false; }
+  try { const { data: nv } = await db.rpc("naveta_acces"); stare.navetist = nv === true; } catch (_) { stare.navetist = false; }
   try { const { data: da } = await db.rpc("documente_acces"); stare.documente = da === true; } catch (_) { stare.documente = false; }
   try { const { data: dg } = await db.rpc("dirigentie_acces"); stare.dirigentie = dg === true; } catch (_) { stare.dirigentie = false; }
   try { const { data: ae } = await db.rpc("activitati_edu_acces"); stare.jurat = !!(ae && ae.jurat && ae.jurat.length); } catch (_) { stare.jurat = false; }
@@ -27,7 +28,7 @@ async function verificaAcces(sesiune) {
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261218f").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261218g").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));

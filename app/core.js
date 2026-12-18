@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261218f";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261218g";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -61,6 +61,7 @@ export const MODULE = {
   orarmeu: { titlu: "Orarul meu", desc: "Orele și serviciul tău pe școală", k: "#0e9aa0", ico: "orar" },
   calendar: { titlu: "Calendarul meu", desc: "Mementouri și taskuri", k: "#ea6a0a", ico: "calendar" },
   anunturi: { titlu: "Anunțuri", desc: "Informări de la școală", k: "#ea6a0a", ico: "anunturi" },
+  naveta: { titlu: "Naveta", desc: "Cererea lunară de decontare a navetei", k: "#0e9aa0", ico: "cerere" },
   datelemele: { titlu: "Datele mele", desc: "Datele și actele tale, folosite automat pe documente", k: "#0e9aa0", ico: "cerere" },
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
   documente: { titlu: "Documentele mele", desc: "Adeverințe și documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
@@ -81,7 +82,7 @@ export const MODULE = {
   wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" },
   administrare: { titlu: "Administrare", desc: "Anii școlari, angajații și normele", k: "#3d4446", ico: "setari" }
 };
-export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "datelemele", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
+export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "naveta", "datelemele", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
 
 export function moduleleMele(roluri) {
   const set = new Set();
@@ -92,6 +93,8 @@ export function moduleleMele(roluri) {
   if ((gest ? stare.examen : stare.examenProf) && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
   if (stare.dirigentie && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("dirigentie"); // dirigintele sau învățătorul unei clase
   if (stare.jurat) set.add("alteactivitati"); // membru al unui juriu (ex.: Balul bobocilor)
+  set.delete("naveta"); // apare doar celor marcați de administrator ca navetiști (administratorul o vede mereu)
+  if (roluri.includes("administrator") || (stare.navetist && !roluri.every((r) => ["parinte", "elev"].includes(r)))) set.add("naveta");
   set.delete("statprimite"); // apare doar celor cărora li s-au trimis statistici (și administratorul primește toate modulele din listă)
   if (stare.statprimite && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("statprimite"); // dirigintele sau profesorul căruia i s-au trimis statistici
   if (stare.documente && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("documente");
@@ -120,7 +123,7 @@ export function prenumeSalut(angajatNume, nume) {
   const n = (nume || "").trim();
   return !n || n.includes("@") || /^administrator$/i.test(n) ? "" : n;
 }
-export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, documente: false, dirigentie: false, statprimite: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, examen: 0, total: 0 } };
+export const stare = { id: null, email: "", nume: "", roluri: [], angajat: false, examen: false, examenProf: false, navetist: false, documente: false, dirigentie: false, statprimite: false, rolActiv: "", notif: { anunturi: 0, cereri: 0, documente: 0, utilizatori: 0, examen: 0, total: 0 } };
 export const rolurileVazute = () => (stare.rolActiv && stare.roluri.includes(stare.rolActiv) ? [stare.rolActiv] : stare.roluri);
 export const modulePentruVedere = () => moduleleMele(rolurileVazute());
 // „Poate” urmează rolul ales la „Vezi platforma ca”; drepturile reale ale contului rămân verificate în baza de date.
