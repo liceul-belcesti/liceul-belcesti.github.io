@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261218d";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261218e";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -45,12 +45,12 @@ export const ETICHETE_ROL = {
   profesor: "Profesor", parinte: "Părinte", elev: "Elev"
 };
 const PE_ROL = {
-  director: ["naveta", "utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "dirigentie", "evaluare", "evnat", "bacalaureat", "scoalaaltfel", "saptamanaverde", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
-  director_adjunct: ["naveta", "utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "dirigentie", "evaluare", "evnat", "bacalaureat", "scoalaaltfel", "saptamanaverde", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
-  secretariat: ["naveta", "azi", "pontaj", "structura", "anunturi", "orar", "scoalaaltfel", "saptamanaverde", "serviciu", "registru", "calendar", "administrare"],
-  contabilitate: ["naveta", "pontaj", "structura", "anunturi", "calendar", "administrare"],
+  director: ["datelemele", "utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "dirigentie", "evaluare", "evnat", "bacalaureat", "scoalaaltfel", "saptamanaverde", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  director_adjunct: ["datelemele", "utilizatori", "azi", "pontaj", "structura", "anunturi", "orar", "cereri", "dirigentie", "evaluare", "evnat", "bacalaureat", "scoalaaltfel", "saptamanaverde", "serviciu", "ecrane", "registru", "calendar", "wifi", "administrare"],
+  secretariat: ["datelemele", "azi", "pontaj", "structura", "anunturi", "orar", "scoalaaltfel", "saptamanaverde", "serviciu", "registru", "calendar", "administrare"],
+  contabilitate: ["datelemele", "pontaj", "structura", "anunturi", "calendar", "administrare"],
   consilier_educativ: ["alteactivitati"],
-  profesor: ["naveta", "pontaj", "orarmeu", "calendar", "cereri", "evaluare", "scoalaaltfel", "saptamanaverde", "alteactivitati", "anunturi", "wifi"],
+  profesor: ["datelemele", "pontaj", "orarmeu", "calendar", "cereri", "evaluare", "scoalaaltfel", "saptamanaverde", "alteactivitati", "anunturi", "wifi"],
   parinte: ["anunturi", "orar"],
   elev: ["anunturi", "orar"]
 };
@@ -61,7 +61,7 @@ export const MODULE = {
   orarmeu: { titlu: "Orarul meu", desc: "Orele și serviciul tău pe școală", k: "#0e9aa0", ico: "orar" },
   calendar: { titlu: "Calendarul meu", desc: "Mementouri și taskuri", k: "#ea6a0a", ico: "calendar" },
   anunturi: { titlu: "Anunțuri", desc: "Informări de la școală", k: "#ea6a0a", ico: "anunturi" },
-  naveta: { titlu: "Naveta", desc: "Cererea lunară de decontare a navetei", k: "#0e9aa0", ico: "cerere" },
+  datelemele: { titlu: "Datele mele", desc: "Datele și actele tale, folosite automat pe documente", k: "#0e9aa0", ico: "cerere" },
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
   documente: { titlu: "Documentele mele", desc: "Adeverințe și documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
   dirigentie: { titlu: "Dirigenție", desc: "Clasa ta și elevii ei", k: "#0e9aa0", ico: "utilizatori" },
@@ -81,7 +81,7 @@ export const MODULE = {
   wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" },
   administrare: { titlu: "Administrare", desc: "Anii școlari, angajații și normele", k: "#3d4446", ico: "setari" }
 };
-export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "naveta", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
+export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "datelemele", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
 
 export function moduleleMele(roluri) {
   const set = new Set();

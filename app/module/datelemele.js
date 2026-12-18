@@ -1,0 +1,121 @@
+// Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
+// (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
+// și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
+import { db, h, umple } from "../core.js?v=20261218e";
+import { capPagina, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218e";
+
+const BUCKET = "date-personale";
+const TIPURI = [
+  { cod: "buletin", titlu: "Copie după actul de identitate", ajutor: "Fotografiază actul pe față și pe verso (două fotografii). Se anexează automat la referat, în fiecare lună." },
+  { cod: "masina", titlu: "Copie după actul mașinii", ajutor: "Certificatul de înmatriculare (talonul) al mașinii cu care faci naveta; dacă mașina nu e a ta, adaugă și contractul de comodat. Se anexează automat la referat. Se completează doar dacă faci naveta cu autoturismul." },
+];
+const MAX_LATURA = 1600;
+
+// Fotografie micșorată și salvată ca JPEG (poza de pe telefon are câțiva megabiți)
+function micsoreaza(fisier) {
+  return new Promise((rezolva, respinge) => {
+    const url = URL.createObjectURL(fisier), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, MAX_LATURA / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob((b) => b ? rezolva(b) : respinge(new Error("conversie")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); respinge(new Error("imagine")); };
+    img.src = url;
+  });
+}
+
+export async function randeaza(zona) {
+  const msg = mesaj("", "");
+  const corp = h("div");
+  const ghid = h("details", { class: "ghid", open: true }, h("summary", { text: "Cum funcționează" }), h("ol", null,
+    h("li", { text: "Completezi aici o singură dată datele tale și adaugi fotografiile actelor." }),
+    h("li", { text: "Ele se trec automat pe documentele tale (acum, cererea de navetă și referatul); nu le mai scrii și nu le mai atașezi de mână în fiecare lună." }),
+    h("li", { text: "Le vezi și le poți modifica doar tu. Nu apar în copia de siguranță a platformei și nu le văd ceilalți utilizatori." }),
+    h("li", { text: "Dacă ți se schimbă actul de identitate, reședința sau mașina, revii aici și modifici." })));
+  umple(zona, capPagina("Datele mele", "Datele personale pentru documentele tale", []), ghid, msg, corp);
+
+  const sesiune = await db.auth.getSession();
+  const uid = sesiune && sesiune.data && sesiune.data.session && sesiune.data.session.user.id;
+  const { data, error } = await db.rpc("naveta_date_mele");
+  if (error || !uid) { arataMesaj(msg, "Datele nu au putut fi încărcate. Încearcă din nou."); return; }
+  const d = (data && data[0]) || {};
+
+  // ---- Datele text
+  const serie = h("input", { type: "text", maxLength: 2, autocomplete: "off", autocapitalize: "characters", value: d.ci_serie || "", style: "text-transform:uppercase" });
+  const numar = h("input", { type: "text", maxLength: 6, inputMode: "numeric", autocomplete: "off", value: d.ci_numar || "" });
+  const cnp = h("input", { type: "text", maxLength: 13, inputMode: "numeric", autocomplete: "off", value: d.cnp || "" });
+  const loc = h("input", { type: "text", maxLength: 80, autocomplete: "off", value: d.localitate || "" });
+  const m = mesaj("", "");
+  const salveaza = h("button", { class: "btn", type: "submit", text: "Salvează" });
+  const cifre = (inp) => inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
+  cifre(numar); cifre(cnp);
+  const formul = h("form", { class: "card", novalidate: true, onsubmit: async (ev) => {
+    ev.preventDefault(); arataMesaj(m, "");
+    salveaza.disabled = true;
+    const r = await db.rpc("naveta_date_salveaza", { p_ci_serie: serie.value, p_ci_numar: numar.value, p_cnp: cnp.value, p_localitate: loc.value });
+    salveaza.disabled = false;
+    if (r.error) return arataMesaj(m, r.error.message && r.error.message.length < 140 ? r.error.message : "Nu s-au putut salva datele. Încearcă din nou.");
+    arataMesaj(m, "Datele au fost salvate.", "ok");
+  } },
+    h("div", { class: "cap" }, h("h2", { text: "Datele de identificare" })),
+    m,
+    h("div", { style: "display:grid;grid-template-columns:1fr 2fr;gap:12px" },
+      camp("Seria actului de identitate", serie, "Două litere, ex. IS"),
+      camp("Numărul actului de identitate", numar, "Șase cifre")),
+    camp("CNP", cnp, "Treisprezece cifre"),
+    camp("Localitatea de reședință", loc, "Localitatea din care faci naveta, ex. Valea Lupului"),
+    h("div", { class: "rand-btn" }, salveaza));
+
+  // ---- Copiile după acte
+  const fisiere = h("div");
+  async function deseneazaTip(t) {
+    const zonaT = h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: t.titlu })), h("p", { class: "mic", text: t.ajutor }));
+    const mt = mesaj("", "");
+    const galerie = h("div", { style: "display:flex;flex-wrap:wrap;gap:12px;margin:12px 0" });
+    const inp = h("input", { type: "file", accept: "image/*", style: "display:none" });
+    const adauga = h("button", { class: "btn", type: "button", text: "Adaugă o fotografie", onclick: () => inp.click() });
+    inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0]; inp.value = "";
+      if (!f) return;
+      if (!/^image\//.test(f.type)) return arataMesaj(mt, "Alege o fotografie (imagine).");
+      adauga.disabled = true; arataMesaj(mt, "Se încarcă…");
+      try {
+        const blob = await micsoreaza(f);
+        const cale = uid + "/" + t.cod + "/" + Date.now() + ".jpg";
+        const up = await db.storage.from(BUCKET).upload(cale, blob, { contentType: "image/jpeg", upsert: false });
+        if (up.error) throw up.error;
+        arataMesaj(mt, "Fotografia a fost adăugată.", "ok");
+        await incarca();
+      } catch (_) { arataMesaj(mt, "Fotografia nu a putut fi adăugată. Încearcă din nou."); }
+      adauga.disabled = false;
+    });
+    async function incarca() {
+      const ls = await db.storage.from(BUCKET).list(uid + "/" + t.cod, { limit: 20, sortBy: { column: "name", order: "asc" } });
+      const lista = (ls.data || []).filter((x) => x.name && x.id);
+      galerie.replaceChildren();
+      if (!lista.length) { galerie.append(h("p", { class: "mic", text: "Nicio fotografie adăugată." })); return; }
+      const cai = lista.map((x) => uid + "/" + t.cod + "/" + x.name);
+      const sg = await db.storage.from(BUCKET).createSignedUrls(cai, 3600);
+      const adrese = new Map((sg.data || []).map((x) => [x.path, x.signedUrl]));
+      cai.forEach((cale, i) => {
+        galerie.append(h("div", { style: "width:150px" },
+          h("img", { src: adrese.get(cale) || "", alt: t.titlu + " " + (i + 1), style: "width:150px;height:105px;object-fit:cover;border:1px solid #999;border-radius:4px" }),
+          h("button", { class: "btn neutru", type: "button", text: "Șterge", onclick: async () => {
+            if (!await confirma("Ștergi fotografia?", "Fotografia va fi ștearsă din platformă. Poți adăuga alta oricând.", "Șterge", true)) return;
+            const r = await db.storage.from(BUCKET).remove([cale]);
+            if (r.error) return arataMesaj(mt, "Fotografia nu a putut fi ștearsă.");
+            arataMesaj(mt, "Fotografia a fost ștearsă.", "ok"); await incarca();
+          } })));
+      });
+    }
+    zonaT.append(mt, galerie, h("div", { class: "rand-btn" }, adauga), inp);
+    fisiere.append(zonaT);
+    await incarca();
+  }
+
+  umple(corp, formul, fisiere);
+  for (const t of TIPURI) await deseneazaTip(t);
+}
