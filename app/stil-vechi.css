@@ -648,6 +648,11 @@
 .vz #pontaj .stare-bara { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0 4px; }
 .vz #pontaj .tiparit-info { margin:2px 0 6px; font-size:.88rem; color:var(--muted); }
 .vz #pontaj .tiparit-info:empty { display:none; }
+.vz #pontaj .modif-inchisa { margin:4px 0 8px; padding:8px 10px; border:2px dashed var(--text); border-radius:10px; background:#fff8e6; font-size:.9rem; }
+.vz #pontaj .modif-inchisa:empty { display:none; }
+.vz #pontaj .modif-inchisa .t-rand { padding:2px 0; }
+.vz #pontaj .modif-inchisa summary { cursor:pointer; font-weight:600; }
+@media print { .vz #pontaj .modif-inchisa { display:none; } }
 .vz #pontaj .tiparit-info b { color:var(--text); }
 .vz #pontaj .tiparit-info details { margin-top:4px; }
 .vz #pontaj .tiparit-info summary { cursor:pointer; }
