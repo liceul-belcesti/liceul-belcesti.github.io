@@ -1,14 +1,18 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate } from "../core.js?v=20261218k";
-import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218k";
+import { db, h, umple, poate, stare } from "../core.js?v=20261218l";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218l";
 
 const BUCKET = "date-personale";
 const TIPURI = [
   { cod: "buletin", titlu: "Copie după actul de identitate", ajutor: "Fotografiază actul pe față și pe verso (două fotografii). Se anexează automat la referat, în fiecare lună." },
-  { cod: "masina", titlu: "Copie după actul mașinii", ajutor: "Certificatul de înmatriculare (talonul) al mașinii cu care faci naveta; dacă mașina nu e a ta, adaugă și contractul de comodat. Se anexează automat la referat. Se completează doar dacă faci naveta cu autoturismul." },
+  { cod: "masina", titlu: "Copie după certificatul de înmatriculare al mașinii", ajutor: "Certificatul de înmatriculare (talonul) al mașinii cu care faci naveta. Se anexează automat la referat.", cand: (v) => v.mod !== "comun" },
+  { cod: "comodat", titlu: "Contract de comodat", ajutor: "Mașina aparține altei persoane: adaugă contractul de comodat. Se anexează automat la referat.", cand: (v) => v.mod !== "comun" && v.masina === "alta" },
 ];
+const MOD = [["comun", "Cu transport în comun (abonament sau bilete)"], ["auto_preferat", "Cu autoturismul, deși există transport în comun (se decontează valoarea unui abonament)"], ["auto_fara_transport", "Cu autoturismul, deoarece nu există transport în comun (se decontează combustibilul)"]];
+const MASINA = [["proprie", "A mea"], ["familie", "A unei persoane din familie"], ["alta", "A altei persoane (contract de comodat)"]];
+const optiuni = (lista, v, gol) => [h("option", { value: "", text: gol }), ...lista.map(([c, t]) => h("option", { value: c, text: t, selected: c === v }))];
 const MAX_LATURA = 1600;
 
 // Fotografie micșorată și salvată ca JPEG (poza de pe telefon are câțiva megabiți)
@@ -49,26 +53,45 @@ export async function umpleDate(zona) {
   const numar = h("input", { type: "text", maxLength: 6, inputMode: "numeric", autocomplete: "off", value: d.ci_numar || "" });
   const cnp = h("input", { type: "text", maxLength: 13, inputMode: "numeric", autocomplete: "off", value: d.cnp || "" });
   const loc = h("input", { type: "text", maxLength: 80, autocomplete: "off", value: d.localitate || "" });
+  const functia = h("input", { type: "text", maxLength: 80, autocomplete: "off", value: d.functia || "" });
+  const structura = h("select", null, ...optiuni([["Centru", "Centru"], ["Munteni", "Munteni"], ["Tansa", "Tansa"]], d.structura, "Alege structura"));
+  const zile = h("select", null, ...optiuni([1, 2, 3, 4, 5].map((n) => [String(n), String(n)]), d.zile_saptamana ? String(d.zile_saptamana) : "", "Alege numărul de zile"));
+  const mod = h("select", null, ...optiuni(MOD, d.mod_transport, "Alege felul navetei"));
+  const masina = h("select", null, ...optiuni(MASINA, d.masina_a_cui, "Alege a cui este mașina"));
+  const campMasina = camp("Autoturismul este", masina);
   const m = mesaj("", "");
   const salveaza = h("button", { class: "btn", type: "submit", text: "Salvează" });
   const cifre = (inp) => inp.addEventListener("input", () => { inp.value = inp.value.replace(/\D/g, ""); });
   cifre(numar); cifre(cnp);
+  const valori = () => ({ mod: mod.value, masina: masina.value });
+  const arataMasina = () => { campMasina.style.display = mod.value && mod.value !== "comun" ? "" : "none"; };
+  arataMasina();
   const formul = h("form", { class: "card", novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault(); arataMesaj(m, "");
     salveaza.disabled = true;
-    const r = await db.rpc("naveta_date_salveaza", { p_ci_serie: serie.value, p_ci_numar: numar.value, p_cnp: cnp.value, p_localitate: loc.value });
+    const r = await db.rpc("naveta_date_salveaza", { p_ci_serie: serie.value, p_ci_numar: numar.value, p_cnp: cnp.value, p_localitate: loc.value,
+      p_functia: functia.value, p_structura: structura.value, p_zile: zile.value ? Number(zile.value) : null,
+      p_mod_transport: mod.value, p_masina_a_cui: mod.value && mod.value !== "comun" ? masina.value : "" });
     salveaza.disabled = false;
     if (r.error) return arataMesaj(m, r.error.message && r.error.message.length < 140 ? r.error.message : "Nu s-au putut salva datele. Încearcă din nou.");
     arataMesaj(m, "Datele au fost salvate.", "ok");
   } },
-    h("div", { class: "cap" }, h("h2", { text: "Datele de identificare" })),
+    h("div", { class: "cap" }, h("h2", { text: "Datele tale" })),
     m,
+    camp("Nume și prenume", h("input", { type: "text", value: stare.nume || "", readOnly: true }), "Se ia din contul tău."),
+    camp("Funcția", functia, "Ex. profesor, învățător, educatoare, administrator patrimoniu"),
+    camp("Structura la care lucrezi", structura, "Centru, Munteni sau Tansa"),
+    camp("Zile pe săptămână la această structură", zile, "Câte zile pe săptămână îți desfășori activitatea acolo"),
+    camp("Localitatea de reședință", loc, "Localitatea din care faci naveta, ex. Valea Lupului. Locul de muncă este comuna Belcești."),
     h("div", { style: "display:grid;grid-template-columns:1fr 2fr;gap:12px" },
       camp("Seria actului de identitate", serie, "Două litere, ex. IS"),
       camp("Numărul actului de identitate", numar, "Șase cifre")),
     camp("CNP", cnp, "Treisprezece cifre"),
-    camp("Localitatea de reședință", loc, "Localitatea din care faci naveta, ex. Valea Lupului"),
+    camp("Cum faci naveta", mod),
+    campMasina,
     h("div", { class: "rand-btn" }, salveaza));
+  mod.addEventListener("change", () => { arataMasina(); redeseneazaFisiere(); });
+  masina.addEventListener("change", () => redeseneazaFisiere());
 
   // ---- Copiile după acte
   const fisiere = h("div");
@@ -117,8 +140,13 @@ export async function umpleDate(zona) {
     await incarca();
   }
 
+  async function redeseneazaFisiere() {
+    fisiere.replaceChildren();
+    const v = valori();
+    for (const t of TIPURI) if (!t.cand || t.cand(v)) await deseneazaTip(t);
+  }
   umple(corp, formul, fisiere);
-  for (const t of TIPURI) await deseneazaTip(t);
+  await redeseneazaFisiere();
   if (poate("administrator")) corp.append(await listaAngajati());
 }
 
@@ -131,7 +159,7 @@ async function listaAngajati() {
   const { data, error } = await db.rpc("naveta_date_toti");
   if (error) { arataMesaj(mCard, "Lista nu a putut fi încărcată."); return card; }
   for (const p of data || []) {
-    const complet = p.ci_serie && p.ci_numar && p.cnp && p.localitate;
+    const complet = p.ci_serie && p.ci_numar && p.cnp && p.localitate && p.functia && p.structura && p.zile_saptamana && p.mod_transport;
     const bifa = h("input", { type: "checkbox", checked: !!p.navetist, "aria-label": "Face naveta: " + p.nume, onclick: (ev) => ev.stopPropagation(), onchange: async () => {
       const r = await db.rpc("naveta_seteaza", { p_nume: p.nume, p_val: bifa.checked });
       if (r.error) { bifa.checked = !bifa.checked; arataMesaj(mCard, "Bifa nu a putut fi salvată. Încearcă din nou."); } else arataMesaj(mCard, "", "");
@@ -140,7 +168,7 @@ async function listaAngajati() {
     const det = h("details", { style: "margin:6px 0;padding:6px 0;border-top:1px solid #ccc" },
       h("summary", null, h("label", { onclick: (ev) => ev.stopPropagation(), style: "margin-right:10px;white-space:nowrap" }, bifa, " navetist"), h("span", { text: p.nume + stareDate })));
     const linie = (e, v) => h("p", { class: "mic" }, h("b", { text: e + ": " }), v || "—");
-    det.append(linie("Act de identitate", [p.ci_serie, p.ci_numar].filter(Boolean).join(" ")), linie("CNP", p.cnp), linie("Localitatea de reședință", p.localitate));
+    det.append(linie("Funcția", p.functia), linie("Structura", p.structura ? p.structura + (p.zile_saptamana ? ", " + p.zile_saptamana + " zile/săptămână" : "") : ""), linie("Navetă", (MOD.find((x) => x[0] === p.mod_transport) || [])[1]), linie("Mașina", (MASINA.find((x) => x[0] === p.masina_a_cui) || [])[1]), linie("Act de identitate", [p.ci_serie, p.ci_numar].filter(Boolean).join(" ")), linie("CNP", p.cnp), linie("Localitatea de reședință", p.localitate));
     let incarcat = false;
     det.addEventListener("toggle", async () => {
       if (!det.open || incarcat || !p.user_id) return; incarcat = true;
