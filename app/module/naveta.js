@@ -1,8 +1,8 @@
 // Naveta: pagina navetiștilor, cu trei butoane: Datele tale, Cerere CA navetă, Referat navetă.
 // Apare doar celor marcați navetiști de administrator (administratorul o vede mereu).
-import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261218o";
-import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218o";
-import { umpleDate } from "./datelemele.js?v=20261218o";
+import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261218p";
+import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218p";
+import { umpleDate } from "./datelemele.js?v=20261218p";
 
 const FILE = [
   { cod: "date", titlu: "Datele tale" },
@@ -58,8 +58,60 @@ async function fataCerere(corp) {
         h("tbody", null, ...zile.map((z) => h("tr", null, h("td", { style: celula, text: fmtData(z.zi) }), h("td", { style: celula, text: ZILE[dinIso(z.zi).getDay()] }), h("td", { style: celula, text: z.inlocuire ? "Suplinire" : z.structuri }))))) : h("p", { class: "mic", text: "Nu sunt zile lucrate în această lună." }),
       mesaj(poateTipari ? "Cererea pentru această lună se poate tipări." : "Cererea pentru această lună se poate tipări începând cu " + fmtData(urmatoarea) + ".", poateTipari ? "ok" : ""));
   };
-  sel.addEventListener("change", arata);
+  const bonuriZona = h("div");
+  corp.append(bonuriZona);
+  sel.addEventListener("change", () => { arata(); bonuri(bonuriZona, sel.value); });
   await arata();
+  await bonuri(bonuriZona, sel.value);
+}
+
+const lei = (n) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " lei";
+const numar = (t) => { const v = Number(String(t).replace(",", ".").replace(/\s/g, "")); return Number.isFinite(v) ? v : NaN; };
+
+// Bonurile fiscale / abonamentul / biletele: seria sau numărul și valoarea; totalul se calculează singur
+async function bonuri(zona, luna) {
+  zona.replaceChildren();
+  const { data } = await db.rpc("naveta_cerere_mea", { p_luna: luna });
+  const salvate = (data && data[0] && data[0].bonuri) || [];
+  const lista = h("div");
+  const total = h("p", { style: "font-size:1.15rem;margin:10px 0" });
+  const m = mesaj("", "");
+  const randuri = [];
+  const recalculeaza = () => {
+    const s = randuri.reduce((a, r) => { const v = numar(r.val.value); return a + (v > 0 ? v : 0); }, 0);
+    umple(total, "Total: ", h("b", { text: lei(s) }));
+  };
+  const adauga = (serie, valoare) => {
+    const ser = h("input", { type: "text", maxLength: 40, placeholder: "Seria / numărul", autocomplete: "off", value: serie || "", style: "flex:2;min-width:0" });
+    const val = h("input", { type: "text", inputMode: "decimal", placeholder: "Valoare (lei)", autocomplete: "off", value: valoare != null ? String(valoare).replace(".", ",") : "", style: "flex:1;min-width:0" });
+    val.addEventListener("input", recalculeaza);
+    const rand = { ser, val };
+    const el = h("div", { style: "display:flex;gap:8px;margin:6px 0;align-items:center" }, ser, val,
+      h("button", { class: "btn neutru mic", type: "button", text: "Șterge", onclick: () => { randuri.splice(randuri.indexOf(rand), 1); el.remove(); recalculeaza(); } }));
+    randuri.push(rand); lista.append(el); recalculeaza();
+  };
+  salvate.forEach((b) => adauga(b.serie, b.valoare));
+  if (!salvate.length) adauga("", null);
+  const salveaza = h("button", { class: "btn", type: "button", text: "Salvează bonurile" });
+  salveaza.addEventListener("click", async () => {
+    arataMesaj(m, "");
+    const lis = [];
+    for (const r of randuri) {
+      if (!r.ser.value.trim() && !r.val.value.trim()) continue;
+      const v = numar(r.val.value);
+      if (!(v > 0)) return arataMesaj(m, "Completează valoarea fiecărui bon, cu un număr mai mare ca zero.");
+      lis.push({ serie: r.ser.value.trim(), valoare: v });
+    }
+    salveaza.disabled = true;
+    const x = await db.rpc("naveta_cerere_salveaza", { p_luna: luna, p_bonuri: lis });
+    salveaza.disabled = false;
+    if (x.error) return arataMesaj(m, x.error.message && x.error.message.length < 140 ? x.error.message : "Bonurile nu au putut fi salvate. Încearcă din nou.");
+    arataMesaj(m, "Salvat. Total: " + lei(Number(x.data)) + ".", "ok");
+  });
+  umple(zona, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Bonuri, abonament sau bilete" })),
+    h("p", { class: "mic", text: "Pentru fiecare bon (sau abonament, sau bilet) scrie seria sau numărul și valoarea de pe el. Totalul se calculează singur." }),
+    lista, h("div", { class: "rand-btn" }, h("button", { class: "btn neutru", type: "button", text: "Adaugă bon", onclick: () => adauga("", null) })),
+    total, m, h("div", { class: "rand-btn" }, salveaza)));
 }
 
 async function fataDate(corp) {
