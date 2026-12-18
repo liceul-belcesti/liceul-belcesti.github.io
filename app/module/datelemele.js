@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate } from "../core.js?v=20261218h";
-import { capPagina, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218h";
+import { db, h, umple, poate } from "../core.js?v=20261218i";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218i";
 
 const BUCKET = "date-personale";
 const TIPURI = [
@@ -27,15 +27,16 @@ function micsoreaza(fisier) {
   });
 }
 
-export async function randeaza(zona) {
+// Secțiunea „Datele mele” din pagina Naveta (se arată doar navetiștilor și administratorului)
+export async function umpleDate(zona) {
   const msg = mesaj("", "");
   const corp = h("div");
   const ghid = h("details", { class: "ghid", open: true }, h("summary", { text: "Cum funcționează" }), h("ol", null,
-    h("li", { text: "Completezi aici o singură dată datele tale și adaugi fotografiile actelor." }),
-    h("li", { text: "Ele se trec automat pe documentele tale (acum, cererea de navetă și referatul); nu le mai scrii și nu le mai atașezi de mână în fiecare lună." }),
+    h("li", { text: "Completezi aici o singură dată datele tale și adaugi fotografiile actelor (act de identitate și, dacă faci naveta cu mașina, actul mașinii)." }),
+    h("li", { text: "Ele se trec automat pe documentele tale (cererea de navetă și referatul); nu le mai scrii și nu le mai atașezi de mână în fiecare lună." }),
     h("li", { text: "Le vezi și le poți modifica doar tu. Nu apar în copia de siguranță a platformei și nu le văd ceilalți utilizatori." }),
     h("li", { text: "Dacă ți se schimbă actul de identitate, reședința sau mașina, revii aici și modifici." })));
-  umple(zona, capPagina("Datele mele", "Datele personale pentru documentele tale", []), ghid, msg, corp);
+  umple(zona, ghid, msg, corp);
 
   const sesiune = await db.auth.getSession();
   const uid = sesiune && sesiune.data && sesiune.data.session && sesiune.data.session.user.id;
