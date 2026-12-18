@@ -1,3 +1,3 @@
 // Modulul este mutat din versiunea veche (vezi vechi-gazda.js).
-import { monteaza } from "../vechi-gazda.js?v=20261218l";
+import { monteaza } from "../vechi-gazda.js?v=20261218m";
 export const randeaza = (zona) => monteaza(zona, "azi", "azi");
