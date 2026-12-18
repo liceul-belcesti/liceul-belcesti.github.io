@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate } from "../core.js?v=20261218i";
-import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218i";
+import { db, h, umple, poate } from "../core.js?v=20261218j";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218j";
 
 const BUCKET = "date-personale";
 const TIPURI = [
@@ -125,7 +125,7 @@ export async function umpleDate(zona) {
 // Administratorul vede datele și fotografiile tuturor angajaților (doar citire)
 async function listaAngajati() {
   const card = h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Datele angajaților" })),
-    h("p", { class: "mic", text: "Vizibil doar pentru administrator. Bifează „navetist” pentru cei care fac naveta: doar lor li se arată pagina „Naveta”. Apasă pe un nume ca să vezi datele și fotografiile." }));
+    h("p", { class: "mic", text: "Vizibil doar pentru administrator. Sunt toți angajații școlii, chiar dacă nu și-au făcut încă cont. Bifează „navetist” pentru cei care fac naveta: doar lor li se arată pagina „Naveta” (și când își fac contul). Apasă pe un nume ca să vezi datele și fotografiile." }));
   const mCard = mesaj("", "");
   card.append(mCard);
   const { data, error } = await db.rpc("naveta_date_toti");
@@ -133,17 +133,17 @@ async function listaAngajati() {
   for (const p of data || []) {
     const complet = p.ci_serie && p.ci_numar && p.cnp && p.localitate;
     const bifa = h("input", { type: "checkbox", checked: !!p.navetist, "aria-label": "Face naveta: " + p.nume, onclick: (ev) => ev.stopPropagation(), onchange: async () => {
-      const r = await db.rpc("naveta_seteaza", { p_user: p.user_id, p_val: bifa.checked });
+      const r = await db.rpc("naveta_seteaza", { p_nume: p.nume, p_val: bifa.checked });
       if (r.error) { bifa.checked = !bifa.checked; arataMesaj(mCard, "Bifa nu a putut fi salvată. Încearcă din nou."); } else arataMesaj(mCard, "", "");
     } });
-    const stareDate = complet ? "" : (p.cnp || p.ci_numar || p.localitate ? " — date incomplete" : " — nu a completat");
+    const stareDate = !p.user_id ? " — fără cont încă" : complet ? "" : (p.cnp || p.ci_numar || p.localitate ? " — date incomplete" : " — nu a completat");
     const det = h("details", { style: "margin:6px 0;padding:6px 0;border-top:1px solid #ccc" },
       h("summary", null, h("label", { onclick: (ev) => ev.stopPropagation(), style: "margin-right:10px;white-space:nowrap" }, bifa, " navetist"), h("span", { text: p.nume + stareDate })));
     const linie = (e, v) => h("p", { class: "mic" }, h("b", { text: e + ": " }), v || "—");
     det.append(linie("Act de identitate", [p.ci_serie, p.ci_numar].filter(Boolean).join(" ")), linie("CNP", p.cnp), linie("Localitatea de reședință", p.localitate));
     let incarcat = false;
     det.addEventListener("toggle", async () => {
-      if (!det.open || incarcat) return; incarcat = true;
+      if (!det.open || incarcat || !p.user_id) return; incarcat = true;
       for (const t of TIPURI) {
         const ls = await db.storage.from(BUCKET).list(p.user_id + "/" + t.cod, { limit: 20, sortBy: { column: "name", order: "asc" } });
         const lista = (ls.data || []).filter((x) => x.name && x.id);

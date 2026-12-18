@@ -1,8 +1,8 @@
 // Naveta: cererea lunară de decontare a navetei. Pagina apare doar celor marcați navetiști de administrator.
 // Datele personale (act de identitate, CNP, reședință, copii după acte) se iau din „Datele mele”.
-import { db, h, umple, poate } from "../core.js?v=20261218i";
-import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218i";
-import { umpleDate } from "./datelemele.js?v=20261218i";
+import { db, h, umple, poate } from "../core.js?v=20261218j";
+import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218j";
+import { umpleDate } from "./datelemele.js?v=20261218j";
 
 export async function randeaza(zona) {
   const { data } = await db.rpc("naveta_date_mele");
