@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate, stare } from "../core.js?v=20261218m";
-import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218m";
+import { db, h, umple, poate, stare } from "../core.js?v=20261218n";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261218n";
 
 const BUCKET = "date-personale";
 const TIPURI = [
@@ -29,6 +29,22 @@ function micsoreaza(fisier) {
     img.onerror = () => { URL.revokeObjectURL(url); respinge(new Error("imagine")); };
     img.src = url;
   });
+}
+
+// Săptămâna de lucru: cinci zile, cu structura (sau structurile) la care lucrează profesorul în fiecare zi; se ia automat din normă
+function calendarLocuri(locuri) {
+  const ZILE5 = [["lu", "Luni"], ["ma", "Marți"], ["mi", "Miercuri"], ["jo", "Joi"], ["vi", "Vineri"]];
+  const celula = "border:1px solid #666;padding:8px 4px;text-align:center;vertical-align:top;width:20%";
+  const tabel = h("table", { style: "width:100%;border-collapse:collapse;table-layout:fixed;margin:6px 0" },
+    h("thead", null, h("tr", null, ...ZILE5.map(([, n]) => h("th", { style: celula + ";background:#eee", text: n })))),
+    h("tbody", null, h("tr", null, ...ZILE5.map(([k]) => {
+      const aici = locuri.filter((l) => l[k]);
+      return h("td", { style: celula + ";min-height:40px" }, ...(aici.length ? aici.map((l) => h("div", { style: "font-weight:600", text: l.loc })) : [h("span", { style: "color:#777", text: "—" })]));
+    }))));
+  return h("div", { class: "camp" }, h("span", { text: "Locul de muncă, pe zilele săptămânii" }), tabel,
+    ...locuri.map((l) => h("p", { class: "mic", text: l.loc + ": " + l.functie + ", " + l.zile + (l.zile === 1 ? " zi" : " zile") + " pe săptămână" })),
+    locuri.length ? null : h("p", { class: "mic", text: "Nu s-a găsit norma ta în platformă." }),
+    h("p", { class: "ajutor", text: "Se ia automat din norma și orarul tău. Dacă ceva nu e corect, spune administratorului." }));
 }
 
 // Secțiunea „Datele mele” din pagina Naveta (se arată doar navetiștilor și administratorului)
@@ -77,8 +93,7 @@ export async function umpleDate(zona) {
     h("div", { class: "cap" }, h("h2", { text: "Datele tale" })),
     m,
     camp("Nume și prenume", h("input", { type: "text", value: stare.nume || "", readOnly: true }), "Se ia din contul tău."),
-    h("div", { class: "camp" }, h("span", { text: "Locul de muncă" }), ...locuri.map((l) => h("p", { class: "mic", text: l.loc + " — " + l.functie + ", " + l.zile + (l.zile === 1 ? " zi" : " zile") + " pe săptămână" })),
-      locuri.length ? null : h("p", { class: "mic", text: "Nu s-a găsit norma ta în platformă." }), h("p", { class: "ajutor", text: "Se iau automat din norma și orarul tău. Dacă ceva nu e corect, spune administratorului." })),
+    calendarLocuri(locuri),
     camp("Localitatea de reședință", loc, "Localitatea din care faci naveta, ex. Valea Lupului. Locul de muncă este comuna Belcești."),
     h("div", { style: "display:grid;grid-template-columns:1fr 2fr;gap:12px" },
       camp("Seria actului de identitate", serie, "Două litere, ex. IS"),
