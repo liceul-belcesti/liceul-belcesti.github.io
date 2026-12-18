@@ -1,8 +1,8 @@
 // Naveta: pagina navetiștilor, cu trei butoane: Datele tale, Cerere CA navetă, Referat navetă.
 // Apare doar celor marcați navetiști de administrator (administratorul o vede mereu).
-import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261218p";
-import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218p";
-import { umpleDate } from "./datelemele.js?v=20261218p";
+import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261218q";
+import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261218q";
+import { umpleDate } from "./datelemele.js?v=20261218q";
 
 const FILE = [
   { cod: "date", titlu: "Datele tale" },
@@ -26,18 +26,19 @@ export async function randeaza(zona) {
   await afiseaza("date");
 }
 
-function fataInPregatire(corp, titlu, text) {
-  umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: titlu })), h("p", { class: "mic", text })));
-}
-
 // Cererea către consiliul de administrație: luna, zilele lucrate (din orar, corectate cu pontajul). Se tipărește abia din 1 a lunii următoare.
-async function fataCerere(corp) {
+// Lista lunilor anului școlar curent, de la septembrie până în luna curentă; implicit, luna precedentă
+function alegeLuna() {
   const acum = dinIso(azi());
-  const prima = new Date(acum.getMonth() >= 8 ? acum.getFullYear() : acum.getFullYear() - 1, 8, 1); // septembrie al anului școlar curent
+  const prima = new Date(acum.getMonth() >= 8 ? acum.getFullYear() : acum.getFullYear() - 1, 8, 1);
   const luni = [];
   for (let d = new Date(acum.getFullYear(), acum.getMonth(), 1); d >= prima; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) luni.push(new Date(d));
   const cheie = (d) => iso(new Date(d.getFullYear(), d.getMonth(), 1));
-  const sel = h("select", null, ...luni.map((d, i) => h("option", { value: cheie(d), text: cap1(LUNI[d.getMonth()]) + " " + d.getFullYear(), selected: i === (luni.length > 1 ? 1 : 0) })));
+  return h("select", null, ...luni.map((d, i) => h("option", { value: cheie(d), text: cap1(LUNI[d.getMonth()]) + " " + d.getFullYear(), selected: i === (luni.length > 1 ? 1 : 0) })));
+}
+
+async function fataCerere(corp) {
+  const sel = alegeLuna();
   const rez = h("div");
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Cerere către consiliul de administrație" })),
     camp("Luna pentru care soliciți decontarea", sel), rez));
@@ -58,11 +59,18 @@ async function fataCerere(corp) {
         h("tbody", null, ...zile.map((z) => h("tr", null, h("td", { style: celula, text: fmtData(z.zi) }), h("td", { style: celula, text: ZILE[dinIso(z.zi).getDay()] }), h("td", { style: celula, text: z.inlocuire ? "Suplinire" : z.structuri }))))) : h("p", { class: "mic", text: "Nu sunt zile lucrate în această lună." }),
       mesaj(poateTipari ? "Cererea pentru această lună se poate tipări." : "Cererea pentru această lună se poate tipări începând cu " + fmtData(urmatoarea) + ".", poateTipari ? "ok" : ""));
   };
-  const bonuriZona = h("div");
-  corp.append(bonuriZona);
-  sel.addEventListener("change", () => { arata(); bonuri(bonuriZona, sel.value); });
+  const sumaZona = h("div");
+  corp.append(sumaZona);
+  const arataSuma = async () => {
+    const { data } = await db.rpc("naveta_cerere_mea", { p_luna: sel.value });
+    const r = data && data[0];
+    umple(sumaZona, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Suma solicitată" })),
+      r && Number(r.suma) > 0 ? h("p", { style: "font-size:1.15rem" }, "Suma cheltuielilor pentru navetă: ", h("b", { text: lei(Number(r.suma)) })) : h("p", { class: "mic", text: "Nu ai trecut încă bonurile acestei luni." }),
+      h("p", { class: "mic", text: "Suma se calculează din bonurile, abonamentul sau biletele pe care le treci în „Referat navetă”." })));
+  };
+  sel.addEventListener("change", () => { arata(); arataSuma(); });
   await arata();
-  await bonuri(bonuriZona, sel.value);
+  await arataSuma();
 }
 
 const lei = (n) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " lei";
@@ -121,7 +129,19 @@ async function fataDate(corp) {
 }
 
 async function fataReferat(corp) {
-  fataInPregatire(corp, "Referat către director", "Se discută pe rând.");
+  const sel = alegeLuna();
+  const zileZona = h("p", { class: "mic" });
+  const bonuriZona = h("div");
+  umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Referat către director" })),
+    camp("Luna pentru care soliciți decontarea", sel), zileZona), bonuriZona);
+  const arata = async () => {
+    zileZona.textContent = "";
+    const { data } = await db.rpc("naveta_zile_luna", { p_luna: sel.value });
+    umple(zileZona, "Număr de zile pe referat: ", h("b", { text: String((data || []).length) }), " (din orar, corectat cu pontajul; vezi lista în „Cerere CA navetă”).");
+    await bonuri(bonuriZona, sel.value);
+  };
+  sel.addEventListener("change", arata);
+  await arata();
   if (!poate("administrator")) return;
   const r = await db.from("naveta_setari").select("valoare").eq("cheie", "temei_legal").maybeSingle();
   const t = h("textarea", { rows: 4, maxLength: 400, value: (r.data && r.data.valoare) || "" });
