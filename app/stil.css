@@ -1281,9 +1281,16 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
   .ae-raport-print thead th { width:auto; background:#fff; }
   .ae-raport-print p { margin:3pt 0; white-space:pre-wrap; }
   .ae-rp-scoala { font-size:10pt; }
+  .ae-rp-poze { break-before:page; } .ae-rp-grila { display:grid; grid-template-columns:repeat(3, 1fr); gap:6pt; }
+  .ae-rp-grila figure { margin:0; break-inside:avoid; } .ae-rp-grila img { width:100%; height:auto; display:block; filter:grayscale(1); } .ae-rp-grila figcaption { font-size:8.5pt; }
   .ae-rp-semn { display:flex; justify-content:space-between; margin-top:36pt; } .ae-rp-data { margin-top:14pt; font-size:9.5pt; }
   @page { size:A4; margin:16mm; }
 }
 
 .ae-buget-sumar { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; margin:8px 0 12px; }
 .ae-buget-sumar > div { display:flex; flex-direction:column; } .ae-buget-sumar strong { font-size:1.1rem; }
+.ae-poze { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; margin:10px 0; }
+.ae-poza { margin:0; display:flex; flex-direction:column; gap:6px; }
+.ae-poza img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; cursor:zoom-in; background:var(--line); }
+.ae-poza input { width:100%; }
+.ae-poza-mare { max-width:100%; max-height:75vh; display:block; margin:0 auto; border-radius:8px; }

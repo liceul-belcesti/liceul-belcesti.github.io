@@ -1,7 +1,7 @@
 // Alte activități: activități educative din tot anul (excursii, concursuri, proiecte, vizite).
 // Deocamdată: cartonașul „Balul bobocilor” (fișă de activitate, juriu, raport), vizibil administratorilor și consilierului educativ.
-import { db, h, umple, poate } from "../core.js?v=20261217c";
-import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261217c";
+import { db, h, umple, poate } from "../core.js?v=20261218a";
+import { capPagina, camp, mesaj, arataMesaj, confirma, fereastra, inchideFereastra } from "../ui.js?v=20261218a";
 
 const ACTIVITATI = [{ cod: "balul_bobocilor", titlu: "Balul bobocilor", sub: "Fișă de activitate, juriu, raport" }];
 const FILE = [["fisa", "Fișă de activitate"], ["desfasurator", "Desfășurător"], ["juriu", "Juriu"], ["ghid", "Ghid"], ["raport", "Raport"]];
@@ -226,6 +226,81 @@ async function raport(a, corp) {
   };
   desenBuget();
 
+  // fotografii: se micșorează în aplicație (cel mult 1600 px, JPEG), se păstrează privat în Supabase Storage
+  const BUCKET = "activitati-poze";
+  let poze = [];
+  try { const pr = await db.rpc("activitate_edu_poze_lista", { p_cod: a.cod }); if (!pr.error && Array.isArray(pr.data)) poze = pr.data; } catch (_) { /* fără fotografii */ }
+  const adrese = new Map();
+  const incarcaAdrese = async () => {
+    const lipsa = poze.map((x) => x.cale).filter((c) => !adrese.has(c));
+    if (!lipsa.length) return;
+    try { const rs = await db.storage.from(BUCKET).createSignedUrls(lipsa, 3600); if (rs.data) rs.data.forEach((x) => { if (x.signedUrl) adrese.set(x.path, x.signedUrl); }); } catch (_) { /* se arată fără imagine */ }
+  };
+  const comprima = async (f) => {
+    let bmp;
+    try { bmp = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (_) { bmp = await createImageBitmap(f); }
+    const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * sc)), hh = Math.max(1, Math.round(bmp.height * sc));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = hh;
+    cv.getContext("2d").drawImage(bmp, 0, 0, w, hh);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise((rez) => cv.toBlob(rez, "image/jpeg", 0.82));
+    if (!blob) throw new Error("jpeg");
+    return { blob, w, h: hh };
+  };
+  const pozeZona = h("div");
+  const fisierePoze = h("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+  const stare = h("p", { class: "mic", "aria-live": "polite" });
+  const adaugaPoze = async (fisiere) => {
+    const lista = Array.from(fisiere || []).filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name));
+    if (!lista.length) { arataMesaj(msg, "Alege una sau mai multe fotografii."); return; }
+    arataMesaj(msg, ""); let ok = 0, esec = 0;
+    for (let i = 0; i < lista.length; i++) {
+      stare.textContent = "Se încarcă fotografia " + (i + 1) + " din " + lista.length + "…";
+      let cale = null;
+      try {
+        const c = await comprima(lista[i]);
+        cale = a.cod + "/" + crypto.randomUUID() + ".jpg";
+        const up = await db.storage.from(BUCKET).upload(cale, c.blob, { contentType: "image/jpeg", upsert: false });
+        if (up.error) throw up.error;
+        const rr = await db.rpc("activitate_edu_poza_adauga", { p_cod: a.cod, p_cale: cale, p_latime: c.w, p_inaltime: c.h });
+        if (rr.error) { await db.storage.from(BUCKET).remove([cale]); arataMesaj(msg, mesajServer(rr.error, "Fotografia nu a putut fi adăugată.")); esec++; break; }
+        poze.push({ id: rr.data, cale, legenda: "", latime: c.w, inaltime: c.h }); ok++;
+      } catch (_) { esec++; }
+    }
+    stare.textContent = "";
+    await incarcaAdrese(); desenPoze();
+    if (esec && !ok) arataMesaj(msg, "Fotografiile nu au putut fi încărcate. Verifică conexiunea și încearcă din nou.");
+    else if (esec) arataMesaj(msg, ok + " fotografii adăugate; " + esec + " nu au putut fi încărcate.");
+    else arataMesaj(msg, ok === 1 ? "Fotografia a fost adăugată." : ok + " fotografii au fost adăugate.", "ok");
+  };
+  const marestePoza = (x) => fereastra(x.legenda || "Fotografie", h("div", null,
+    h("img", { class: "ae-poza-mare", src: adrese.get(x.cale) || "", alt: x.legenda || "Fotografie din raport" })));
+  const desenPoze = () => {
+    umple(pozeZona,
+      poze.length ? h("div", { class: "ae-poze" }, poze.map((x) => h("figure", { class: "ae-poza" },
+        h("img", { src: adrese.get(x.cale) || "", alt: x.legenda || "Fotografie din raport", loading: "lazy", onclick: () => marestePoza(x) }),
+        edit ? h("input", { type: "text", maxlength: "200", value: x.legenda || "", placeholder: "Legendă (opțional)", autocomplete: "off", "aria-label": "Legenda fotografiei",
+          onchange: async (ev) => {
+            const v = ev.target.value.trim();
+            const rr = await db.rpc("activitate_edu_poza_legenda", { p_cod: a.cod, p_id: x.id, p_legenda: v });
+            if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Legenda nu a putut fi salvată.")); ev.target.value = x.legenda || ""; return; }
+            x.legenda = v;
+          } }) : (x.legenda ? h("figcaption", { class: "mic", text: x.legenda }) : null),
+        edit ? h("button", { class: "btn neutru mic", type: "button", text: "Șterge", onclick: async () => {
+          if (!(await confirma("Ștergi fotografia?", "Fotografia se șterge din raport și din stocare.", "Șterge", true))) return;
+          const rr = await db.rpc("activitate_edu_poza_sterge", { p_cod: a.cod, p_id: x.id });
+          if (rr.error) { arataMesaj(msg, mesajServer(rr.error, "Fotografia nu a putut fi ștearsă.")); return; }
+          try { await db.storage.from(BUCKET).remove([rr.data]); } catch (_) { /* rămâne un fișier orfan, fără efect */ }
+          poze.splice(poze.findIndex((y) => y.id === x.id), 1); desenPoze();
+        } }) : null))) : h("p", { class: "mic", text: "Nu ai adăugat încă nicio fotografie." }),
+      edit ? h("div", { class: "rand-btn" },
+        h("button", { class: "btn", type: "button", text: "Adaugă fotografii", onclick: () => fisierePoze.click() }), fisierePoze) : null,
+      stare);
+  };
+  fisierePoze.addEventListener("change", () => { const f = Array.from(fisierePoze.files || []); fisierePoze.value = ""; adaugaPoze(f); });
+  await incarcaAdrese(); desenPoze();
+
   // rezultate
   const podium = (k) => {
     const l = (d.rezultate || []).filter((c) => c.categorie === k);
@@ -270,6 +345,8 @@ async function raport(a, corp) {
       cheltuieli.length ? tab(["Cheltuială", "Suma"], cheltuieli.map((c) => h("tr", null, h("td", { text: c.descriere }), h("td", { text: leiRo(c.suma) })))) : h("p", { text: "Nicio cheltuială înregistrată." }),
       h("h2", { text: "4. Observații" }),
       h("h3", { text: "Ce a mers bine" }), para(bune.value), h("h3", { text: "Ce poate fi îmbunătățit" }), para(imbun.value), h("h3", { text: "Alte observații" }), para(altele.value),
+      poze.length ? h("div", { class: "ae-rp-poze" }, h("h2", { text: "5. Fotografii" }),
+        h("div", { class: "ae-rp-grila" }, poze.map((x) => h("figure", null, h("img", { src: adrese.get(x.cale) || "", alt: "" }), x.legenda ? h("figcaption", { text: x.legenda }) : null)))) : null,
       h("div", { class: "ae-rp-semn" }, h("span", { text: "Responsabil: ______________________" }), h("span", { text: "Director: ______________________" })),
       h("p", { class: "ae-rp-data", text: "Întocmit la " + dataZi(new Date().toISOString()) + (final ? ". Raport finalizat la " + dataZi(d.finalizat_la) + "." : ". Raport în lucru (nefinalizat).") }));
     document.body.append(bloc); document.body.classList.add("ae-printare");
@@ -277,13 +354,13 @@ async function raport(a, corp) {
     const curata = () => { if (curat) return; curat = true; bloc.remove(); document.body.classList.remove("ae-printare"); window.removeEventListener("afterprint", curata); };
     window.addEventListener("afterprint", curata);
     setTimeout(curata, 120000);
-    window.print();
+    Promise.race([Promise.all(Array.from(bloc.querySelectorAll("img")).map((im) => (im.decode ? im.decode().catch(() => null) : null))), new Promise((r) => setTimeout(r, 8000))]).then(() => window.print());
   };
 
   umple(corp,
     h("div", { class: "card ae-s ae-c5" }, msg,
       h("div", { class: "ae-rand ae-rand0" }, h("h2", { text: "Raportul activității" }), h("span", { class: "ae-badge " + (final ? "ae-b-ok" : ""), text: final ? "Finalizat la " + dataZi(d.finalizat_la) : "Ciornă" })),
-      h("p", { class: "mic", text: final ? "Raportul este finalizat și nu se mai poate modifica. Administratorul îl poate redeschide." : "Completează cele patru părți, apoi salvează. Administratorul finalizează raportul după închiderea notării." }),
+      h("p", { class: "mic", text: final ? "Raportul este finalizat și nu se mai poate modifica. Administratorul îl poate redeschide." : "Completează cele cinci părți, apoi salvează. Administratorul finalizează raportul după închiderea notării." }),
       h("div", { class: "rand-btn" },
         h("button", { class: "btn neutru", type: "button", text: "Tipărește", onclick: tipareste }),
         d.poate_finaliza ? (final ? h("button", { class: "btn neutru", type: "button", text: "Redeschide raportul", onclick: () => finalizeaza(false) })
@@ -303,12 +380,14 @@ async function raport(a, corp) {
     h("div", { class: "card ae-s ae-c6" }, h("h2", { text: "4. Observații" }),
       camp("Ce a mers bine", bune), camp("Ce poate fi îmbunătățit", imbun), camp("Alte observații", altele),
       edit ? h("div", { class: "rand-btn" }, salv) : null,
-      edit ? h("p", { class: "mic", text: "„Salvează raportul” salvează datele generale și observațiile. Cheltuielile se salvează singure, la fiecare adăugare." }) : null));
+      edit ? h("p", { class: "mic", text: "„Salvează raportul” salvează datele generale și observațiile. Cheltuielile și fotografiile se salvează singure, la fiecare adăugare." }) : null),
+    h("div", { class: "card ae-s ae-c7" }, h("h2", { text: "5. Fotografii" }),
+      h("p", { class: "mic", text: "Fotografiile se micșorează automat (cel mult 1600 px) ca pagina să meargă repede. Le văd doar administratorii și consilierul educativ." }), pozeZona));
 }
 
 let mesajDupa = ""; // mesaj de arătat după reîncărcarea paginii Juriu
 const dataOraRo = (t) => (t ? new Date(t).toLocaleString("ro-RO", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Bucharest" }) : "");
-const MESAJE = /^(Raportul|Cheltuiala|Suma|Descrierea|Numărul|Rezultatul|Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
+const MESAJE = /^(Raportul|Fotografia|Legenda|Calea|Cheltuiala|Suma|Descrierea|Numărul|Rezultatul|Intrarea|Reperul|Mai|Ai|Cererea|Momentul|Proba|Persoana|Nu ai|Nu faci|Nu există|Nu este|Notarea|Doar|Scrie|Alege|Activitatea|Clasamentul|Nota|Concurentul)/;
 const mesajServer = (e, implicit) => (e && MESAJE.test(e.message || "") ? e.message : implicit);
 
 // Notarea mea: probele sunt cartonașe, deschise pe rând. La fiecare probă, juratul dă fiecărui concurent o notă de la 1 la 5 (se salvează la apăsare).
@@ -912,15 +991,16 @@ const GHID_CONSILIER = [
       "Clasamentul și borderoul complet apar la butonul „Rezultat”, după ce administratorul închide notarea.",
       "Nu vezi și nu poți rezolva cererile de redeschidere. Acestea ajung la administrator."] }]],
   ["ae-c4", "Raportul activității", [
-    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are patru părți." },
+    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are cinci părți." },
     { ol: [
       "Date generale: data, locul, clasele și responsabilul se iau singure din Fișă, iar numărul concurenților și numele juraților din fila Juriu. Tu completezi numărul de elevi prezenți ca public și profesorii implicați.",
       "Rezultate finale: podiumul Miss și Mister apare singur, cu punctele, după închiderea notării.",
       "Buget: bugetul planificat vine din Fișă. Adaugi fiecare cheltuială reală (ce s-a cumpărat și suma). Platforma face totalul și arată dacă ai depășit sau ai economisit față de plan.",
       "Observații: scrii ce a mers bine, ce poate fi îmbunătățit și alte observații.",
-      "Apeși „Salvează raportul”. Cheltuielile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
+      "Fotografii: apeși „Adaugă fotografii” și alegi pozele (poți alege mai multe odată). Platforma le micșorează singură, iar tu poți scrie o legendă sub fiecare sau o poți șterge. Apăsând pe o fotografie o vezi mare.",
+      "Apeși „Salvează raportul”. Cheltuielile și fotografiile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
     { ul: [
-      "„Tipărește” scoate raportul pe o foaie A4, alb-negru, cu locuri de semnătură pentru responsabil și director.",
+      "„Tipărește” scoate raportul pe foi A4, alb-negru (fotografiile pe o pagină separată), cu locuri de semnătură pentru responsabil și director.",
       "Doar administratorul poate finaliza raportul (după închiderea notării) și îl poate redeschide. După finalizare nimeni nu mai modifică nimic.",
       "Raportul îl văd administratorul și consilierul educativ, nu și juriul."] }]],
   ["ae-c6", "Ce nu poți face", [
@@ -976,15 +1056,16 @@ const GHID_ADMIN = [
       "În Istoric apar și notele modificate sau șterse de tine în tabelul de note, și notele pierdute când ștergi o probă sau un concurent. Acestea se pot doar vedea, nu restaura.",
       "Fiecare intrare se poate șterge definitiv cu „Șterge definitiv”, după confirmare: se pierd doar notele, probele închise și reperele salvate în ea, nu cele curente. Istoricul îl vezi doar tu, ca administrator."] }]],
   ["ae-c4", "Raportul activității", [
-    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are patru părți." },
+    { p: "În fila „Raport” întocmești raportul activității, după ce ea s-a încheiat. Raportul are cinci părți." },
     { ol: [
       "Date generale: data, locul, clasele și responsabilul se iau singure din Fișă, iar numărul concurenților și numele juraților din fila Juriu. Tu completezi numărul de elevi prezenți ca public și profesorii implicați.",
       "Rezultate finale: podiumul Miss și Mister apare singur, cu punctele, după închiderea notării.",
       "Buget: bugetul planificat vine din Fișă. Adaugi fiecare cheltuială reală (ce s-a cumpărat și suma). Platforma face totalul și arată dacă ai depășit sau ai economisit față de plan.",
       "Observații: scrii ce a mers bine, ce poate fi îmbunătățit și alte observații.",
-      "Apeși „Salvează raportul”. Cheltuielile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
+      "Fotografii: apeși „Adaugă fotografii” și alegi pozele (poți alege mai multe odată). Platforma le micșorează singură, iar tu poți scrie o legendă sub fiecare sau o poți șterge. Apăsând pe o fotografie o vezi mare.",
+      "Apeși „Salvează raportul”. Cheltuielile și fotografiile se salvează singure, la fiecare adăugare, modificare sau ștergere."] },
     { ul: [
-      "„Tipărește” scoate raportul pe o foaie A4, alb-negru, cu locuri de semnătură pentru responsabil și director.",
+      "„Tipărește” scoate raportul pe foi A4, alb-negru (fotografiile pe o pagină separată), cu locuri de semnătură pentru responsabil și director.",
       "Doar administratorul poate finaliza raportul (după închiderea notării) și îl poate redeschide. După finalizare nimeni nu mai modifică nimic.",
       "Raportul îl văd administratorul și consilierul educativ, nu și juriul."] }]],
   ["ae-c2", "Închiderea notării", [
