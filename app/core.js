@@ -1,5 +1,5 @@
 // Nucleul aplicației: conexiunea la baza de date, ajutoare mici, rolurile și modulele.
-import { fetchCuReinnoire } from "./sesiune.js?v=20261221e";
+import { fetchCuReinnoire } from "./sesiune.js?v=20261222a";
 // hook.sesiuneExpirata e pus de main.js (arată ecranul de autentificare cu mesaj)
 export const hook = { sesiuneExpirata: null };
 export const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY, {
@@ -61,6 +61,7 @@ export const MODULE = {
   orarmeu: { titlu: "Orarul meu", desc: "Orele și serviciul tău pe școală", k: "#0e9aa0", ico: "orar" },
   calendar: { titlu: "Calendarul meu", desc: "Mementouri și taskuri", k: "#ea6a0a", ico: "calendar" },
   anunturi: { titlu: "Anunțuri", desc: "Informări de la școală", k: "#ea6a0a", ico: "anunturi" },
+  concediu: { titlu: "Concediu de odihnă", desc: "Programează zilele de concediu din vacanțe", k: "#0e9aa0", ico: "calendar" },
   naveta: { titlu: "Naveta", desc: "Cererea lunară de decontare a navetei", k: "#0e9aa0", ico: "cerere" },
   cereri: { titlu: "Cereri de învoire", desc: "Cere o învoire și vezi răspunsul", k: "#0e9aa0", ico: "cerere" },
   documente: { titlu: "Documentele mele", desc: "Adeverințe și documente repartizate ție", k: "#ea6a0a", ico: "dosar" },
@@ -81,7 +82,7 @@ export const MODULE = {
   wifi: { titlu: "Parola mea de Wi‑Fi", desc: "Parola ta pentru Wi‑Fi-ul școlii", k: "#3d4446", ico: "wifi" },
   administrare: { titlu: "Administrare", desc: "Anii școlari, angajații și normele", k: "#3d4446", ico: "setari" }
 };
-export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "naveta", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
+export const ORDINE = ["azi", "utilizatori", "orarmeu", "calendar", "anunturi", "cereri", "concediu", "naveta", "documente", "dirigentie", "evaluare", "evnat", "bacalaureat", "statprimite", "pontaj", "scoalaaltfel", "saptamanaverde", "alteactivitati", "serviciu", "structura", "orar", "ecrane", "registru", "wifi", "administrare"];
 
 export function moduleleMele(roluri) {
   const set = new Set();
@@ -92,6 +93,8 @@ export function moduleleMele(roluri) {
   if ((gest ? stare.examen : stare.examenProf) && !roluri.every((r) => ["parinte", "elev"].includes(r))) { set.add("evnat"); set.add("bacalaureat"); }
   if (stare.dirigentie && !roluri.every((r) => ["parinte", "elev"].includes(r))) set.add("dirigentie"); // dirigintele sau învățătorul unei clase
   if (stare.jurat) set.add("alteactivitati"); // membru al unui juriu (ex.: Balul bobocilor)
+  set.delete("concediu"); // doar cine e legat de un angajat sau conduce școala (director, secretariat, administrator)
+  if (roluri.some((r) => ["administrator", "director", "director_adjunct", "secretariat"].includes(r)) || (stare.angajat && !roluri.every((r) => ["parinte", "elev"].includes(r)))) set.add("concediu");
   set.delete("naveta"); // apare doar celor marcați de administrator ca navetiști (administratorul o vede mereu)
   if (roluri.includes("administrator") || (stare.navetist && !roluri.every((r) => ["parinte", "elev"].includes(r)))) set.add("naveta");
   set.delete("statprimite"); // apare doar celor cărora li s-au trimis statistici (și administratorul primește toate modulele din listă)
