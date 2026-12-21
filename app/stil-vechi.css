@@ -2009,3 +2009,7 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
   .vz #pontaj .inreg-bara #inreg-nr { flex:1 1 110px; min-width:0; width:auto; }
   .vz #pontaj .inreg-bara #inreg-data { flex:1 1 150px; min-width:0; }
 }
+
+/* Pontaj: butoanele „Plata cu ora” și „Concediu de odihnă” mici, în dreapta, de aceeași culoare */
+.vz #pontaj #bar-pontaj { display:flex; justify-content:flex-end; gap:6px; margin:0 0 8px; }
+.vz #pontaj #bar-pontaj button { width:auto; min-height:32px; margin:0; padding:4px 12px; font-size:.82rem; font-weight:700; background:var(--accent); color:var(--on-accent); border:1.5px solid var(--accent); }
