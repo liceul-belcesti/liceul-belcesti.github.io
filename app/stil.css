@@ -1294,3 +1294,32 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .ae-poza img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:8px; cursor:zoom-in; background:var(--line); }
 .ae-poza input { width:100%; }
 .ae-poza-mare { max-width:100%; max-height:75vh; display:block; margin:0 auto; border-radius:8px; }
+
+/* Naveta: cererea și referatul la tipar (alb-negru, A4) */
+#tipar-naveta { display:none; }
+@media print {
+  body.tipar-naveta > :not(#tipar-naveta) { display:none !important; }
+  body.tipar-naveta { background:#fff !important; }
+  body.tipar-naveta #tipar-naveta { display:block; color:#000; font-family:"Times New Roman", Times, serif; font-size:12pt; line-height:1.45; }
+  #tipar-naveta .tn-pagina { break-after:page; page-break-after:always; }
+  #tipar-naveta .tn-pagina:last-child { break-after:auto; page-break-after:auto; }
+  #tipar-naveta .tn-nr { font-size:11pt; margin:0 0 4mm; }
+  #tipar-naveta .tn-dreapta { text-align:right; }
+  #tipar-naveta .tn-catre { margin:6mm 0 0; font-weight:700; }
+  #tipar-naveta .tn-salut { margin:8mm 0 0; }
+  #tipar-naveta .tn-text { margin:4mm 0 0; text-align:justify; text-indent:10mm; }
+  #tipar-naveta h1 { text-align:center; font-size:16pt; margin:8mm 0 0; }
+  #tipar-naveta h2 { font-size:13pt; margin:4mm 0; }
+  #tipar-naveta .tn-caseta { margin:1.5mm 0 0 10mm; }
+  #tipar-naveta .tn-chenar { display:inline-block; width:4mm; height:4mm; border:.6pt solid #000; text-align:center; line-height:4mm; font-size:10pt; vertical-align:middle; }
+  #tipar-naveta .tn-lista { margin:2mm 0 0; padding-left:14mm; font-size:11pt; }
+  #tipar-naveta .tn-semn { display:flex; justify-content:space-between; margin-top:12mm; }
+  #tipar-naveta .tn-gdpr { margin-top:10mm; font-size:9pt; text-align:justify; }
+  #tipar-naveta .tn-tabel { width:100%; border-collapse:collapse; margin:3mm 0 0; font-size:11pt; }
+  #tipar-naveta .tn-tabel th, #tipar-naveta .tn-tabel td { border:.6pt solid #000; padding:1.8mm 2mm; height:7mm; }
+  #tipar-naveta .tn-tabel th { background:#eee !important; font-weight:700; }
+  #tipar-naveta .tn-dr { text-align:right; }
+  #tipar-naveta .tn-total { text-align:right; margin:3mm 0 0; font-size:13pt; }
+  #tipar-naveta .tn-poze { display:flex; flex-direction:column; gap:6mm; align-items:center; }
+  #tipar-naveta .tn-poza { max-width:100%; max-height:115mm; object-fit:contain; border:.6pt solid #000; }
+}

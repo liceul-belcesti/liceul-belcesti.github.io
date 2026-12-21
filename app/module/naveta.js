@@ -1,8 +1,9 @@
 // Naveta: pagina navetiștilor, cu trei butoane: Datele tale, Cerere CA navetă, Referat navetă.
 // Apare doar celor marcați navetiști de administrator (administratorul o vede mereu).
-import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261221a";
-import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261221a";
-import { umpleDate } from "./datelemele.js?v=20261221a";
+import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261221b";
+import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261221b";
+import { umpleDate } from "./datelemele.js?v=20261221b";
+import { tipareste } from "./naveta-tipar.js?v=20261221b";
 
 const FILE = [
   { cod: "date", titlu: "Datele tale" },
@@ -60,7 +61,8 @@ async function fataCerere(corp) {
       mesaj(poateTipari ? "Cererea pentru această lună se poate tipări." : "Cererea pentru această lună se poate tipări începând cu " + fmtData(urmatoarea) + ".", poateTipari ? "ok" : ""));
   };
   const sumaZona = h("div");
-  corp.append(sumaZona);
+  corp.append(sumaZona, h("div", { class: "card" }, butonTipar(sel, "cerere", "Tipărește cererea"),
+    h("p", { class: "mic", text: "La prima tipărire primește număr din Registrul contabilitate (același număr și pe referat). Se tipărește după ce ai trecut bonurile în „Referat navetă”." })));
   const arataSuma = async () => {
     const { data } = await db.rpc("naveta_cerere_mea", { p_luna: sel.value });
     const r = data && data[0];
@@ -71,6 +73,18 @@ async function fataCerere(corp) {
   sel.addEventListener("change", () => { arata(); arataSuma(); });
   await arata();
   await arataSuma();
+}
+
+// Butonul de tipărire; numărul din Registrul contabilitate se ia la prima tipărire, iar baza de date refuză tipărirea înainte de 1 a lunii următoare
+function butonTipar(sel, tip, text) {
+  const m = mesaj("", "");
+  const b = h("button", { class: "btn", type: "button", text, onclick: async () => {
+    arataMesaj(m, ""); b.disabled = true;
+    const e = await tipareste(sel.value, tip);
+    b.disabled = false;
+    if (e) arataMesaj(m, e);
+  } });
+  return h("div", { style: "margin:10px 0" }, h("div", { class: "rand-btn" }, b), m);
 }
 
 const lei = (n) => (Math.round(n * 100) / 100).toFixed(2).replace(".", ",") + " lei";
@@ -133,7 +147,9 @@ async function fataReferat(corp) {
   const zileZona = h("p", { class: "mic" });
   const bonuriZona = h("div");
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Referat către director" })),
-    camp("Luna pentru care soliciți decontarea", sel), zileZona), bonuriZona);
+    camp("Luna pentru care soliciți decontarea", sel), zileZona), bonuriZona,
+    h("div", { class: "card" }, butonTipar(sel, "referat", "Tipărește referatul cu anexele"),
+      h("p", { class: "mic", text: "Se tipărește din prima zi a lunii următoare. Anexele (act de identitate, certificat de înmatriculare, contract de comodat) se adaugă automat din „Datele tale”." })));
   const arata = async () => {
     zileZona.textContent = "";
     const { data } = await db.rpc("naveta_zile_luna", { p_luna: sel.value });
