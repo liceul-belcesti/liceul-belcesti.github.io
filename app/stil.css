@@ -1400,3 +1400,12 @@ details.co-vac>summary .co-antet{padding:0;background:transparent;width:100%}
 .co-tabel tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--muted) 6%,var(--card))}
 .co-ramase{color:#ef6c00;text-decoration:none;font-size:1.05rem}
 .co-nesalvat{background:#fff0d1;border:2px solid #ef6c00}
+
+/* zilele fiecărei luni sub antetul lunii */
+.co-bloc-luna{border:1.5px solid color-mix(in srgb,var(--vc) 40%,var(--line));border-radius:14px;overflow:hidden;background:var(--card)}
+.co-bloc-luna>.co-luna{border:0;border-radius:0;border-bottom:1.5px solid color-mix(in srgb,var(--vc) 40%,var(--line));background:color-mix(in srgb,var(--vc) 12%,var(--card))}
+.co-bloc-luna>.co-grila{margin:12px 12px 14px}
+.co-luni{gap:14px}
+.co-vac>.co-luni{margin-left:14px;margin-right:14px;margin-bottom:14px}
+.co-gol{background:none;min-height:0}
+.co-gol.nel{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--muted) 22%,transparent) 5px 7px);min-height:44px}

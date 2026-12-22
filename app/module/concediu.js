@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222l";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222l";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222m";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222m";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -67,28 +67,34 @@ function vacanteUI(o) {
       else { const lim = o.limita(); if (lim != null && alese.size >= lim) { o.aviz("Ai atins numărul de zile la care are dreptul."); return false; } alese.add(z); }
       o.aviz(""); pune(z); actVac(); o.schimbat(); return true;
     };
-    const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
-    const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
-    for (let t = t0; t <= dz(v.pana_la); t += 7 * 864e5) {
-      const zile = [0, 1, 2, 3, 4].map((i) => izi(t + i * 864e5));
-      const inVac = zile.filter((z) => z >= v.de_la && z <= v.pana_la);
-      if (!inVac.length) continue;
-      const f = inVac[0], l = inVac[inVac.length - 1];
-      grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + (lunaS(f) !== lunaS(l) ? " " + lunaS(f) : "") + " – " + Number(l.slice(8, 10)) + " " + lunaS(l) }));
-      zile.forEach((z) => {
-        if (z < v.de_la || z > v.pana_la || !pos.has(z)) { grila.append(h("span", { class: "co-gol", text: z < v.de_la || z > v.pana_la ? "" : "·", title: z < v.de_la || z > v.pana_la ? "" : "Zi liberă sau în afara anului școlar" })); return; }
-        const blocata = blocheaza(z);
-        const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
-        butoaneZi.set(z, b); pune(z);
-        b.addEventListener("click", () => alegeZi(z));
-        grila.append(b);
-      });
-    }
     const luniAct = [];
     const aleg = (lista) => { for (const z of lista) { if (!alese.has(z) && !alegeZi(z)) break; } };
     const sterg = (lista) => { lista.forEach((z) => { alese.delete(z); pune(z); }); actVac(); o.schimbat(); };
     const luniVac = [...new Set(zileVac.map((z) => z.slice(0, 7)))];
-    const randuriLuni = luniVac.map((lk) => {
+    // grila unei singure luni: săptămâni pe rânduri, doar zilele lunii respective
+    const grilaLuna = (lk) => {
+      const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
+      const inLuna = (z) => z.startsWith(lk) && z >= v.de_la && z <= v.pana_la;
+      const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
+      for (let t = t0; t <= dz(v.pana_la); t += 7 * 864e5) {
+        const zile = [0, 1, 2, 3, 4].map((i) => izi(t + i * 864e5));
+        const deLuna = zile.filter(inLuna);
+        if (!deLuna.length) continue;
+        const f = deLuna[0], l = deLuna[deLuna.length - 1];
+        grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + " – " + Number(l.slice(8, 10)) + " " + lunaS(f) }));
+        zile.forEach((z) => {
+          if (!inLuna(z)) { grila.append(h("span", { class: "co-gol" })); return; }
+          if (!pos.has(z)) { grila.append(h("span", { class: "co-gol nel", text: "·", title: "Zi liberă sau în afara anului școlar" })); return; }
+          const blocata = blocheaza(z);
+          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
+          butoaneZi.set(z, b); pune(z);
+          b.addEventListener("click", () => alegeZi(z));
+          grila.append(b);
+        });
+      }
+      return grila;
+    };
+    const blocuriLuni = luniVac.map((lk) => {
       const zl = zileVac.filter((z) => z.startsWith(lk));
       const lib = zl.filter((z) => !blocheaza(z));
       const numeLuna = cap1(LUNI[Number(lk.slice(5, 7)) - 1]) + " " + lk.slice(0, 4);
@@ -96,18 +102,21 @@ function vacanteUI(o) {
       const act = () => { cnt.textContent = zl.filter((z) => alese.has(z)).length + " din " + zl.length; };
       luniAct.push(act);
       const inch = inchise.has(lk);
-      return h("div", { class: "co-luna" },
-        h("b", { text: numeLuna }), cnt,
-        inch ? h("span", { class: "mic", text: "închisă în Pontaj" }) : h("span", { class: "co-actiuni" },
-          h("button", { type: "button", class: "co-mic", text: "Alege toată luna", disabled: !lib.length, onclick: () => aleg(lib) }),
-          h("button", { type: "button", class: "co-mic", text: "Șterge luna", disabled: !lib.length, onclick: () => sterg(lib) })));
+      return h("div", { class: "co-bloc-luna" },
+        h("div", { class: "co-luna" },
+          h("b", { text: numeLuna }), cnt,
+          inch ? h("span", { class: "mic", text: "închisă în Pontaj" }) : h("span", { class: "co-actiuni" },
+            h("button", { type: "button", class: "co-mic", text: "Alege toată luna", disabled: !lib.length, onclick: () => aleg(lib) }),
+            h("button", { type: "button", class: "co-mic", text: "Șterge luna", disabled: !lib.length, onclick: () => sterg(lib) }))),
+        grilaLuna(lk));
     });
     actVac();
     const [culoare, pict] = stilVac(v);
     const antet = h("div", { class: "co-antet" }, h("div", { class: "co-titlu" }, h("span", { class: "co-pict", text: pict }), h("b", { text: etichetaVac(v) }), h("span", { class: "co-interval", text: fmtData(v.de_la) + " – " + fmtData(v.pana_la) }), toataInchisa ? h("span", { class: "co-inchis", text: "închisă în Pontaj" }) : null), contorVac);
+    const butoaneVac = luniVac.length > 1 ? [h("div", { class: "co-actiuni" }, h("button", { type: "button", class: "co-mic", text: "Alege toată vacanța", disabled: !libere.length, onclick: () => aleg(libere) }), h("button", { type: "button", class: "co-mic", text: "Șterge toată vacanța", disabled: !libere.length, onclick: () => sterg(libere) }))] : [];
     return toataInchisa
-      ? h("details", { class: "co-vac", style: "--vc:" + culoare }, h("summary", null, antet), h("div", { class: "co-luni" }, ...randuriLuni), grila)
-      : h("div", { class: "co-vac", style: "--vc:" + culoare }, antet, ...(luniVac.length > 1 ? [h("div", { class: "co-actiuni" }, h("button", { type: "button", class: "co-mic", text: "Alege toată vacanța", disabled: !libere.length, onclick: () => aleg(libere) }), h("button", { type: "button", class: "co-mic", text: "Șterge toată vacanța", disabled: !libere.length, onclick: () => sterg(libere) }))] : []), h("div", { class: "co-luni" }, ...randuriLuni), grila);
+      ? h("details", { class: "co-vac", style: "--vc:" + culoare }, h("summary", null, antet), h("div", { class: "co-luni" }, ...blocuriLuni))
+      : h("div", { class: "co-vac", style: "--vc:" + culoare }, antet, ...butoaneVac, h("div", { class: "co-luni" }, ...blocuriLuni));
   });
 }
 
