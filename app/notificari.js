@@ -1,8 +1,8 @@
 // Centrul de notificări (clopoțelul): tot ce e nou în platformă, într-o singură listă, cu file „Nevăzute” și „Văzute”.
-import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261222h";
-import { fereastra, inchideFereastra } from "./ui.js?v=20261222h";
+import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261222i";
+import { fereastra, inchideFereastra } from "./ui.js?v=20261222i";
 
-const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", statprimite: "Statistici primite", utilizatori: "Utilizatori", alteactivitati: "Alte activități" };
+const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", statprimite: "Statistici primite", utilizatori: "Utilizatori", alteactivitati: "Alte activități", concediu: "Concediu de odihnă" };
 // Notificările de examen duc direct în fila unde se rezolvă.
 const FILA_EXAMEN = { cerere_redeschidere: "corectare", fara_consens: "corectare", mesaj_conducere: "lucrari", media_acceptata: "lucrari", lucrare_inchisa: "lucrari", alocare_noua: "lucrari", alocare_mutata: "lucrari", cerere_barem: "barem", nr_neidentificat: "sala", redeschis_admin: "lucrari", redeschis_nota: "lucrari", cerere_respinsa: "lucrari", barem_aprobat: "barem", barem_respins: "barem" };
 const dataOra = (t) => {
@@ -17,18 +17,20 @@ async function strangeElemente() {
   const m = moduleleMele(rolurileVazute()), azi = new Date().toISOString().slice(0, 10);
   const decide = poate("administrator", "director", "director_adjunct") && m.includes("cereri");
   const gestUtil = poate("administrator", "director", "director_adjunct");
-  const [srv, an, ci, cd, cm, ut, asc] = await Promise.all([
+  const [srv, an, ci, cd, cm, ut, asc, cok] = await Promise.all([
     db.rpc("notificari_centru"),
     m.includes("anunturi") ? db.from("anunturi").select("id, titlu, important, creat_de, creat_la, expira_la").is("sters_la", null).order("creat_la", { ascending: false }).limit(40) : { data: [] },
     m.includes("anunturi") ? db.from("anunturi_citite").select("anunt_id, necitit") : { data: [] },
     decide ? db.rpc("cereri_de_decis_v2") : { data: [] },
     m.includes("cereri") ? db.rpc("cereri_pentru_mine") : { data: [] },
     gestUtil ? db.from("profiluri").select("id", { count: "exact", head: true }).eq("activ", false).eq("completat", true).is("sters_la", null) : { count: 0 },
-    m.includes("anunturi") ? db.rpc("notificari_ascunse_anunturi") : { data: [] }
+    m.includes("anunturi") ? db.rpc("notificari_ascunse_anunturi") : { data: [] },
+    m.includes("concediu") ? db.rpc("co_notificari_centru") : { data: [] }
   ]);
   const ascunse = new Set(Array.isArray(asc.data) ? asc.data : []);
   const el = [];
   (Array.isArray(srv.data) ? srv.data : []).forEach((x) => el.push({ sursa: x.sursa, id: x.id, mesaj: x.mesaj, creat_la: x.creat_la, vazut: !!x.vazut, actiune: !!x.actiune, modul: x.modul, proba_id: x.proba_id, tab: FILA_EXAMEN[x.tip] }));
+  (Array.isArray(cok.data) ? cok.data : []).forEach((x) => el.push({ sursa: x.sursa, id: x.id, mesaj: x.mesaj, creat_la: x.creat_la, vazut: !!x.vazut, modul: x.modul }));
   const citite = new Map((ci.data || []).map((x) => [x.anunt_id, x]));
   const anuntNou = [];
   (an.data || []).filter((x) => x.creat_de !== stare.id && (!x.expira_la || x.expira_la >= azi) && !ascunse.has(x.id)).forEach((x) => {
