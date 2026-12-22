@@ -1409,3 +1409,6 @@ details.co-vac>summary .co-antet{padding:0;background:transparent;width:100%}
 .co-vac>.co-luni{margin-left:14px;margin-right:14px;margin-bottom:14px}
 .co-gol{background:none;min-height:0}
 .co-gol.nel{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--muted) 22%,transparent) 5px 7px);min-height:44px}
+
+.co-zi.co-prog{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--vc) 18%,var(--card)) 0 5px,var(--card) 5px 8px);border-style:dashed;border-color:var(--vc)}
+.co-gol-tot{margin-left:auto}

@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222m";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222m";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222n";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222n";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -61,13 +61,15 @@ function vacanteUI(o) {
     const contorVac = h("span", { class: "co-contor-vac" });
     const butoaneZi = new Map();
     const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; luniAct.forEach((f) => f()); };
-    const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = (on ? "✓ " : "") + String(Number(z.slice(8, 10))); };
+    const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); const prog = !on && o.programata && o.programata(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.classList.toggle("co-prog", !!prog); b.textContent = (on ? "✓ " : prog ? "● " : "") + String(Number(z.slice(8, 10))); };
     const alegeZi = (z) => {
+      if (o.preia && !alese.has(z) && o.preia(z)) return true;
       if (alese.has(z)) alese.delete(z);
       else { const lim = o.limita(); if (lim != null && alese.size >= lim) { o.aviz("Ai atins numărul de zile la care are dreptul."); return false; } alese.add(z); }
       o.aviz(""); pune(z); actVac(); o.schimbat(); return true;
     };
     const luniAct = [];
+    if (o.golesc) o.golesc.push(() => { zileVac.filter((z) => !blocheaza(z)).forEach((z) => { alese.delete(z); pune(z); }); actVac(); });
     const aleg = (lista) => { for (const z of lista) { if (!alese.has(z) && !alegeZi(z)) break; } };
     const sterg = (lista) => { lista.forEach((z) => { alese.delete(z); pune(z); }); actVac(); o.schimbat(); };
     const luniVac = [...new Set(zileVac.map((z) => z.slice(0, 7)))];
@@ -86,7 +88,7 @@ function vacanteUI(o) {
           if (!inLuna(z)) { grila.append(h("span", { class: "co-gol" })); return; }
           if (!pos.has(z)) { grila.append(h("span", { class: "co-gol nel", text: "·", title: "Zi liberă sau în afara anului școlar" })); return; }
           const blocata = blocheaza(z);
-          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
+          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : o.programata && o.programata(z) ? "Zi deja programată. Apasă ca s-o scoți din cerere." : "" });
           butoaneZi.set(z, b); pune(z);
           b.addEventListener("click", () => alegeZi(z));
           grila.append(b);
@@ -120,6 +122,11 @@ function vacanteUI(o) {
   });
 }
 
+// Buton „Debifează toate zilele” (golește alegerea curentă, fără să salveze nimic)
+function butonDebifeaza(golesc, dupa) {
+  return h("button", { type: "button", class: "co-mic co-gol-tot", text: "Debifează toate zilele", onclick: () => { golesc.forEach((f) => f()); dupa(); } });
+}
+
 // ---- profesorul: își alege zilele ----
 async function fataMea(corp) {
   const { data: st, error } = await db.rpc("co_stare_mea");
@@ -149,8 +156,22 @@ async function fataMea(corp) {
     const rest = () => (st.drept == null ? 0 : st.drept - st.folosite + (editez ? (editez.zile || []).length : 0));
     const nr = h("p", { class: "co-contor" });
     const actNr = () => { const r = rest(); nr.replaceChildren(h("b", { text: String(alese.size) }), " zile alese" + (st.drept != null ? " · mai poți alege " : ""), st.drept != null ? h("b", { text: String(Math.max(0, r - alese.size)) }) : ""); };
-    const blocuri = vacanteUI({ posibile, vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : rest()),
-      blocate: (z) => ocupate.has(z) && (!editez || ocupate.get(z) !== editez.id), aviz: (t) => arataMesaj(m, t), schimbat: actNr });
+    const golesc = [];
+    const cerereZi = (z) => cereri.find((c) => (c.stare === "in_asteptare" || c.stare === "aprobata") && (c.zile || []).includes(z));
+    const blocuri = vacanteUI({ posibile, vacante: st.vacante, inchise, alese, golesc, limita: () => (st.drept == null ? 0 : rest()),
+      blocate: () => false,
+      programata: (z) => { const c = cerereZi(z); return !!c && (!editez || editez.id !== c.id); },
+      // click pe o zi deja programată: se deschide modificarea cererii ei, cu ziua scoasă
+      preia: (z) => {
+        const c = cerereZi(z);
+        if (!c || (editez && editez.id === c.id)) return false;
+        if (editez) { arataMesaj(m, "Modifici deja altă cerere. Salvează-o sau apasă „Renunță la modificare”, apoi alege din nou."); return true; }
+        if (alese.size) { arataMesaj(m, "Ai zile alese pentru o cerere nouă. Trimite cererea sau apasă „Debifează toate zilele”, apoi apasă pe ziua programată."); return true; }
+        editez = c; alese.clear(); (c.zile || []).forEach((x) => alese.add(x)); alese.delete(z);
+        deseneazaCalendar(); arataMesaj(m, "Modifici o cerere existentă: ziua a fost scoasă. Apasă „Salvează modificarea” ca să rămână.", "ok"); return true;
+      },
+      aviz: (t) => arataMesaj(m, t), schimbat: actNr });
+    const debif = butonDebifeaza(golesc, () => { arataMesaj(m, ""); actNr(); });
     const trimite = h("button", { class: "btn", type: "button", text: editez ? "Salvează modificarea" : "Trimite cererea" });
     trimite.addEventListener("click", async () => {
       arataMesaj(m, "");
@@ -164,8 +185,8 @@ async function fataMea(corp) {
     });
     const renunta = editez ? h("button", { class: "btn neutru", type: "button", text: "Renunță la modificare", onclick: () => { editez = null; alese.clear(); deseneazaCalendar(); } }) : null;
     umple(calendar, h("div", { class: "cap" }, h("h2", { text: editez ? "Modifici cererea" : "Cerere nouă de concediu" })),
-      h("p", { class: "mic", text: "Apasă pe zilele în care vrei concediu de odihnă. Sunt afișate doar vacanțele școlare; zilele libere și cele din luni închise nu se pot alege." }),
-      nr, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
+      h("p", { class: "mic", text: "Apasă pe zilele în care vrei concediu de odihnă. Zilele marcate cu ● sunt deja programate: apasă pe una ca s-o scoți din cerere. Sunt afișate doar vacanțele școlare; zilele libere și cele din luni închise nu se pot alege." }),
+      h("div", { class: "co-actiuni" }, nr, debif), m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
       h("div", { class: "rand-btn" }, trimite, renunta));
     actNr();
   };
@@ -315,7 +336,8 @@ async function fataPlanifica(corp, a) {
   });
   const drept = h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, h("label", { for: "co-drept-inline", text: "Zile cuvenite (se salvează singur):" }), inpDrept);
   inpDrept.id = "co-drept-inline";
-  const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false,
+  const golesc = [];
+  const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, golesc, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false,
     aviz: (t) => arataMesaj(m, st.drept == null && t ? "Mai întâi scrie numărul de zile cuvenite (mai sus) și apasă „Salvează”." : t), schimbat: () => { nesalvat = true; actStat(); } });
   const salveaza = h("button", { class: "btn", type: "button", text: "Salvează planificarea" });
   salveaza.addEventListener("click", async () => {
@@ -334,7 +356,7 @@ async function fataPlanifica(corp, a) {
     corp.replaceChildren(); await fataAdm(corp); } });
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Planifici concediul pentru " + st.nume })),
     h("p", { class: "mic", text: "Zilele alese de tine se aprobă pe loc și apar ca CO în Pontaj, în lunile încă deschise. Zilele din luni închise nu se pot schimba aici." }),
-    drept, stat, nota, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
+    drept, h("div", { class: "co-actiuni" }, stat, butonDebifeaza(golesc, () => { nesalvat = true; arataMesaj(m, ""); actStat(); })), nota, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
     h("div", { class: "rand-btn co-bara-salvare" }, salveaza, inch, inapoi)));
   actStat();
 }
