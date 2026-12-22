@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222j";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222j";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222k";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222k";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -234,12 +234,15 @@ async function fataAdm(corp, ramasPe) {
       const r = ramase(a);
       tdRam.replaceChildren(r == null ? "—" : h("b", { text: String(r), class: r > 0 ? "co-ramase" : "" }));
     };
+    // salvare automată; câmpul gol șterge numărul și rămâne gol
     inp.addEventListener("change", async () => {
-      const v = inp.value.trim() === "" ? null : Number(inp.value);
-      if (v == null || !Number.isInteger(v)) { mm.textContent = "Scrie un număr întreg."; return; }
+      const gol = inp.value.trim() === "";
+      const v = gol ? null : Number(inp.value);
+      if (!gol && (!Number.isInteger(v) || v < 0)) { mm.textContent = "Scrie un număr întreg."; inp.value = a.drept != null ? String(a.drept) : ""; return; }
+      mm.textContent = "Se salvează…";
       const x = await db.rpc("co_drept_seteaza", { p_angajat: a.angajat_id, p_zile: v });
       if (x.error) { mm.textContent = eroare(x.error, "Nu s-a salvat."); inp.value = a.drept != null ? String(a.drept) : ""; return; }
-      a.drept = v; mm.textContent = "Salvat"; actCelule(); filtreaza();
+      a.drept = v; mm.textContent = gol ? "Șters" : "Salvat"; actCelule(); filtreaza();
     });
     const planifica = h("button", { class: "co-mic", type: "button", text: "Planifică", onclick: () => fataPlanifica(corp, a) });
     const tr = h("tr", { "data-nume": a.nume.toLowerCase() }, h("td", null, h("b", { text: a.nume })), h("td", { class: "co-c" }, inp, h("div", null, mm)), tdPlan, tdRam, h("td", { class: "co-c" }, planifica));
@@ -287,15 +290,16 @@ async function fataPlanifica(corp, a) {
     stat.replaceChildren("Cuvenite: ", h("b", { text: String(st.drept) }), " · planificate: ", h("b", { text: String(alese.size) }), " · rămase neplanificate: ", h("b", { text: String(Math.max(0, st.drept - alese.size)) }));
   };
   const inpDrept = h("input", { type: "number", min: 0, max: 120, inputMode: "numeric", class: "co-nr", value: st.drept != null ? String(st.drept) : "", "aria-label": "Zile de concediu cuvenite" });
-  const salvDrept = h("button", { class: "co-mic", type: "button", text: "Salvează" });
-  salvDrept.addEventListener("click", async () => {
-    const v = inpDrept.value.trim() === "" ? null : Number(inpDrept.value);
-    if (v == null || !Number.isInteger(v) || v < 0) return arataMesaj(m, "Scrie un număr întreg de zile cuvenite.");
+  inpDrept.addEventListener("change", async () => {
+    const gol = inpDrept.value.trim() === "";
+    const v = gol ? null : Number(inpDrept.value);
+    const revine = () => { inpDrept.value = st.drept != null ? String(st.drept) : ""; };
+    if (!gol && (!Number.isInteger(v) || v < 0)) { revine(); return arataMesaj(m, "Scrie un număr întreg de zile cuvenite."); }
     const x = await db.rpc("co_drept_seteaza", { p_angajat: a.angajat_id, p_zile: v });
-    if (x.error) return arataMesaj(m, eroare(x.error, "Nu s-a salvat."));
-    st.drept = v; a.drept = v; arataMesaj(m, "Numărul de zile cuvenite a fost salvat.", "ok"); actStat();
+    if (x.error) { revine(); return arataMesaj(m, eroare(x.error, "Nu s-a salvat.")); }
+    st.drept = v; a.drept = v; arataMesaj(m, gol ? "Numărul de zile cuvenite a fost șters." : "Numărul de zile cuvenite a fost salvat.", "ok"); actStat();
   });
-  const drept = h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, h("label", { for: "co-drept-inline", text: "Zile cuvenite:" }), inpDrept, salvDrept);
+  const drept = h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, h("label", { for: "co-drept-inline", text: "Zile cuvenite (se salvează singur):" }), inpDrept);
   inpDrept.id = "co-drept-inline";
   const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false,
     aviz: (t) => arataMesaj(m, st.drept == null && t ? "Mai întâi scrie numărul de zile cuvenite (mai sus) și apasă „Salvează”." : t), schimbat: () => { nesalvat = true; actStat(); } });
