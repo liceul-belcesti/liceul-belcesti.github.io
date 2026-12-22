@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222g";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222g";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222h";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222h";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -25,7 +25,7 @@ export async function randeaza(zona) {
   const gest = poate("administrator", "director", "director_adjunct", "secretariat");
   const file = [];
   if (stare.angajat) file.push({ cod: "mea", titlu: "Cererea mea" });
-  if (gest) file.push({ cod: "adm", titlu: "Administrare" });
+  if (gest) { file.push({ cod: "adm", titlu: "Administrare" }); file.push({ cod: "luni", titlu: "Pe luni" }); }
   const corp = h("div");
   const butoane = h("div", { class: "rand-btn", role: "tablist", style: "margin-bottom:12px;flex-wrap:wrap" });
   umple(zona, capPagina("Concediu de odihnă", "Programarea zilelor de concediu, doar în vacanțele școlare", []), file.length > 1 ? butoane : null, corp);
@@ -33,7 +33,7 @@ export async function randeaza(zona) {
   const afiseaza = async (cod) => {
     [...butoane.children].forEach((b) => { const on = b.dataset.cod === cod; b.className = "btn" + (on ? "" : " neutru"); b.setAttribute("aria-selected", on ? "true" : "false"); });
     corp.replaceChildren();
-    if (cod === "mea") await fataMea(corp); else await fataAdm(corp);
+    if (cod === "mea") await fataMea(corp); else if (cod === "luni") await fataLuni(corp); else await fataAdm(corp);
   };
   file.forEach((f) => butoane.append(h("button", { type: "button", role: "tab", "data-cod": f.cod, text: f.titlu, onclick: () => afiseaza(f.cod) })));
   await afiseaza(file[0].cod);
@@ -315,4 +315,49 @@ async function fataPlanifica(corp, a) {
     drept, stat, nota, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
     h("div", { class: "rand-btn co-bara-salvare" }, salveaza, inapoi)));
   actStat();
+}
+
+// Situația pe luni: câte zile de CO are programate fiecare persoană în luna aleasă.
+async function fataLuni(corp) {
+  const azi = new Date();
+  const start = azi.getMonth() >= 8 ? azi.getFullYear() : azi.getFullYear() - 1;
+  const luni = [];
+  for (let i = 0; i < 12; i++) { const m = (8 + i) % 12; const y = start + (8 + i >= 12 ? 1 : 0); luni.push(y + "-" + String(m + 1).padStart(2, "0") + "-01"); }
+  const curenta = azi.getFullYear() + "-" + String(azi.getMonth() + 1).padStart(2, "0") + "-01";
+  const sel = h("select", { "aria-label": "Luna" }, ...luni.map((l) => h("option", { value: l, text: cap1(LUNI[Number(l.slice(5, 7)) - 1]) + " " + l.slice(0, 4), selected: l === curenta })));
+  const cauta = h("input", { type: "search", placeholder: "Caută după nume", autocomplete: "off" });
+  const zonaTabel = h("div");
+  const info = h("p", { class: "co-contor" });
+  let date = null;
+  const desen = () => {
+    if (!date) return;
+    const q = cauta.value.trim().toLowerCase();
+    const toti = date.persoane || [];
+    const lista = toti.filter((p) => (p.aprobate.length || p.in_asteptare.length || p.in_pontaj) && (!q || (p.nume || "").toLowerCase().includes(q)));
+    const sumAprob = toti.reduce((n, p) => n + p.aprobate.length, 0);
+    const nr = toti.filter((p) => p.aprobate.length).length;
+    info.replaceChildren(h("b", { text: String(nr) }), " persoane cu concediu programat în ", h("b", { text: cap1(LUNI[Number(date.luna.slice(5, 7)) - 1]) }), ", în total ", h("b", { text: String(sumAprob) }), " zile.", date.inchisa ? " Luna este închisă în Pontaj." : "");
+    if (!lista.length) { umple(zonaTabel, h("p", { class: "mic", text: "Nimeni nu are zile de concediu de odihnă în luna aceasta." })); return; }
+    const zi = (z) => String(Number(z.slice(8, 10)));
+    umple(zonaTabel, h("div", { style: "overflow-x:auto" }, h("table", { class: "co-tabel" },
+      h("thead", null, h("tr", null, ["Nume", "Zile programate", "Zilele", "În așteptare", "În Pontaj"].map((t) => h("th", { text: t })))),
+      h("tbody", null, ...lista.map((p) => h("tr", null,
+        h("td", { text: p.nume }),
+        h("td", { class: "co-c", text: String(p.aprobate.length) }),
+        h("td", { text: p.aprobate.map(zi).join(", ") }),
+        h("td", { class: "co-c", text: p.in_asteptare.length ? p.in_asteptare.length + " (" + p.in_asteptare.map(zi).join(", ") + ")" : "–" }),
+        h("td", { class: "co-c", text: String(p.in_pontaj), title: "Zile cu CO în foaia de Pontaj" + (p.in_pontaj !== p.aprobate.length ? " (diferă de cele programate: unele sunt trecute direct în Pontaj sau luna este închisă)" : "") })))))),
+      h("p", { class: "mic", text: "„În Pontaj” numără zilele cu CO din foaia de pontaj. Dacă diferă de „Zile programate”, unele zile au fost puse direct în Pontaj." }));
+  };
+  const incarca = async () => {
+    umple(zonaTabel, mesaj("Se încarcă…"));
+    const { data, error } = await db.rpc("co_pe_luna", { p_luna: sel.value });
+    if (error || !data) { umple(zonaTabel, mesaj(eroare(error, "Datele nu au putut fi încărcate."))); return; }
+    date = data; desen();
+  };
+  sel.addEventListener("change", incarca);
+  cauta.addEventListener("input", desen);
+  umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Concedii pe luni" })),
+    h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, sel, cauta), info, zonaTabel));
+  await incarca();
 }
