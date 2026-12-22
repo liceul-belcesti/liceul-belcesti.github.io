@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222c";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222c";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222d";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222d";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -39,6 +39,57 @@ export async function randeaza(zona) {
   await afiseaza(file[0].cod);
 }
 
+// Calendarul pe vacanțe (săptămâni pe rânduri). Folosit de profesor și de administrare.
+// o: { posibile, vacante, inchise:Set("YYYY-MM"), blocate:(z)=>bool, alese:Set, limita:()=>number|null, aviz:(text)=>void, schimbat:()=>void }
+function vacanteUI(o) {
+  const { posibile, inchise, alese } = o;
+  const pos = new Set(posibile);
+  const dz = (z) => { const [y, mm, d] = z.split("-").map(Number); return Date.UTC(y, mm - 1, d); };
+  const izi = (t) => new Date(t).toISOString().slice(0, 10);
+  const lunaS = (z) => LUNI[Number(z.slice(5, 7)) - 1].slice(0, 3).toLowerCase();
+  const etichetaVac = (v) => { const l = Number(v.de_la.slice(5, 7)); return l >= 10 && l <= 11 ? "Vacanța de toamnă" : l === 12 || l === 1 ? "Vacanța de iarnă" : l === 2 ? "Vacanța mobilă" : l === 4 || l === 5 ? "Vacanța de primăvară" : l >= 6 && l <= 9 ? "Vacanța de vară" : "Vacanță"; };
+  const vacante = (o.vacante || []).filter((v) => posibile.some((z) => z >= v.de_la && z <= v.pana_la));
+  const blocheaza = (z) => inchise.has(z.slice(0, 7)) || o.blocate(z);
+  return vacante.map((v) => {
+    const zileVac = posibile.filter((z) => z >= v.de_la && z <= v.pana_la);
+    const libere = zileVac.filter((z) => !blocheaza(z));
+    const toataInchisa = zileVac.every((z) => inchise.has(z.slice(0, 7)));
+    const contorVac = h("span", { class: "co-contor-vac" });
+    const butoaneZi = new Map();
+    const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; };
+    const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = (on ? "✓ " : "") + String(Number(z.slice(8, 10))); };
+    const alegeZi = (z) => {
+      if (alese.has(z)) alese.delete(z);
+      else { const lim = o.limita(); if (lim != null && alese.size >= lim) { o.aviz("Ai atins numărul de zile la care are dreptul."); return false; } alese.add(z); }
+      o.aviz(""); pune(z); actVac(); o.schimbat(); return true;
+    };
+    const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
+    const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
+    for (let t = t0; t <= dz(v.pana_la); t += 7 * 864e5) {
+      const zile = [0, 1, 2, 3, 4].map((i) => izi(t + i * 864e5));
+      const inVac = zile.filter((z) => z >= v.de_la && z <= v.pana_la);
+      if (!inVac.length) continue;
+      const f = inVac[0], l = inVac[inVac.length - 1];
+      grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + (lunaS(f) !== lunaS(l) ? " " + lunaS(f) : "") + " – " + Number(l.slice(8, 10)) + " " + lunaS(l) }));
+      zile.forEach((z) => {
+        if (z < v.de_la || z > v.pana_la || !pos.has(z)) { grila.append(h("span", { class: "co-gol", text: z < v.de_la || z > v.pana_la ? "" : "·", title: z < v.de_la || z > v.pana_la ? "" : "Zi liberă sau în afara anului școlar" })); return; }
+        const blocata = blocheaza(z);
+        const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
+        butoaneZi.set(z, b); pune(z);
+        b.addEventListener("click", () => alegeZi(z));
+        grila.append(b);
+      });
+    }
+    const toata = h("button", { type: "button", class: "co-mic", text: "Alege toată vacanța", disabled: !libere.length, onclick: () => { for (const z of libere) { if (!alese.has(z) && !alegeZi(z)) break; } } });
+    const nimic = h("button", { type: "button", class: "co-mic", text: "Șterge alegerea", disabled: !libere.length, onclick: () => { libere.forEach((z) => { alese.delete(z); pune(z); }); actVac(); o.schimbat(); } });
+    actVac();
+    const antet = h("div", { class: "co-antet" }, h("div", null, h("b", { text: etichetaVac(v) }), " ", h("span", { class: "mic", text: fmtData(v.de_la) + " – " + fmtData(v.pana_la) }), toataInchisa ? h("span", { class: "mic", text: " · închisă în Pontaj" }) : null), contorVac);
+    return toataInchisa
+      ? h("details", { class: "co-vac" }, h("summary", null, antet), grila)
+      : h("div", { class: "co-vac" }, antet, h("div", { class: "co-actiuni" }, toata, nimic), grila);
+  });
+}
+
 // ---- profesorul: își alege zilele ----
 async function fataMea(corp) {
   const { data: st, error } = await db.rpc("co_stare_mea");
@@ -65,50 +116,11 @@ async function fataMea(corp) {
   };
 
   const deseneazaCalendar = () => {
-    const pos = new Set(posibile);
     const rest = () => (st.drept == null ? 0 : st.drept - st.folosite + (editez ? (editez.zile || []).length : 0));
     const nr = h("p", { class: "co-contor" });
-    const actNr = () => { const r = rest(); nr.replaceChildren(h("b", { text: String(alese.size) }), " zile alese" + (st.drept != null ? " · mai poți alege " : ""), st.drept != null ? h("b", { text: String(Math.max(0, r - alese.size)) }) : "", st.drept != null ? " " : ""); };
-    const dz = (z) => { const [y, mm, d] = z.split("-").map(Number); return Date.UTC(y, mm - 1, d); };
-    const izi = (t) => new Date(t).toISOString().slice(0, 10);
-    const lunaS = (z) => LUNI[Number(z.slice(5, 7)) - 1].slice(0, 3).toLowerCase();
-    const etichetaVac = (v) => { const l = Number(v.de_la.slice(5, 7)); return l >= 10 && l <= 11 ? "Vacanța de toamnă" : l === 12 || l === 1 ? "Vacanța de iarnă" : l === 2 ? "Vacanța mobilă" : l === 4 || l === 5 ? "Vacanța de primăvară" : l >= 6 && l <= 9 ? "Vacanța de vară" : "Vacanță"; };
-    const vacante = (st.vacante || []).filter((v) => posibile.some((z) => z >= v.de_la && z <= v.pana_la));
-    const blocheaza = (z) => inchise.has(z.slice(0, 7)) || (ocupate.has(z) && (!editez || ocupate.get(z) !== editez.id));
-    const blocuri = vacante.map((v) => {
-      const zileVac = posibile.filter((z) => z >= v.de_la && z <= v.pana_la);
-      const libere = zileVac.filter((z) => !blocheaza(z));
-      const toataInchisa = zileVac.every((z) => inchise.has(z.slice(0, 7)));
-      const contorVac = h("span", { class: "co-contor-vac" });
-      const butoaneZi = new Map();
-      const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; };
-      const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = (on ? "✓ " : "") + String(Number(z.slice(8, 10))); };
-      const alegeZi = (z) => { if (alese.has(z)) { alese.delete(z); } else { if (st.drept != null && alese.size >= rest()) { arataMesaj(m, "Ai atins numărul de zile la care ai dreptul."); return false; } alese.add(z); } arataMesaj(m, ""); pune(z); actVac(); actNr(); return true; };
-      const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
-      const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
-      for (let t = t0; t <= dz(v.pana_la); t += 7 * 864e5) {
-        const zile = [0, 1, 2, 3, 4].map((i) => izi(t + i * 864e5));
-        const inVac = zile.filter((z) => z >= v.de_la && z <= v.pana_la);
-        if (!inVac.length) continue;
-        const f = inVac[0], l = inVac[inVac.length - 1];
-        grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + (lunaS(f) !== lunaS(l) ? " " + lunaS(f) : "") + " – " + Number(l.slice(8, 10)) + " " + lunaS(l) }));
-        zile.forEach((z) => {
-          if (z < v.de_la || z > v.pana_la || !pos.has(z)) { grila.append(h("span", { class: "co-gol", text: z < v.de_la || z > v.pana_la ? "" : "·", title: z < v.de_la || z > v.pana_la ? "" : "Zi liberă sau în afara anului școlar" })); return; }
-          const blocata = blocheaza(z);
-          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
-          butoaneZi.set(z, b); pune(z);
-          b.addEventListener("click", () => alegeZi(z));
-          grila.append(b);
-        });
-      }
-      const toata = h("button", { type: "button", class: "co-mic", text: "Alege toată vacanța", disabled: !libere.length, onclick: () => { for (const z of libere) { if (!alese.has(z) && !alegeZi(z)) break; } } });
-      const nimic = h("button", { type: "button", class: "co-mic", text: "Șterge alegerea", disabled: !libere.length, onclick: () => { libere.forEach((z) => { alese.delete(z); pune(z); }); actVac(); actNr(); } });
-      actVac();
-      const antet = h("div", { class: "co-antet" }, h("div", null, h("b", { text: etichetaVac(v) }), " ", h("span", { class: "mic", text: fmtData(v.de_la) + " – " + fmtData(v.pana_la) }), toataInchisa ? h("span", { class: "mic", text: " · închisă în Pontaj" }) : null), contorVac);
-      return toataInchisa
-        ? h("details", { class: "co-vac" }, h("summary", null, antet), grila)
-        : h("div", { class: "co-vac" }, antet, h("div", { class: "co-actiuni" }, toata, nimic), grila);
-    });
+    const actNr = () => { const r = rest(); nr.replaceChildren(h("b", { text: String(alese.size) }), " zile alese" + (st.drept != null ? " · mai poți alege " : ""), st.drept != null ? h("b", { text: String(Math.max(0, r - alese.size)) }) : ""); };
+    const blocuri = vacanteUI({ posibile, vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : rest()),
+      blocate: (z) => ocupate.has(z) && (!editez || ocupate.get(z) !== editez.id), aviz: (t) => arataMesaj(m, t), schimbat: actNr });
     const trimite = h("button", { class: "btn", type: "button", text: editez ? "Salvează modificarea" : "Trimite cererea" });
     trimite.addEventListener("click", async () => {
       arataMesaj(m, "");
@@ -152,13 +164,16 @@ async function fataMea(corp) {
 }
 
 // ---- director / secretariat / administrator ----
-async function fataAdm(corp) {
+async function fataAdm(corp, ramasPe) {
   const { data, error } = await db.rpc("co_lista");
   if (error || !data) { umple(corp, mesaj(eroare(error, "Datele nu au putut fi încărcate."))); return; }
+  const angajati = (data.angajati || []).map((a) => ({ ...a }));
   const decis = h("div", { class: "card" });
   const tabel = h("div", { class: "card" });
   corp.append(decis, tabel);
+  const reincarca = async () => { corp.replaceChildren(); await fataAdm(corp); };
 
+  // --- cereri de decis ---
   umple(decis, h("div", { class: "cap" }, h("h2", { text: "Cereri de decis" })),
     (data.de_decis || []).length ? h("div", null, ...data.de_decis.map((c) => {
       const mm = mesaj("", "");
@@ -169,13 +184,13 @@ async function fataAdm(corp) {
         aproba.disabled = true;
         const x = await db.rpc("co_decide", { p_cerere: c.id, p_aproba: true });
         if (x.error) { aproba.disabled = false; return arataMesaj(mm, eroare(x.error, "Nu s-a putut aproba.")); }
-        corp.replaceChildren(); await fataAdm(corp);
+        await reincarca();
       });
       respinge.addEventListener("click", async () => {
         if (motiv.hidden) { motiv.hidden = false; motiv.focus(); return; }
         const x = await db.rpc("co_decide", { p_cerere: c.id, p_aproba: false, p_motiv: motiv.value });
         if (x.error) return arataMesaj(mm, eroare(x.error, "Nu s-a putut respinge."));
-        corp.replaceChildren(); await fataAdm(corp);
+        await reincarca();
       });
       return h("div", { style: "border-top:1px solid #bbb;padding:10px 0" },
         h("p", { style: "margin:0" }, h("b", { text: c.nume }), " · " + c.zile.length + " zile"),
@@ -183,26 +198,86 @@ async function fataAdm(corp) {
         motiv, mm, h("div", { class: "rand-btn" }, aproba, respinge));
     })) : h("p", { class: "mic", text: "Nu sunt cereri în așteptare." }));
 
-  const caut = h("input", { type: "search", placeholder: "Caută după nume", style: "width:100%;margin:6px 0" });
-  const corpTabel = h("div");
-  const randuri = (data.angajati || []).map((a) => {
-    const inp = h("input", { type: "number", min: 0, max: 120, inputMode: "numeric", value: a.drept != null ? String(a.drept) : "", style: "width:5em", "aria-label": "Zile de concediu pentru " + a.nume });
+  // --- statistica pe angajat ---
+  const planificate = (a) => a.aprobate + a.in_asteptare;
+  const ramase = (a) => (a.drept == null ? null : Math.max(0, a.drept - planificate(a)));
+  const sumar = h("p", { class: "co-contor" });
+  const caut = h("input", { type: "search", placeholder: "Caută după nume", style: "flex:1 1 14rem;min-width:10rem" });
+  const doarRamase = h("input", { type: "checkbox", id: "co-doar-ramase" });
+  const filtru = h("div", { style: "display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0" }, caut, h("label", { for: "co-doar-ramase", style: "display:flex;gap:6px;align-items:center" }, doarRamase, "Doar cu zile neplanificate"));
+  const tbody = h("tbody");
+  const randuri = angajati.map((a) => {
+    const inp = h("input", { type: "number", min: 0, max: 120, inputMode: "numeric", value: a.drept != null ? String(a.drept) : "", class: "co-nr", "aria-label": "Zile de concediu cuvenite lui " + a.nume });
     const mm = h("span", { class: "mic" });
+    const tdPlan = h("td", { class: "co-c" });
+    const tdRam = h("td", { class: "co-c" });
+    const actCelule = () => {
+      tdPlan.replaceChildren(h("b", { text: String(planificate(a)) }), a.in_asteptare ? h("span", { class: "mic", text: " (" + a.in_asteptare + " în așteptare)" }) : "");
+      const r = ramase(a);
+      tdRam.replaceChildren(r == null ? "—" : h("b", { text: String(r), class: r > 0 ? "co-ramase" : "" }));
+    };
     inp.addEventListener("change", async () => {
       const v = inp.value.trim() === "" ? null : Number(inp.value);
       if (v == null || !Number.isInteger(v)) { mm.textContent = "Scrie un număr întreg."; return; }
       const x = await db.rpc("co_drept_seteaza", { p_angajat: a.angajat_id, p_zile: v });
-      mm.textContent = x.error ? eroare(x.error, "Nu s-a salvat.") : "Salvat";
+      if (x.error) { mm.textContent = eroare(x.error, "Nu s-a salvat."); inp.value = a.drept != null ? String(a.drept) : ""; return; }
+      a.drept = v; mm.textContent = "Salvat"; actCelule(); filtreaza();
     });
-    const tr = h("tr", { "data-nume": a.nume.toLowerCase() },
-      h("td", { style: "padding:4px 8px", text: a.nume }), h("td", { style: "padding:4px 8px" }, inp, " ", mm),
-      h("td", { style: "padding:4px 8px;text-align:center", text: String(a.aprobate) }), h("td", { style: "padding:4px 8px;text-align:center", text: String(a.in_asteptare) }));
+    const planifica = h("button", { class: "co-mic", type: "button", text: "Planifică", onclick: () => fataPlanifica(corp, a) });
+    const tr = h("tr", { "data-nume": a.nume.toLowerCase() }, h("td", null, h("b", { text: a.nume })), h("td", { class: "co-c" }, inp, h("div", null, mm)), tdPlan, tdRam, h("td", { class: "co-c" }, planifica));
+    actCelule();
+    a.tr = tr;
     return tr;
   });
-  caut.addEventListener("input", () => { const q = caut.value.trim().toLowerCase(); randuri.forEach((r) => { r.hidden = q && !r.dataset.nume.includes(q); }); });
-  umple(corpTabel, h("table", { style: "border-collapse:collapse;width:100%" },
-    h("thead", null, h("tr", null, ...["Angajat", "Zile cuvenite", "Aprobate", "În așteptare"].map((t) => h("th", { style: "text-align:left;padding:4px 8px;border-bottom:2px solid #444", text: t })))),
-    h("tbody", null, ...randuri)));
+  const filtreaza = () => {
+    const q = caut.value.trim().toLowerCase();
+    let fara = 0;
+    angajati.forEach((a) => {
+      const r = ramase(a);
+      if (a.drept != null && r > 0) fara++;
+      const ascuns = (q && !a.nume.toLowerCase().includes(q)) || (doarRamase.checked && !(r != null && r > 0));
+      a.tr.hidden = !!ascuns;
+    });
+    const fd = angajati.filter((a) => a.drept == null).length;
+    const totalRamase = angajati.reduce((t, a) => t + (ramase(a) || 0), 0);
+    sumar.replaceChildren(h("b", { text: String(fara) }), " angajați cu zile neplanificate (în total ", h("b", { text: String(totalRamase) }), " zile)", fd ? " · " + fd + " fără număr de zile stabilit" : "");
+  };
+  caut.addEventListener("input", filtreaza); doarRamase.addEventListener("change", filtreaza);
+  randuri.forEach((r) => tbody.append(r));
   umple(tabel, h("div", { class: "cap" }, h("h2", { text: "Zile de concediu pe angajat" })),
-    h("p", { class: "mic", text: "Treci numărul de zile de concediu la care are dreptul fiecare angajat. Profesorul nu poate programa mai multe zile." }), caut, corpTabel);
+    h("p", { class: "mic", text: "Treci numărul de zile cuvenite fiecărui angajat. „Planifică” îți deschide calendarul vacanțelor ca să alegi tu zilele în locul lui." }),
+    sumar, filtru,
+    h("div", { class: "co-tabel" }, h("table", null,
+      h("thead", null, h("tr", null, ...["Angajat", "Cuvenite", "Planificate", "Rămase", ""].map((t) => h("th", { text: t })))), tbody)));
+  filtreaza();
+}
+
+// planificarea de către administrator / secretariat / director a zilelor unui angajat (se aprobă pe loc)
+async function fataPlanifica(corp, a) {
+  corp.replaceChildren(mesaj("Se încarcă…"));
+  const { data: st, error } = await db.rpc("co_stare_angajat", { p_angajat: a.angajat_id });
+  if (error || !st) { umple(corp, mesaj(eroare(error, "Datele nu au putut fi încărcate."))); return; }
+  const inchise = new Set((st.inchise || []).map((l) => l.slice(0, 7)));
+  const alese = new Set(st.zile_active || []);
+  const m = mesaj("", "");
+  const stat = h("p", { class: "co-contor" });
+  const actStat = () => {
+    if (st.drept == null) { stat.replaceChildren("Numărul de zile cuvenite nu este stabilit. Treci-l întâi în tabel."); return; }
+    stat.replaceChildren("Cuvenite: ", h("b", { text: String(st.drept) }), " · planificate: ", h("b", { text: String(alese.size) }), " · rămase neplanificate: ", h("b", { text: String(Math.max(0, st.drept - alese.size)) }));
+  };
+  const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false, aviz: (t) => arataMesaj(m, t), schimbat: actStat });
+  const salveaza = h("button", { class: "btn", type: "button", text: "Salvează planificarea" });
+  salveaza.addEventListener("click", async () => {
+    arataMesaj(m, ""); salveaza.disabled = true;
+    const x = await db.rpc("co_planifica", { p_angajat: a.angajat_id, p_zile: [...alese].sort() });
+    salveaza.disabled = false;
+    if (x.error) return arataMesaj(m, eroare(x.error, "Nu s-a putut salva. Încearcă din nou."));
+    corp.replaceChildren(); await fataAdm(corp);
+  });
+  const inapoi = h("button", { class: "btn neutru", type: "button", text: "Înapoi la listă", onclick: async () => { corp.replaceChildren(); await fataAdm(corp); } });
+  umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Planifici concediul pentru " + st.nume })),
+    h("p", { class: "mic", text: "Zilele alese de tine se aprobă pe loc și apar ca CO în Pontaj, în lunile încă deschise. Zilele din luni închise nu se pot schimba aici." }),
+    stat, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]), m,
+    h("div", { class: "rand-btn" }, salveaza, inapoi)));
+  actStat();
 }

@@ -1,6 +1,6 @@
 // Tipărirea cererii către consiliul de administrație și a referatului către director (decontarea navetei).
 // Alb-negru, A4. Numărul din Registrul contabilitate se ia la prima tipărire (în baza de date) și e același pe ambele.
-import { db, h, azi, fmtData, LUNI } from "../core.js?v=20261222c";
+import { db, h, azi, fmtData, LUNI } from "../core.js?v=20261222d";
 
 const BUCKET = "date-personale";
 const SCOALA = "Liceul Tehnologic „Victor Mihăilescu Craiu” Belcești";

@@ -1340,3 +1340,11 @@ ol.ae-ghid { margin:8px 0; padding-left:22px; }
 .co-zi[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent-text, #065f63); border-width:2px; }
 .co-zi:disabled { opacity:.4; cursor:not-allowed; border-style:dashed; }
 details.co-vac > summary { cursor:pointer; }
+.co-tabel { overflow-x:auto; }
+.co-tabel table { border-collapse:collapse; width:100%; min-width:34rem; }
+.co-tabel th { text-align:left; padding:6px 8px; border-bottom:2px solid currentColor; font-size:.85rem; white-space:nowrap; }
+.co-tabel td { padding:6px 8px; border-bottom:1px solid var(--line, #bbb); vertical-align:middle; }
+.co-tabel tr[hidden] { display:none; }
+.co-tabel .co-c { text-align:center; white-space:nowrap; }
+.co-nr { width:4.5rem; text-align:center; }
+.co-ramase { text-decoration:underline; text-underline-offset:3px; }
