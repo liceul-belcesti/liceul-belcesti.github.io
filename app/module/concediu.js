@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222q";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222q";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222r";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222r";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -65,11 +65,12 @@ function vacanteUI(o) {
     const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; luniAct.forEach((f) => f()); };
     const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); const prog = !on && o.programata && o.programata(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.classList.toggle("co-prog", !!prog); const eticheta = inchise.has(z.slice(0, 7)) ? "închisă" : blocheaza(z) ? "în cerere" : prog ? "programată" : "";
       b.replaceChildren((on ? "✓ " : prog ? "● " : "") + String(Number(z.slice(8, 10))), eticheta ? h("small", { class: "co-et-zi", text: eticheta }) : "" ); };
-    const alegeZi = (z) => {
+    const alegeZi = (z, spun) => {
+      spun = spun || o.aviz;
       if (o.preia && !alese.has(z) && o.preia(z)) return true;
       if (alese.has(z)) alese.delete(z);
-      else { const lim = o.limita(); if (lim != null && alese.size >= lim) { o.aviz("Ai atins numărul de zile la care are dreptul."); return false; } alese.add(z); }
-      o.aviz(""); pune(z); actVac(); o.schimbat(); return true;
+      else { const lim = o.limita(); if (lim != null && alese.size >= lim) { spun(o.msgLimita ? o.msgLimita() : "Ai atins numărul de zile la care are dreptul."); return false; } alese.add(z); }
+      o.aviz(""); spun(""); pune(z); actVac(); o.schimbat(); return true;
     };
     const luniAct = [];
     if (o.golesc) o.golesc.push(() => { zileVac.filter((z) => !blocheaza(z)).forEach((z) => { alese.delete(z); pune(z); }); actVac(); });
@@ -94,19 +95,19 @@ function vacanteUI(o) {
             legenda.add("nel");
             const zNume = LIBERE[z];
             if (zNume) libere.push(Number(z.slice(8, 10)) + " " + lunaS(z) + " – " + zNume);
-            const motivNel = "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: " + (zNume ? "zi liberă (" + zNume + ")." : "este zi liberă sau în afara anului școlar.");
+            const motivNel = "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: " + (zNume ? "zi liberă (" + zNume + ")." : "este zi liberă sau în afara anului școlar.") + " CE POȚI FACE: nimic, în această zi nu se lucrează oricum și nu se scade din concediu.";
             const nel = h("span", { class: "co-gol nel", title: motivNel }, h("span", { text: Number(z.slice(8, 10)) }), h("small", { class: "co-et-zi", text: zNume || "liberă" }));
             nel.addEventListener("click", () => spune(motivNel));
             grila.append(nel); return;
           }
           const blocata = blocheaza(z);
-          const motivBloc = inchise.has(z.slice(0, 7)) ? "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: luna este închisă în Pontaj. Zilele ei se schimbă doar cu „Modificare într-o lună închisă”, cu acordul directorului."
+          const motivBloc = inchise.has(z.slice(0, 7)) ? "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: luna este închisă în Pontaj. CE POȚI FACE: " + (o.solutieInchisa || "o zi dintr-o lună închisă se schimbă doar cu acordul directorului. Cere-i administratorului o „Modificare într-o lună închisă”.")
             : "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: este deja într-o cerere.";
           if (blocata) legenda.add(inchise.has(z.slice(0, 7)) ? "inch" : "cer");
           if (!blocata && o.programata && o.programata(z)) legenda.add("prog");
           const b = h("button", { type: "button", class: "co-zi" + (blocata ? " co-blocat" : ""), "aria-disabled": blocata ? "true" : "false", title: blocata ? motivBloc : o.programata && o.programata(z) ? "Zi deja programată. Apasă ca s-o scoți din cerere." : "" });
           butoaneZi.set(z, b); pune(z);
-          b.addEventListener("click", () => { if (blocata) spune(motivBloc); else { spune(""); alegeZi(z); } });
+          b.addEventListener("click", () => { if (blocata) spune(motivBloc); else alegeZi(z, spune); });
           grila.append(b);
         });
       }
@@ -180,6 +181,9 @@ async function fataMea(corp) {
     const golesc = [];
     const cerereZi = (z) => cereri.find((c) => (c.stare === "in_asteptare" || c.stare === "aprobata") && (c.zile || []).includes(z));
     const blocuri = vacanteUI({ posibile, vacante: st.vacante, inchise, alese, golesc, limita: () => (st.drept == null ? 0 : rest()),
+      msgLimita: () => st.drept == null ? "Nu poți alege zile: numărul tău de zile de concediu nu este stabilit. CE POȚI FACE: cere-i administratorului sau secretariatului să-l treacă."
+        : "Ai ajuns la numărul de zile la care ai dreptul (" + st.drept + "). CE POȚI FACE: scoate întâi o zi (apasă pe o zi bifată ✓ sau pe una programată ●), apoi alege ziua dorită. Dacă ai nevoie de mai multe zile, cere administratorului să-ți mărească numărul de zile cuvenite.",
+      solutieInchisa: "dacă trebuie neapărat să schimbi o zi din luna aceasta, cere-i administratorului (cu acordul directorului) o „Modificare într-o lună închisă”.",
       blocate: () => false,
       programata: (z) => { const c = cerereZi(z); return !!c && (!editez || editez.id !== c.id); },
       // click pe o zi deja programată: se deschide modificarea cererii ei, cu ziua scoasă
@@ -359,7 +363,10 @@ async function fataPlanifica(corp, a) {
   inpDrept.id = "co-drept-inline";
   const golesc = [];
   const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, golesc, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false,
-    aviz: (t) => arataMesaj(m, st.drept == null && t ? "Mai întâi scrie numărul de zile cuvenite (mai sus) și apasă „Salvează”." : t), schimbat: () => { nesalvat = true; actStat(); } });
+    msgLimita: () => st.drept == null ? "Mai întâi scrie numărul de zile cuvenite (câmpul de sus). El se salvează singur, apoi poți alege zile."
+      : "Persoana are deja toate cele " + st.drept + " zile planificate. CE POȚI FACE: scoate întâi o zi bifată ✓ (sau apasă „Debifează toate zilele”), apoi alege ziua dorită. Sau mărește „Zile cuvenite” din câmpul de sus.",
+    solutieInchisa: "apasă butonul „Modificare într-o lună închisă” din josul paginii. Lunile rămân închise, iar schimbarea se aprobă de director și apare în Pontaj la „Modificări după închidere”.",
+    aviz: (t) => arataMesaj(m, t), schimbat: () => { nesalvat = true; actStat(); } });
   const salveaza = h("button", { class: "btn", type: "button", text: "Salvează planificarea" });
   salveaza.addEventListener("click", async () => {
     arataMesaj(m, ""); salveaza.disabled = true;
