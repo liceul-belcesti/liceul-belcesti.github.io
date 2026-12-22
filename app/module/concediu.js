@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222f";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222f";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222g";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222g";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -277,7 +277,10 @@ async function fataPlanifica(corp, a) {
   const alese = new Set(st.zile_active || []);
   const m = mesaj("", "");
   const stat = h("p", { class: "co-contor" });
+  let nesalvat = false;
+  const nota = h("p", { class: "co-nesalvat", hidden: true, text: "● Modificări nesalvate. Apasă „Salvează planificarea”, altfel nu rămân." });
   const actStat = () => {
+    nota.hidden = !nesalvat;
     if (st.drept == null) { stat.replaceChildren("Numărul de zile cuvenite nu este stabilit. Treci-l întâi în tabel."); return; }
     stat.replaceChildren("Cuvenite: ", h("b", { text: String(st.drept) }), " · planificate: ", h("b", { text: String(alese.size) }), " · rămase neplanificate: ", h("b", { text: String(Math.max(0, st.drept - alese.size)) }));
   };
@@ -293,19 +296,23 @@ async function fataPlanifica(corp, a) {
   const drept = h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, h("label", { for: "co-drept-inline", text: "Zile cuvenite:" }), inpDrept, salvDrept);
   inpDrept.id = "co-drept-inline";
   const blocuri = vacanteUI({ posibile: st.posibile || [], vacante: st.vacante, inchise, alese, limita: () => (st.drept == null ? 0 : st.drept), blocate: () => false,
-    aviz: (t) => arataMesaj(m, st.drept == null && t ? "Mai întâi scrie numărul de zile cuvenite (mai sus) și apasă „Salvează”." : t), schimbat: actStat });
+    aviz: (t) => arataMesaj(m, st.drept == null && t ? "Mai întâi scrie numărul de zile cuvenite (mai sus) și apasă „Salvează”." : t), schimbat: () => { nesalvat = true; actStat(); } });
   const salveaza = h("button", { class: "btn", type: "button", text: "Salvează planificarea" });
   salveaza.addEventListener("click", async () => {
     arataMesaj(m, ""); salveaza.disabled = true;
     const x = await db.rpc("co_planifica", { p_angajat: a.angajat_id, p_zile: [...alese].sort() });
     salveaza.disabled = false;
     if (x.error) return arataMesaj(m, eroare(x.error, "Nu s-a putut salva. Încearcă din nou."));
-    corp.replaceChildren(); await fataAdm(corp);
+    nesalvat = false; actStat();
+    arataMesaj(m, "Planificarea a fost salvată: " + alese.size + " zile. Apar ca CO în Pontaj, în lunile deschise.", "ok");
+    m.scrollIntoView({ block: "center", behavior: "smooth" });
   });
-  const inapoi = h("button", { class: "btn neutru", type: "button", text: "Înapoi la listă", onclick: async () => { corp.replaceChildren(); await fataAdm(corp); } });
+  const inapoi = h("button", { class: "btn neutru", type: "button", text: "Înapoi la listă", onclick: async () => {
+    if (nesalvat && !(await confirma("Ieși fără să salvezi?", "Ai modificări nesalvate. Dacă ieși acum, ele se pierd.", "Ieși fără salvare", true))) return;
+    corp.replaceChildren(); await fataAdm(corp); } });
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Planifici concediul pentru " + st.nume })),
     h("p", { class: "mic", text: "Zilele alese de tine se aprobă pe loc și apar ca CO în Pontaj, în lunile încă deschise. Zilele din luni închise nu se pot schimba aici." }),
-    drept, stat, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
-    h("div", { class: "rand-btn" }, salveaza, inapoi)));
+    drept, stat, nota, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
+    h("div", { class: "rand-btn co-bara-salvare" }, salveaza, inapoi)));
   actStat();
 }

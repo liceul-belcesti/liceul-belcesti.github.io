@@ -1354,3 +1354,6 @@ details.co-vac > summary { cursor:pointer; }
 .co-luna>b{min-width:8.5rem}
 .co-luna .co-actiuni{margin:0 0 0 auto}
 .co-mic{min-height:36px}
+
+.co-nesalvat{margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff4d6;border:1px solid #e0b64a;font-weight:600}
+.co-bara-salvare{position:sticky;bottom:0;padding:10px 0;background:var(--fundal,#fff);z-index:2}
