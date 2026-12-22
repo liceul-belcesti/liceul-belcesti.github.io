@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222n";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222n";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222o";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222o";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -74,7 +74,8 @@ function vacanteUI(o) {
     const sterg = (lista) => { lista.forEach((z) => { alese.delete(z); pune(z); }); actVac(); o.schimbat(); };
     const luniVac = [...new Set(zileVac.map((z) => z.slice(0, 7)))];
     // grila unei singure luni: săptămâni pe rânduri, doar zilele lunii respective
-    const grilaLuna = (lk) => {
+    const grilaLuna = (lk, spune) => {
+      const legenda = new Set();
       const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
       const inLuna = (z) => z.startsWith(lk) && z >= v.de_la && z <= v.pana_la;
       const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
@@ -86,15 +87,25 @@ function vacanteUI(o) {
         grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + " – " + Number(l.slice(8, 10)) + " " + lunaS(f) }));
         zile.forEach((z) => {
           if (!inLuna(z)) { grila.append(h("span", { class: "co-gol" })); return; }
-          if (!pos.has(z)) { grila.append(h("span", { class: "co-gol nel", text: "·", title: "Zi liberă sau în afara anului școlar" })); return; }
+          if (!pos.has(z)) {
+            legenda.add("nel");
+            const motivNel = "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: este zi liberă legală (sărbătoare) sau în afara anului școlar.";
+            const nel = h("span", { class: "co-gol nel", text: "·", title: motivNel });
+            nel.addEventListener("click", () => spune(motivNel));
+            grila.append(nel); return;
+          }
           const blocata = blocheaza(z);
-          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : o.programata && o.programata(z) ? "Zi deja programată. Apasă ca s-o scoți din cerere." : "" });
+          const motivBloc = inchise.has(z.slice(0, 7)) ? "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: luna este închisă în Pontaj. Zilele ei se schimbă doar cu „Modificare într-o lună închisă”, cu acordul directorului."
+            : "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: este deja într-o cerere.";
+          if (blocata) legenda.add(inchise.has(z.slice(0, 7)) ? "inch" : "cer");
+          if (!blocata && o.programata && o.programata(z)) legenda.add("prog");
+          const b = h("button", { type: "button", class: "co-zi" + (blocata ? " co-blocat" : ""), "aria-disabled": blocata ? "true" : "false", title: blocata ? motivBloc : o.programata && o.programata(z) ? "Zi deja programată. Apasă ca s-o scoți din cerere." : "" });
           butoaneZi.set(z, b); pune(z);
-          b.addEventListener("click", () => alegeZi(z));
+          b.addEventListener("click", () => { if (blocata) spune(motivBloc); else { spune(""); alegeZi(z); } });
           grila.append(b);
         });
       }
-      return grila;
+      return [grila, legenda];
     };
     const blocuriLuni = luniVac.map((lk) => {
       const zl = zileVac.filter((z) => z.startsWith(lk));
@@ -104,13 +115,18 @@ function vacanteUI(o) {
       const act = () => { cnt.textContent = zl.filter((z) => alese.has(z)).length + " din " + zl.length; };
       luniAct.push(act);
       const inch = inchise.has(lk);
+      const notaMotiv = h("p", { class: "co-motiv", role: "status", hidden: true });
+      const spune = (t) => { notaMotiv.textContent = t || ""; notaMotiv.hidden = !t; };
+      const [grilaEl, legenda] = grilaLuna(lk, spune);
+      const TXT = { nel: "· zi liberă legală", inch: "▨ lună închisă în Pontaj", cer: "▨ deja într-o cerere", prog: "● zi deja programată (apasă ca s-o scoți)" };
+      const leg = legenda.size ? h("p", { class: "co-legenda", text: "Zile care nu se pot alege: " + ["nel", "inch", "cer"].filter((k) => legenda.has(k)).map((k) => TXT[k]).join(" · ") + (legenda.has("prog") ? " · " + TXT.prog : "") + ". Apasă pe ele ca să vezi motivul." }) : null;
       return h("div", { class: "co-bloc-luna" },
         h("div", { class: "co-luna" },
           h("b", { text: numeLuna }), cnt,
           inch ? h("span", { class: "mic", text: "închisă în Pontaj" }) : h("span", { class: "co-actiuni" },
             h("button", { type: "button", class: "co-mic", text: "Alege toată luna", disabled: !lib.length, onclick: () => aleg(lib) }),
             h("button", { type: "button", class: "co-mic", text: "Șterge luna", disabled: !lib.length, onclick: () => sterg(lib) }))),
-        grilaLuna(lk));
+        notaMotiv, grilaEl, leg);
     });
     actVac();
     const [culoare, pict] = stilVac(v);

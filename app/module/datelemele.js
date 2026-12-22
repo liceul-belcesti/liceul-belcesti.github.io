@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate, stare } from "../core.js?v=20261222n";
-import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261222n";
+import { db, h, umple, poate, stare } from "../core.js?v=20261222o";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261222o";
 
 const BUCKET = "date-personale";
 const TIPURI = [

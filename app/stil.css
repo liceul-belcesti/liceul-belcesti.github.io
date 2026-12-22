@@ -1412,3 +1412,7 @@ details.co-vac>summary .co-antet{padding:0;background:transparent;width:100%}
 
 .co-zi.co-prog{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--vc) 18%,var(--card)) 0 5px,var(--card) 5px 8px);border-style:dashed;border-color:var(--vc)}
 .co-gol-tot{margin-left:auto}
+.co-zi.co-blocat{opacity:1;border-style:solid;border-color:var(--line);color:var(--muted);background:repeating-linear-gradient(135deg,var(--card) 0 5px,color-mix(in srgb,var(--muted) 20%,var(--card)) 5px 7px);cursor:help}
+.co-gol.nel{cursor:help}
+.co-motiv{margin:6px 0;padding:8px 10px;border:2px solid var(--vc,#c62828);border-radius:10px;background:color-mix(in srgb,var(--vc,#c62828) 10%,var(--card));font-weight:600}
+.co-legenda{margin:6px 0 2px;font-size:.88rem;color:var(--muted)}
