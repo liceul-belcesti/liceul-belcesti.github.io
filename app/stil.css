@@ -1357,3 +1357,5 @@ details.co-vac > summary { cursor:pointer; }
 
 .co-nesalvat{margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff4d6;border:1px solid #e0b64a;font-weight:600}
 .co-bara-salvare{position:sticky;bottom:0;padding:10px 0;background:var(--fundal,#fff);z-index:2}
+.co-cerere{padding:10px 0;border-top:1px solid var(--linie,#d9dee3)}
+.co-cerere:first-of-type{border-top:0}

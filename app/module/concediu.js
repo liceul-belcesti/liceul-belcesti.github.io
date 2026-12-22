@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222i";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222i";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222j";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222j";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -185,9 +185,11 @@ async function fataAdm(corp, ramasPe) {
   if (error || !data) { umple(corp, mesaj(eroare(error, "Datele nu au putut fi încărcate."))); return; }
   const angajati = (data.angajati || []).map((a) => ({ ...a }));
   const decis = h("div", { class: "card" });
+  const inchise = h("div", { class: "card", hidden: true });
   const tabel = h("div", { class: "card" });
-  corp.append(decis, tabel);
+  corp.append(decis, inchise, tabel);
   const reincarca = async () => { corp.replaceChildren(); await fataAdm(corp); };
+  desenInchise(inchise, reincarca);
 
   // --- cereri de decis ---
   umple(decis, h("div", { class: "cap" }, h("h2", { text: "Cereri de decis" })),
@@ -307,13 +309,15 @@ async function fataPlanifica(corp, a) {
     arataMesaj(m, "Planificarea a fost salvată: " + alese.size + " zile. Apar ca CO în Pontaj, în lunile deschise.", "ok");
     m.scrollIntoView({ block: "center", behavior: "smooth" });
   });
+  const inch = h("button", { class: "btn neutru", type: "button", text: "Modificare într-o lună închisă", hidden: !(st.inchise || []).length,
+    onclick: async () => { if (nesalvat && !(await confirma("Modificări nesalvate", "Ai modificări nesalvate în lunile deschise. Salvează-le întâi, altfel se pierd.", "Continuă fără salvare", true))) return; fataInchise(corp, a, st); } });
   const inapoi = h("button", { class: "btn neutru", type: "button", text: "Înapoi la listă", onclick: async () => {
     if (nesalvat && !(await confirma("Ieși fără să salvezi?", "Ai modificări nesalvate. Dacă ieși acum, ele se pierd.", "Ieși fără salvare", true))) return;
     corp.replaceChildren(); await fataAdm(corp); } });
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Planifici concediul pentru " + st.nume })),
     h("p", { class: "mic", text: "Zilele alese de tine se aprobă pe loc și apar ca CO în Pontaj, în lunile încă deschise. Zilele din luni închise nu se pot schimba aici." }),
     drept, stat, nota, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]),
-    h("div", { class: "rand-btn co-bara-salvare" }, salveaza, inapoi)));
+    h("div", { class: "rand-btn co-bara-salvare" }, salveaza, inch, inapoi)));
   actStat();
 }
 
@@ -360,4 +364,71 @@ async function fataLuni(corp) {
   umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Concedii pe luni" })),
     h("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0" }, sel, cauta), info, zonaTabel));
   await incarca();
+}
+
+// Cereri de modificare în luni închise: lista (cu decizia directorului)
+async function desenInchise(card, reincarca) {
+  const { data, error } = await db.rpc("co_inchise_lista");
+  if (error || !data || !(data.cereri || []).length) return;
+  const zile = (l) => (l || []).map(fmtData).join(", ");
+  const stareT = { in_asteptare: "în așteptarea directorului", aprobata: "aprobată", respinsa: "respinsă" };
+  card.hidden = false;
+  umple(card, h("div", { class: "cap" }, h("h2", { text: "Modificări în luni închise" })),
+    h("p", { class: "mic", text: "Lunile rămân închise în Pontaj. După aprobare, schimbarea apare în lista „Modificări după închidere” din Pontaj, ca să fie trecută în foaie." }),
+    ...data.cereri.map((c) => {
+      const mm = mesaj("", "");
+      const motiv = h("input", { type: "text", maxLength: 300, placeholder: "Motivul respingerii", style: "width:100%;margin:6px 0", hidden: true });
+      const butoane = c.stare === "in_asteptare" && data.poate_decide ? (() => {
+        const ap = h("button", { class: "btn mic", type: "button", text: "Aprobă" });
+        const re = h("button", { class: "btn neutru mic", type: "button", text: "Respinge" });
+        const decide = async (aproba) => {
+          ap.disabled = re.disabled = true;
+          const x = await db.rpc("co_inchise_decide", { p_id: c.id, p_aproba: aproba, p_motiv: motiv.value });
+          if (x.error) { ap.disabled = re.disabled = false; arataMesaj(mm, eroare(x.error, "Nu s-a putut salva.")); return; }
+          await reincarca();
+        };
+        ap.addEventListener("click", () => decide(true));
+        re.addEventListener("click", () => { if (motiv.hidden) { motiv.hidden = false; motiv.focus(); arataMesaj(mm, "Scrie motivul și apasă din nou „Respinge”."); return; } decide(false); });
+        return h("div", { class: "rand-btn" }, ap, re);
+      })() : null;
+      return h("div", { class: "co-cerere" },
+        h("b", { text: c.nume || "?" }), " · ", h("span", { class: "mic", text: stareT[c.stare] || c.stare }),
+        c.adauga && c.adauga.length ? h("div", { class: "mic", text: "Adaugă: " + zile(c.adauga) }) : null,
+        c.scoate && c.scoate.length ? h("div", { class: "mic", text: "Scoate: " + zile(c.scoate) }) : null,
+        h("div", { class: "mic", text: "Motiv: " + c.motiv + (c.cerut_de ? " (cerut de " + c.cerut_de + ")" : "") }),
+        c.motiv_decizie ? h("div", { class: "mic", text: "Motivul directorului: " + c.motiv_decizie }) : null,
+        motiv, mm, butoane);
+    }));
+}
+
+// Formular: cerere de modificare în lunile închise (acordul directorului)
+async function fataInchise(corp, a, st) {
+  const inchiseLuni = new Set((st.inchise || []).map((l) => l.slice(0, 7)));
+  const posibile = (st.posibile || []).filter((z) => inchiseLuni.has(z.slice(0, 7)));
+  const initial = new Set((st.zile_active || []).filter((z) => inchiseLuni.has(z.slice(0, 7))));
+  const alte = (st.zile_active || []).length - initial.size;
+  const alese = new Set(initial);
+  const m = mesaj("", "");
+  const stat = h("p", { class: "co-contor" });
+  const actStat = () => { stat.replaceChildren("Cuvenite: ", h("b", { text: String(st.drept ?? "?") }), " · în lunile închise: ", h("b", { text: String(alese.size) }), " · în alte luni: ", h("b", { text: String(alte) })); };
+  const blocuri = vacanteUI({ posibile, vacante: st.vacante, inchise: new Set(), alese, limita: () => (st.drept == null ? 0 : Math.max(0, st.drept - alte)), blocate: () => false, aviz: (t) => arataMesaj(m, t), schimbat: actStat });
+  const motiv = h("textarea", { rows: 3, maxLength: 400, placeholder: "De ce trebuie modificat? (obligatoriu)", style: "width:100%;margin:8px 0", "aria-label": "Motivul modificării" });
+  const director = poate("director", "director_adjunct");
+  const trimite = h("button", { class: "btn", type: "button", text: director ? "Aplică modificarea" : "Trimite cererea la director" });
+  trimite.addEventListener("click", async () => {
+    const adauga = [...alese].filter((z) => !initial.has(z)).sort(), scoate = [...initial].filter((z) => !alese.has(z)).sort();
+    if (!adauga.length && !scoate.length) return arataMesaj(m, "Nu ai schimbat nicio zi.");
+    if (motiv.value.trim().length < 10) return arataMesaj(m, "Scrie motivul modificării (măcar câteva cuvinte).");
+    trimite.disabled = true;
+    const x = await db.rpc("co_inchise_cere", { p_angajat: a.angajat_id, p_adauga: adauga, p_scoate: scoate, p_motiv: motiv.value.trim() });
+    trimite.disabled = false;
+    if (x.error) return arataMesaj(m, eroare(x.error, "Nu s-a putut trimite."));
+    corp.replaceChildren(); await fataAdm(corp);
+  });
+  const inapoi = h("button", { class: "btn neutru", type: "button", text: "Înapoi", onclick: () => fataPlanifica(corp, a) });
+  umple(corp, h("div", { class: "card" }, h("div", { class: "cap" }, h("h2", { text: "Modificare în lună închisă – " + st.nume })),
+    h("p", { class: "mic", text: director ? "Ca director, modificarea se aplică imediat. Lunile rămân închise; schimbarea apare în Pontaj în lista „Modificări după închidere”." : "Lunile rămân închise. Cererea merge la director, iar după aprobare schimbarea apare în Pontaj în lista „Modificări după închidere”." }),
+    stat, m, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu există vacanțe în lunile închise." })]), motiv,
+    h("div", { class: "rand-btn co-bara-salvare" }, trimite, inapoi)));
+  actStat();
 }
