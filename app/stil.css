@@ -1348,3 +1348,9 @@ details.co-vac > summary { cursor:pointer; }
 .co-tabel .co-c { text-align:center; white-space:nowrap; }
 .co-nr { width:4.5rem; text-align:center; }
 .co-ramase { text-decoration:underline; text-underline-offset:3px; }
+
+.co-luni{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.co-luna{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--linie,#d9dee3);border-radius:10px;background:var(--fundal-card,#fff)}
+.co-luna>b{min-width:8.5rem}
+.co-luna .co-actiuni{margin:0 0 0 auto}
+.co-mic{min-height:36px}
