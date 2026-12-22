@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222o";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222o";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222p";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222p";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -61,7 +61,8 @@ function vacanteUI(o) {
     const contorVac = h("span", { class: "co-contor-vac" });
     const butoaneZi = new Map();
     const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; luniAct.forEach((f) => f()); };
-    const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); const prog = !on && o.programata && o.programata(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.classList.toggle("co-prog", !!prog); b.textContent = (on ? "✓ " : prog ? "● " : "") + String(Number(z.slice(8, 10))); };
+    const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); const prog = !on && o.programata && o.programata(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.classList.toggle("co-prog", !!prog); const eticheta = inchise.has(z.slice(0, 7)) ? "închisă" : blocheaza(z) ? "în cerere" : prog ? "programată" : "";
+      b.replaceChildren((on ? "✓ " : prog ? "● " : "") + String(Number(z.slice(8, 10))), eticheta ? h("small", { class: "co-et-zi", text: eticheta }) : "" ); };
     const alegeZi = (z) => {
       if (o.preia && !alese.has(z) && o.preia(z)) return true;
       if (alese.has(z)) alese.delete(z);
@@ -90,7 +91,7 @@ function vacanteUI(o) {
           if (!pos.has(z)) {
             legenda.add("nel");
             const motivNel = "Ziua " + Number(z.slice(8, 10)) + " " + lunaS(z) + " nu se poate alege: este zi liberă legală (sărbătoare) sau în afara anului școlar.";
-            const nel = h("span", { class: "co-gol nel", text: "·", title: motivNel });
+            const nel = h("span", { class: "co-gol nel", title: motivNel }, h("span", { text: Number(z.slice(8, 10)) }), h("small", { class: "co-et-zi", text: "liberă" }));
             nel.addEventListener("click", () => spune(motivNel));
             grila.append(nel); return;
           }
