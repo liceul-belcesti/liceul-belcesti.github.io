@@ -1,7 +1,7 @@
 // Concediu de odihnă: programarea zilelor (doar în vacanțele școlare), aprobarea și dreptul de zile pe angajat.
 // Zilele aprobate intră automat ca CO în foaia de Pontaj, doar în lunile încă deschise.
-import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222b";
-import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222b";
+import { db, h, umple, poate, stare, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261222c";
+import { capPagina, camp, mesaj, arataMesaj, confirma } from "../ui.js?v=20261222c";
 
 const STARI = { in_asteptare: "În așteptare", aprobata: "Aprobată", respinsa: "Respinsă" };
 const eroare = (e, implicit) => (e && e.message && e.message.length < 220 ? e.message : implicit);
@@ -65,24 +65,49 @@ async function fataMea(corp) {
   };
 
   const deseneazaCalendar = () => {
-    const pe = new Map();
-    posibile.forEach((z) => { const k = z.slice(0, 7); if (!pe.has(k)) pe.set(k, []); pe.get(k).push(z); });
-    const nr = h("p", { class: "mic" });
-    const actNr = () => { nr.textContent = "Zile alese: " + alese.size; };
-    const grupe = [...pe.entries()].map(([k, zile]) => {
-      const [an, luna] = k.split("-").map(Number);
-      return h("div", { style: "margin:10px 0" },
-        h("h3", { style: "margin:0 0 6px", text: cap1(LUNI[luna - 1]) + " " + an + (inchise.has(k) ? " (închisă în Pontaj)" : "") }),
-        h("div", { style: "display:flex;flex-wrap:wrap;gap:6px" }, ...zile.map((z) => {
-          const alta = ocupate.has(z) && (!editez || ocupate.get(z) !== editez.id);
-          const blocata = inchise.has(k) || alta;
-          const b = h("button", { type: "button", class: "btn neutru mic", text: ziScurta(z), disabled: blocata, "aria-pressed": alese.has(z) ? "true" : "false",
-            title: inchise.has(k) ? "Luna este închisă în Pontaj" : alta ? "Ziua este deja într-o cerere" : "" });
-          const pune = () => { const on = alese.has(z); b.className = "btn mic" + (on ? "" : " neutru"); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = (on ? "✓ " : "") + ziScurta(z); };
-          pune();
-          b.addEventListener("click", () => { if (alese.has(z)) alese.delete(z); else alese.add(z); pune(); actNr(); });
-          return b;
-        })));
+    const pos = new Set(posibile);
+    const rest = () => (st.drept == null ? 0 : st.drept - st.folosite + (editez ? (editez.zile || []).length : 0));
+    const nr = h("p", { class: "co-contor" });
+    const actNr = () => { const r = rest(); nr.replaceChildren(h("b", { text: String(alese.size) }), " zile alese" + (st.drept != null ? " · mai poți alege " : ""), st.drept != null ? h("b", { text: String(Math.max(0, r - alese.size)) }) : "", st.drept != null ? " " : ""); };
+    const dz = (z) => { const [y, mm, d] = z.split("-").map(Number); return Date.UTC(y, mm - 1, d); };
+    const izi = (t) => new Date(t).toISOString().slice(0, 10);
+    const lunaS = (z) => LUNI[Number(z.slice(5, 7)) - 1].slice(0, 3).toLowerCase();
+    const etichetaVac = (v) => { const l = Number(v.de_la.slice(5, 7)); return l >= 10 && l <= 11 ? "Vacanța de toamnă" : l === 12 || l === 1 ? "Vacanța de iarnă" : l === 2 ? "Vacanța mobilă" : l === 4 || l === 5 ? "Vacanța de primăvară" : l >= 6 && l <= 9 ? "Vacanța de vară" : "Vacanță"; };
+    const vacante = (st.vacante || []).filter((v) => posibile.some((z) => z >= v.de_la && z <= v.pana_la));
+    const blocheaza = (z) => inchise.has(z.slice(0, 7)) || (ocupate.has(z) && (!editez || ocupate.get(z) !== editez.id));
+    const blocuri = vacante.map((v) => {
+      const zileVac = posibile.filter((z) => z >= v.de_la && z <= v.pana_la);
+      const libere = zileVac.filter((z) => !blocheaza(z));
+      const toataInchisa = zileVac.every((z) => inchise.has(z.slice(0, 7)));
+      const contorVac = h("span", { class: "co-contor-vac" });
+      const butoaneZi = new Map();
+      const actVac = () => { const n = zileVac.filter((z) => alese.has(z)).length; contorVac.textContent = n + " din " + zileVac.length + " zile alese"; };
+      const pune = (z) => { const b = butoaneZi.get(z); if (!b) return; const on = alese.has(z); b.setAttribute("aria-pressed", on ? "true" : "false"); b.textContent = (on ? "✓ " : "") + String(Number(z.slice(8, 10))); };
+      const alegeZi = (z) => { if (alese.has(z)) { alese.delete(z); } else { if (st.drept != null && alese.size >= rest()) { arataMesaj(m, "Ai atins numărul de zile la care ai dreptul."); return false; } alese.add(z); } arataMesaj(m, ""); pune(z); actVac(); actNr(); return true; };
+      const grila = h("div", { class: "co-grila" }, h("span", { class: "co-et" }), ...["Lu", "Ma", "Mi", "Jo", "Vi"].map((t) => h("span", { class: "co-cap", text: t })));
+      const t0 = dz(v.de_la) - ((new Date(dz(v.de_la)).getUTCDay() + 6) % 7) * 864e5;
+      for (let t = t0; t <= dz(v.pana_la); t += 7 * 864e5) {
+        const zile = [0, 1, 2, 3, 4].map((i) => izi(t + i * 864e5));
+        const inVac = zile.filter((z) => z >= v.de_la && z <= v.pana_la);
+        if (!inVac.length) continue;
+        const f = inVac[0], l = inVac[inVac.length - 1];
+        grila.append(h("span", { class: "co-et", text: Number(f.slice(8, 10)) + (lunaS(f) !== lunaS(l) ? " " + lunaS(f) : "") + " – " + Number(l.slice(8, 10)) + " " + lunaS(l) }));
+        zile.forEach((z) => {
+          if (z < v.de_la || z > v.pana_la || !pos.has(z)) { grila.append(h("span", { class: "co-gol", text: z < v.de_la || z > v.pana_la ? "" : "·", title: z < v.de_la || z > v.pana_la ? "" : "Zi liberă sau în afara anului școlar" })); return; }
+          const blocata = blocheaza(z);
+          const b = h("button", { type: "button", class: "co-zi", disabled: blocata, title: inchise.has(z.slice(0, 7)) ? "Luna este închisă în Pontaj" : blocata ? "Ziua este deja într-o cerere" : "" });
+          butoaneZi.set(z, b); pune(z);
+          b.addEventListener("click", () => alegeZi(z));
+          grila.append(b);
+        });
+      }
+      const toata = h("button", { type: "button", class: "co-mic", text: "Alege toată vacanța", disabled: !libere.length, onclick: () => { for (const z of libere) { if (!alese.has(z) && !alegeZi(z)) break; } } });
+      const nimic = h("button", { type: "button", class: "co-mic", text: "Șterge alegerea", disabled: !libere.length, onclick: () => { libere.forEach((z) => { alese.delete(z); pune(z); }); actVac(); actNr(); } });
+      actVac();
+      const antet = h("div", { class: "co-antet" }, h("div", null, h("b", { text: etichetaVac(v) }), " ", h("span", { class: "mic", text: fmtData(v.de_la) + " – " + fmtData(v.pana_la) }), toataInchisa ? h("span", { class: "mic", text: " · închisă în Pontaj" }) : null), contorVac);
+      return toataInchisa
+        ? h("details", { class: "co-vac" }, h("summary", null, antet), grila)
+        : h("div", { class: "co-vac" }, antet, h("div", { class: "co-actiuni" }, toata, nimic), grila);
     });
     const trimite = h("button", { class: "btn", type: "button", text: editez ? "Salvează modificarea" : "Trimite cererea" });
     trimite.addEventListener("click", async () => {
@@ -97,8 +122,8 @@ async function fataMea(corp) {
     });
     const renunta = editez ? h("button", { class: "btn neutru", type: "button", text: "Renunță la modificare", onclick: () => { editez = null; alese.clear(); deseneazaCalendar(); } }) : null;
     umple(calendar, h("div", { class: "cap" }, h("h2", { text: editez ? "Modifici cererea" : "Cerere nouă de concediu" })),
-      h("p", { class: "mic", text: "Apasă pe zilele în care vrei concediu de odihnă. Apar doar zilele lucrătoare din vacanțele școlare." }),
-      ...(posibile.length ? grupe : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]), nr, m,
+      h("p", { class: "mic", text: "Apasă pe zilele în care vrei concediu de odihnă. Sunt afișate doar vacanțele școlare; zilele libere și cele din luni închise nu se pot alege." }),
+      nr, ...(blocuri.length ? blocuri : [h("p", { class: "mic", text: "Nu sunt vacanțe trecute în structura anului școlar." })]), m,
       h("div", { class: "rand-btn" }, trimite, renunta));
     actNr();
   };
