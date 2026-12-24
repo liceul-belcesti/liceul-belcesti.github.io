@@ -2025,3 +2025,9 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 .vz .az-est { margin-top:6px; padding:6px 10px; border:1px dashed currentColor; border-radius:10px; font-size:.82rem; font-weight:700; opacity:.9; }
 .vz .az-avert { margin:6px 0 10px; padding:8px 12px; border:2px dashed #b45309; border-radius:12px; font-size:.86rem; font-weight:700; background:color-mix(in srgb, #f0a31a 14%, var(--card)); color:#7a4a00; }
 @media (prefers-color-scheme: dark) { .vz .az-avert { color:#fcd34d; border-color:#fcd34d; } }
+.vz .oz-zi { position:relative; }
+.vz .oz-zi .sem { position:absolute; top:4px; right:4px; min-width:18px; height:18px; padding:0 4px; display:flex; align-items:center; justify-content:center; border-radius:999px; font-size:.78rem; font-weight:900; line-height:1; border:2px solid currentColor; background:var(--card); color:var(--text); }
+.vz .oz-zi .sem.rau { background:#dc2626; border-color:#dc2626; color:#fff; }
+.vz .oz-zi .sem.abs { border-color:#f0a31a; color:#7a4a00; background:#fde9b5; }
+.vz .oz-zi .sem.nec { border-style:dashed; }
+@media (prefers-color-scheme: dark) { .vz .oz-zi .sem.abs { color:#fcd34d; background:transparent; } }

@@ -1,2 +1,2 @@
-import { randeazaExamen } from "./examen.js?v=20261224e";
+import { randeazaExamen } from "./examen.js?v=20261224f";
 export const randeaza = (zona) => randeazaExamen(zona, "en");
