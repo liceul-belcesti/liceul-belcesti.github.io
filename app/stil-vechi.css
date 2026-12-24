@@ -2022,3 +2022,4 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 .vz .orm .az-mai[open] > summary::before, .vz .orm .az-grup[open] > summary::before { content:"▾"; }
 .vz .orm .az-mai > :not(summary), .vz .orm .az-grup > :not(summary) { margin-left:12px; margin-right:12px; }
 .vz .orm .az-mai[open], .vz .orm .az-grup[open] { padding-bottom:10px; }
+.vz .az-est { margin-top:6px; padding:6px 10px; border:1px dashed currentColor; border-radius:10px; font-size:.82rem; font-weight:700; opacity:.9; }
