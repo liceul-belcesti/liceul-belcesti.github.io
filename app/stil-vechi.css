@@ -2023,3 +2023,5 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 .vz .orm .az-mai > :not(summary), .vz .orm .az-grup > :not(summary) { margin-left:12px; margin-right:12px; }
 .vz .orm .az-mai[open], .vz .orm .az-grup[open] { padding-bottom:10px; }
 .vz .az-est { margin-top:6px; padding:6px 10px; border:1px dashed currentColor; border-radius:10px; font-size:.82rem; font-weight:700; opacity:.9; }
+.vz .az-avert { margin:6px 0 10px; padding:8px 12px; border:2px dashed #b45309; border-radius:12px; font-size:.86rem; font-weight:700; background:color-mix(in srgb, #f0a31a 14%, var(--card)); color:#7a4a00; }
+@media (prefers-color-scheme: dark) { .vz .az-avert { color:#fcd34d; border-color:#fcd34d; } }
