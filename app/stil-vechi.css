@@ -2031,3 +2031,6 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 .vz .oz-zi .sem.abs { border-color:#f0a31a; color:#7a4a00; background:#fde9b5; }
 .vz .oz-zi .sem.nec { border-style:dashed; }
 @media (prefers-color-scheme: dark) { .vz .oz-zi .sem.abs { color:#fcd34d; background:transparent; } }
+.vz .az-sug-b { margin:2px 0 6px 10px; padding:4px 10px; border:1px solid currentColor; border-radius:999px; background:transparent; color:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
+.vz .az-sug { margin:0 0 8px 10px; padding:8px 10px; border-left:3px solid currentColor; font-size:.86rem; }
+.vz .az-sug-r { padding:2px 0; font-weight:600; }
