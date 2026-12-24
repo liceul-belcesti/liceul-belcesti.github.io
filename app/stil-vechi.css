@@ -2013,3 +2013,12 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 /* Pontaj: butoanele „Plata cu ora” și „Concediu de odihnă” mici, în dreapta, de aceeași culoare */
 .vz #pontaj #bar-pontaj { display:flex; justify-content:flex-end; gap:6px; margin:0 0 8px; }
 .vz #pontaj #bar-pontaj button { width:auto; min-height:32px; margin:0; padding:4px 12px; font-size:.82rem; font-weight:700; background:var(--accent); color:var(--on-accent); border:1.5px solid var(--accent); }
+
+/* Azi în școală: cifre secundare și absenți grupați pe motiv */
+.vz .orm .az-mai, .vz .orm .az-grup { margin:12px 0; border:1.5px solid var(--line, #bbb); border-radius:12px; background:var(--card); }
+.vz .orm .az-mai > summary, .vz .orm .az-grup > summary { cursor:pointer; padding:12px 14px; font-weight:800; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.vz .orm .az-mai > summary::-webkit-details-marker, .vz .orm .az-grup > summary::-webkit-details-marker { display:none; }
+.vz .orm .az-mai > summary::before, .vz .orm .az-grup > summary::before { content:"▸"; margin-right:8px; }
+.vz .orm .az-mai[open] > summary::before, .vz .orm .az-grup[open] > summary::before { content:"▾"; }
+.vz .orm .az-mai > :not(summary), .vz .orm .az-grup > :not(summary) { margin-left:12px; margin-right:12px; }
+.vz .orm .az-mai[open], .vz .orm .az-grup[open] { padding-bottom:10px; }
