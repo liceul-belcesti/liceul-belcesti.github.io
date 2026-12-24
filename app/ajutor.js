@@ -1,6 +1,6 @@
 // Ajutor: asistent care explică platforma (doar administratorul; verificat și pe server, în funcția „ajutor”).
-import { db, h, umple } from "./core.js?v=20261224h";
-import { fereastra } from "./ui.js?v=20261224h";
+import { db, h, umple } from "./core.js?v=20261224i";
+import { fereastra } from "./ui.js?v=20261224i";
 
 const conv = []; // conversația rămâne cât timp pagina e deschisă
 const SALUT = "Salut! Întreabă-mă, de exemplu: „cum generez graficul de serviciu?” sau „cum adaug un concediu de creștere a copilului?”.";
