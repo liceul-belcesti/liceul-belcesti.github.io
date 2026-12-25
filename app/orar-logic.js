@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225z";
+import { db, iso, dinIso } from "./core.js?v=20261226a";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -91,15 +91,15 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   const doarCcc = motive.length > 0 && motive.every((m) => m === "CCC"); // titularul în concediu pentru creșterea copilului: orele nu mai sunt ale lui
   if (!info.suspendat && w <= 4) {
     const cheie = (o, c) => o + "|" + c;
-    // orele mele acoperite efectiv prin pontaj / concediu lung (identificat după nume, ca restul)
-    const acop = new Map(prgZi.filter((x) => x.tip === "acoperita").map((x) => [cheie(x.ora, x.clasa), x.inlocuitor_nume]));
+    // orele mele acoperite efectiv prin pontaj / concediu lung (comparația cu refuzul se face după persoană, nu după nume)
+    const acop = new Map(prgZi.filter((x) => x.tip === "acoperita").map((x) => [cheie(x.ora, x.clasa), { nume: x.inlocuitor_nume, persoana: x.inlocuitor_persoana || null }]));
     const vazute = new Set();
     // baza proprie: rânduri noi (nu se modifică `date.data`), fără rânduri identice
     const baza = (doarCcc ? [] : ore).filter((r) => r.zi === w + 1).filter((r) => { const k = cheie(r.ora, r.clasa); if (vazute.has(k)) return false; vazute.add(k); return true; }).map((r) => {
       const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa), c = acop.get(cheie(r.ora, r.clasa));
       let pl = p;
-      // aceeași regulă ca în „Azi în școală”: dacă planul are refuz (sau nimic) și pontajul desemnează efectiv pe altcineva, contează desemnarea efectivă; același nume rămâne „refuzat / de verificat”
-      if (c && (!p || p.mod === "neacoperita" || (p.mod === "inlocuitor" && p.acceptare === "refuzat" && p.inlocuitor !== c))) pl = { ...(p || {}), mod: "inlocuitor", inlocuitor: c, acceptare: "efectiv" };
+      // aceeași regulă ca în „Azi în școală”: dacă planul are refuz (sau nimic) și pontajul desemnează efectiv pe altcineva, contează desemnarea efectivă; aceeași persoană sau persoană necunoscută (fără id) rămâne „refuzat / de verificat”
+      if (c && (!p || p.mod === "neacoperita" || (p.mod === "inlocuitor" && p.acceptare === "refuzat" && !!(c.persoana && p.inlocuitor_persoana && p.inlocuitor_persoana !== c.persoana)))) pl = { ...(p || {}), mod: "inlocuitor", inlocuitor: c.nume, inlocuitor_persoana: c.persoana, acceptare: "efectiv" };
       if (absentMotiv) pl = { ...(pl || { mod: "absent" }), motiv: absentMotiv };
       return pl ? { ...r, plan: pl } : { ...r };
     });
@@ -131,7 +131,7 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   // preluarea serviciului nu se prezintă ca sigură dacă cel care preia a refuzat suplinirea orei corespunzătoare (după regula din „Azi în școală”)
   const oreRefuz = new Set(plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor" && x.acceptare === "refuzat").map((x) => x.ora));
   const refuzPreia = (x) => (x.pauza ? oreRefuz.has(x.pauza) : oreRefuz.size > 0);
-  const refuzDeAlt = (x) => x.preia_nume && plan.some((p) => p.eu_absent && p.mod === "inlocuitor" && p.acceptare === "refuzat" && p.inlocuitor === x.preia_nume && (!x.pauza || p.ora === x.pauza));
+  const refuzDeAlt = (x) => x.preia_nume && plan.some((p) => p.eu_absent && p.mod === "inlocuitor" && p.acceptare === "refuzat" && p.inlocuitor_persoana && x.preia_persoana && p.inlocuitor_persoana === x.preia_persoana && (!x.pauza || p.ora === x.pauza));
   // absent toată ziua (pontaj / concediu): tot serviciul propriu nepreluat rămâne marcat „nu este preluat de nimeni”, iar serviciu de preluat nu primește
   const svX = [...absente.map((x) => ({ ...x, nota: x.preia_nume ? (refuzDeAlt(x) ? x.preia_nume + " a refuzat suplinirea · de verificat" : "preluat de " + x.preia_nume) : "nu este preluat de nimeni" })), ...(absentMotiv ? svBaza.filter((x) => !cheiAbs.has(cheieSv(x))).map((x) => ({ ...x, nota: "nu este preluat de nimeni" })) : [])];
   const svR = absentMotiv ? [] : [...svBaza.filter((x) => !cheiAbs.has(cheieSv(x))), ...preZi.filter((x) => x.eu_preia).map((x) => ({ ...x, zi: w + 1, nota: "în locul lui " + x.de_nume + (refuzPreia(x) ? " · ai refuzat suplinirea · de verificat" : "") }))];
