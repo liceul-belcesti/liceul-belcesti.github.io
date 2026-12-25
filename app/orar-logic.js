@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225s";
+import { db, iso, dinIso } from "./core.js?v=20261225t";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -27,12 +27,13 @@ export async function incarcaDateOrar() {
 }
 // serviciul preluat și absențele/înlocuirile din pontaj pentru o zi (pentru pagina Acasă)
 export async function incarcaExtraZi(f) {
-  const [a, b] = await Promise.all([db.rpc("serviciu_preluat_propriu", { p_de: f, p_pana: f }), db.rpc("program_propriu", { p_de: f, p_pana: f })]);
-  return { pre: !a.error && Array.isArray(a.data) ? a.data : [], prg: !b.error && Array.isArray(b.data) ? b.data : [] };
+  // la eroare întoarce null pentru sursa respectivă (nu listă goală): apelantul păstrează ultimele date bune și avertizează
+  const [a, b] = await Promise.all([sigur(db.rpc("serviciu_preluat_propriu", { p_de: f, p_pana: f })), sigur(db.rpc("program_propriu", { p_de: f, p_pana: f }))]);
+  return { pre: a && !a.error && Array.isArray(a.data) ? a.data : null, prg: b && !b.error && Array.isArray(b.data) ? b.data : null };
 }
 export async function incarcaPlanZi(f) {
-  const { data, error } = await db.rpc("plan_propriu", { p_de: f, p_pana: f });
-  return error || !Array.isArray(data) ? [] : data.filter((x) => x.data === f);
+  const r = await sigur(db.rpc("plan_propriu", { p_de: f, p_pana: f }));
+  return !r || r.error || !Array.isArray(r.data) ? null : r.data.filter((x) => x.data === f);
 }
 
 const anPentru = (f, cal, ani) => {
@@ -62,7 +63,7 @@ const svPauze = (rows) => { const g = new Map(); rows.filter((x) => x.pauza).for
 const svSchimburi = (rows) => rows.filter((x) => !x.pauza && x.schimb).map((x) => ({ loc: locSv(x), text: (x.schimb === "dimineata" ? "dimineața" : x.schimb === "dupa_amiaza" ? "după-amiaza" : x.schimb) + (x.ore_interval ? " · " + x.ore_interval : ""), nota: x.nota }));
 const MOTIV_ABS = { CO: "concediu de odihnă", CM: "concediu medical", CCC: "concediu pentru creșterea copilului", I: "învoire", BP: "bilet de trimitere", AM: "absență motivată", M: "absență motivată", O: "absență", N: "absență" };
 export const motivAbs = (c) => MOTIV_ABS[c] || c;
-const textPlanBaza = (p) => p.mod === "absent" ? "" : p.mod === "inlocuitor" && p.acceptare === "refuzat" ? p.inlocuitor + " a refuzat suplinirea · ora nu are încă suplinitor" : p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor + (p.acceptare === "in_asteptare" ? " (încă neacceptat)" : "") : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
+const textPlanBaza = (p) => p.mod === "absent" ? "" : p.mod === "sup_refuzata" ? (p.mixt ? "Stări diferite pentru aceeași oră · de verificat" : "Ai refuzat suplinirea · de verificat") : p.mod === "inlocuitor" && p.acceptare === "refuzat" ? p.inlocuitor + " a refuzat suplinirea · de verificat" : p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor + (p.acceptare === "in_asteptare" ? " (încă neacceptat)" : "") : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
 export const textPlan = (p) => p.motiv ? "Ești absent · " + p.motiv + (textPlanBaza(p) ? " · " + textPlanBaza(p) : "") : textPlanBaza(p);
 export const detOra = (r) => (r.eticheta || r.clasa) + (r.text || r.complet ? " · " + (r.text || r.complet) : "");
 
@@ -83,15 +84,35 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   const absentMotiv = motive.length ? motive.map(motivAbs).join(", ") : "";
   const doarCcc = motive.length > 0 && motive.every((m) => m === "CCC"); // titularul în concediu pentru creșterea copilului: orele nu mai sunt ale lui
   if (!info.suspendat && w <= 4) {
-    const baza = (doarCcc ? [] : ore).filter((r) => r.zi === w + 1).map((r) => { const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa); return absentMotiv ? { ...r, plan: { ...(p || { mod: "absent" }), motiv: absentMotiv } } : p ? { ...r, plan: p } : r; });
-    const dePlan = new Set(plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor").map((x) => x.ora + "|" + x.clasa)); // aceeași oră din plan și din pontaj se numără o dată
-    const sup = absentMotiv ? [] : [
-      ...plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor" && x.acceptare !== "refuzat").map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent + (x.acceptare === "in_asteptare" ? " · încă neacceptată" : ""), sup: true })),
-      ...[...new Map(prgZi.filter((x) => x.tip === "inlocuiesc" && !dePlan.has(x.ora + "|" + x.clasa)).map((x) => [x.ora + "|" + x.clasa, x])).values()].map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent_nume, sup: true }))
-    ];
+    const cheie = (o, c) => o + "|" + c;
+    // orele mele acoperite efectiv prin pontaj / concediu lung (identificat după nume, ca restul)
+    const acop = new Map(prgZi.filter((x) => x.tip === "acoperita").map((x) => [cheie(x.ora, x.clasa), x.inlocuitor_nume]));
+    const vazute = new Set();
+    // baza proprie: rânduri noi (nu se modifică `date.data`), fără rânduri identice
+    const baza = (doarCcc ? [] : ore).filter((r) => r.zi === w + 1).filter((r) => { const k = cheie(r.ora, r.clasa); if (vazute.has(k)) return false; vazute.add(k); return true; }).map((r) => {
+      const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa), c = acop.get(cheie(r.ora, r.clasa));
+      let pl = p;
+      // aceeași regulă ca în „Azi în școală”: dacă planul are refuz (sau nimic) și pontajul desemnează efectiv pe altcineva, contează desemnarea efectivă; același nume rămâne „refuzat / de verificat”
+      if (c && (!p || p.mod === "neacoperita" || (p.mod === "inlocuitor" && p.acceptare === "refuzat" && p.inlocuitor !== c))) pl = { ...(p || {}), mod: "inlocuitor", inlocuitor: c, acceptare: "efectiv" };
+      if (absentMotiv) pl = { ...(pl || { mod: "absent" }), motiv: absentMotiv };
+      return pl ? { ...r, plan: pl } : { ...r };
+    });
+    const dePlan = new Set(plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor").map((x) => cheie(x.ora, x.clasa))); // aceeași oră din plan și din pontaj se numără o dată
+    const activeBaza = new Set(baza.filter((r) => !r.plan).map((r) => cheie(r.ora, r.clasa))); // aceeași clasă și oră ca ora proprie: clase reunite sau duplicat, nu o obligație în plus
+    const grup = new Map();
+    plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor").forEach((x) => { const k = cheie(x.ora, x.clasa); if (!grup.has(k)) grup.set(k, []); grup.get(k).push(x); });
+    const supPlan = [...grup.values()].map((g) => {
+      const x = g[0], refuz = g.some((y) => y.acceptare === "refuzat"), mixt = refuz && g.some((y) => y.acceptare !== "refuzat"), asteapta = g.some((y) => y.acceptare === "in_asteptare");
+      const baz = { an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, sup: true, text: "Suplinire · în locul lui " + [...new Set(g.map((y) => y.absent))].join(", ") };
+      return refuz ? { ...baz, plan: { mod: "sup_refuzata", mixt } } : { ...baz, text: baz.text + (asteapta ? " · încă neacceptată" : "") };
+    });
+    const supPontaj = [...new Map(prgZi.filter((x) => x.tip === "inlocuiesc" && !dePlan.has(cheie(x.ora, x.clasa))).map((x) => [cheie(x.ora, x.clasa), x])).values()]
+      .map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent_nume, sup: true }));
+    const sup = absentMotiv ? [] : [...supPlan, ...supPontaj].filter((x) => !activeBaza.has(cheie(x.ora, x.clasa)));
     lista = [...baza, ...sup].sort((x, y) => x.ora - y.ora || String(x.clasa).localeCompare(String(y.clasa), "ro"));
-    // două ore diferite în același timp (aceeași clasă = clase reunite, nu se semnalează)
-    lista.forEach((x) => { if (!x.plan && lista.some((y) => y !== x && !y.plan && y.ora === x.ora && y.clasa !== x.clasa)) x.suprapus = true; });
+    // două ore diferite în același timp, doar între obligațiile active (aceeași clasă = clase reunite; practica și orele cu plan nu intră)
+    const activa = (r) => !r.plan && !prac.has(r.clasa);
+    lista.forEach((x) => { if (activa(x) && lista.some((y) => y !== x && activa(y) && y.ora === x.ora && y.clasa !== x.clasa)) x.suprapus = true; });
   }
   const active = lista.filter((r) => !prac.has(r.clasa) && !r.plan);
   // serviciul preluat (din „serviciu_preluat_propriu”): al meu preluat de altcineva ies din „svR” și merg în „svX”; serviciul altora preluat de mine intră în „svR”
@@ -99,9 +120,13 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   const preZi = info.suspendat ? [] : (pre || []).filter((x) => x.data === f);
   const cheieSv = (x) => [x.zona, x.sediu, x.corp, x.pauza || "", x.schimb || ""].join("|");
   const absente = preZi.filter((x) => x.eu_absent), cheiAbs = new Set(absente.map(cheieSv));
+  // preluarea serviciului nu se prezintă ca sigură dacă cel care preia a refuzat suplinirea orei corespunzătoare (după regula din „Azi în școală”)
+  const oreRefuz = new Set(plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor" && x.acceptare === "refuzat").map((x) => x.ora));
+  const refuzPreia = (x) => (x.pauza ? oreRefuz.has(x.pauza) : oreRefuz.size > 0);
+  const refuzDeAlt = (x) => x.preia_nume && plan.some((p) => p.eu_absent && p.mod === "inlocuitor" && p.acceptare === "refuzat" && p.inlocuitor === x.preia_nume && (!x.pauza || p.ora === x.pauza));
   // absent toată ziua (pontaj / concediu): tot serviciul propriu nepreluat rămâne marcat „nu este preluat de nimeni”, iar serviciu de preluat nu primește
-  const svX = [...absente.map((x) => ({ ...x, nota: x.preia_nume ? "preluat de " + x.preia_nume : "nu este preluat de nimeni" })), ...(absentMotiv ? svBaza.filter((x) => !cheiAbs.has(cheieSv(x))).map((x) => ({ ...x, nota: "nu este preluat de nimeni" })) : [])];
-  const svR = absentMotiv ? [] : [...svBaza.filter((x) => !cheiAbs.has(cheieSv(x))), ...preZi.filter((x) => x.eu_preia).map((x) => ({ ...x, zi: w + 1, nota: "în locul lui " + x.de_nume }))];
+  const svX = [...absente.map((x) => ({ ...x, nota: x.preia_nume ? (refuzDeAlt(x) ? x.preia_nume + " a refuzat suplinirea · de verificat" : "preluat de " + x.preia_nume) : "nu este preluat de nimeni" })), ...(absentMotiv ? svBaza.filter((x) => !cheiAbs.has(cheieSv(x))).map((x) => ({ ...x, nota: "nu este preluat de nimeni" })) : [])];
+  const svR = absentMotiv ? [] : [...svBaza.filter((x) => !cheiAbs.has(cheieSv(x))), ...preZi.filter((x) => x.eu_preia).map((x) => ({ ...x, zi: w + 1, nota: "în locul lui " + x.de_nume + (refuzPreia(x) ? " · ai refuzat suplinirea · de verificat" : "") }))];
   const cur = active.find((r) => mN >= stOra(r.ora) && mN < stOra(r.ora) + 50);
   const urm = cur ? null : active.find((r) => stOra(r.ora) > mN);
   return { id, ore, info, lista, active, prac, cur, urm, mN, absentMotiv, svR, svP: svPauze(svR), svS: svSchimburi(svR), svXP: svPauze(svX).map((g) => ({ ...g, x: true })), svXS: svSchimburi(svX).map((g) => ({ ...g, x: true })) };

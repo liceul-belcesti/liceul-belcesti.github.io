@@ -1,15 +1,15 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261225s";
-import { svgIcon } from "./ui.js?v=20261225s";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261225s";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261225s";
-import { incarcaDateOrar, incarcaPlanZi, incarcaExtraZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261225s";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261225s";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261225t";
+import { svgIcon } from "./ui.js?v=20261225t";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261225t";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261225t";
+import { incarcaDateOrar, incarcaPlanZi, incarcaExtraZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261225t";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261225t";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
 export async function randeaza(zona) {
-  let orar = null, plan = [], extra = { pre: [], prg: [] }, gataOrar = false, vii = true;
+  let orar = null, plan = [], extra = { pre: [], prg: [] }, gataOrar = false, vii = true, surseOk = true, dataSurse = "";
   const sectiuni = { erou: h("section", { class: "erou ascuns", role: "button", tabindex: 0 }),
     cal: h("section", { class: "card ascuns", "aria-label": "În calendarul tău azi" }), anunt: h("section", { class: "card ascuns", "aria-label": "Anunțuri" }) };
 
@@ -70,6 +70,7 @@ export async function randeaza(zona) {
       h("div", { class: "cap" }, h("span", { class: "et", text: et }), h("span", { class: "dr", text: dr })),
       h("div", { class: "mare" + (text ? " text" : ""), text: mare }), sub ? h("div", { class: "sub", text: sub }) : null,
       sv.length ? h("div", { class: "sv" }, svgIcon("pin", 18), h("span", { text: "Serviciu · " + sv.join(" · ") })) : null,
+      surseOk ? null : h("div", { class: "om-mic", role: "status", text: "Absențele și suplinirile de azi nu s-au putut verifica: programul poate fi neactualizat." }),
       arataOre ? h("div", { class: "casute-ore", role: "list", "aria-label": "Orele de azi" }, lista.map((x) => {
         const practica = prac.has(x.clasa), gata = !practica && !x.plan && stOra(x.ora) + 50 <= mN, eAcum = x === cur, eUrm = x === urm;
         const nota = practica ? "practică" : x.plan ? textPlan(x.plan) : "";
@@ -123,7 +124,16 @@ export async function randeaza(zona) {
     if (!stare.angajat) return;
     try {
       const d = await incarcaDateOrar(); if (!vii) return;
-      orar = d; plan = d ? await incarcaPlanZi(azi()) : []; extra = d ? await incarcaExtraZi(azi()) : { pre: [], prg: [] }; gataOrar = true; deseneazaOrar();
+      orar = d;
+      if (d) {
+        const f = azi();
+        if (dataSurse !== f) { plan = []; extra = { pre: [], prg: [] }; surseOk = true; dataSurse = f; } // altă zi: datele de ieri nu se mai folosesc
+        const [p, e] = await Promise.all([incarcaPlanZi(f), incarcaExtraZi(f)]); if (!vii) return;
+        // o sursă căzută nu devine „fără absențe / fără suplinire”: rămân ultimele date bune și apare o notă
+        if (p !== null) plan = p; if (e.pre !== null) extra.pre = e.pre; if (e.prg !== null) extra.prg = e.prg;
+        surseOk = p !== null && e.pre !== null && e.prg !== null;
+      } else { plan = []; extra = { pre: [], prg: [] }; surseOk = true; }
+      gataOrar = true; deseneazaOrar();
     } catch (_) { /* rămâne ce se vedea */ }
   }
   let ultima = 0;

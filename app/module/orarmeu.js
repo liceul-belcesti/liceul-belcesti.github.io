@@ -1,8 +1,8 @@
 // Orarul meu: ziua (cu ora curentă și linia timpului) și săptămâna, serviciul pe școală, practica, suplinirile, tipărirea.
-import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225s";
-import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225s";
-import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225s";
-import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225s";
+import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225t";
+import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225t";
+import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225t";
+import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225t";
 
 const ZL = ZL7.slice(0, 5);
 const el = (cls, ...copii) => h("div", { class: cls }, ...copii);
@@ -51,6 +51,7 @@ export async function randeaza(zona) {
   umple(zona, capPagina("Orarul meu", "", [actiuni]), msg, corp);
   let vii = true, date = null, ultima = 0;
   const S = { mod: "zile", sel: aziD() };
+  const incarcate = new Map(), reluari = new Map(); // incarcate: începutul săptămânii -> sursele încărcate cu succes măcar o dată; reluari: timere de reîncercare după eroare
   const planC = new Map(), planT = new Map(), preC = new Map(), prgC = new Map(), eroriSurse = new Map(); // eroriSurse: începutul săptămânii -> sursele care nu s-au putut încărca
   let cartePrincipal = null, undeDeseneaza = null;
 
@@ -66,11 +67,15 @@ export async function randeaza(zona) {
       Promise.resolve(db.rpc(rpc, { p_de: k, p_pana: zileS[4] })).catch((e) => ({ error: e || true })).then(({ data: rez, error }) => {
         if (!vii) return;
         const er = eroriSurse.get(k) || new Set(), aveaEroare = er.has(rpc);
-        if (error || !Array.isArray(rez)) { planT.set(cheie, Date.now() - 75000); er.add(rpc); eroriSurse.set(k, er); if (!aveaEroare && undeDeseneaza) undeDeseneaza(); return; }
-        er.delete(rpc);
+        if (error || !Array.isArray(rez)) {
+          planT.set(cheie, Date.now() - 75000); er.add(rpc); eroriSurse.set(k, er);
+          if (!reluari.has(cheie)) reluari.set(cheie, setTimeout(() => { reluari.delete(cheie); if (vii && undeDeseneaza) undeDeseneaza(); }, 15500)); // reîncercare reală la 15 s, nu doar la următoarea redesenare
+          if (!aveaEroare && undeDeseneaza) undeDeseneaza(); return;
+        }
+        er.delete(rpc); const inc = incarcate.get(k) || new Set(); const eraComplet = inc.size === 3; inc.add(rpc); incarcate.set(k, inc);
         const inainte = JSON.stringify(zileS.map((f) => harta.get(f) || []));
         zileS.forEach((f) => harta.set(f, rez.filter((x) => x.data === f)));
-        if ((aveaEroare || JSON.stringify(zileS.map((f) => harta.get(f) || [])) !== inainte) && undeDeseneaza) undeDeseneaza();
+        if ((aveaEroare || !eraComplet && inc.size === 3 || JSON.stringify(zileS.map((f) => harta.get(f) || [])) !== inainte) && undeDeseneaza) undeDeseneaza();
       });
     });
   }
@@ -109,7 +114,7 @@ export async function randeaza(zona) {
     else if (eAzi && active.length) hero.append(h("div", { class: "mare text", text: "Orele de azi s-au încheiat" }));
     else hero.append(h("div", { class: "mare text", text: active.length ? oraS(active.length) : "Nicio oră de predat" }), active.length ? h("div", { class: "sub", text: "de la " + intervalOra(active[0].ora).split("–")[0] + " până la " + intervalOra(active[active.length - 1].ora).split("–")[1] }) : null);
     if (svR.length) hero.append(h("div", { class: "sv" }, svgIcon("pin", 18), h("span", { text: "Serviciu pe școală · " + [...svS.map((x) => x.text), ...(svP.length ? [(svP.length === 1 ? "pauza " : "pauzele ") + svP.map((g) => g.pauza + "–" + (g.pauza + 1)).join(", ")] : [])].join(" · ") })));
-    if (svXP.length || svXS.length) hero.append(h("div", { class: "sv" }, svgIcon("pin", 18), h("span", { text: "Serviciul tău este preluat · " + [...svXS.map((x) => x.text + (x.nota ? " (" + x.nota + ")" : "")), ...svXP.map((g) => "pauza " + g.pauza + "–" + (g.pauza + 1) + " (" + g.note.join("; ") + ")")].join(" · ") })));
+    if (svXP.length || svXS.length) hero.append(h("div", { class: "sv" }, svgIcon("pin", 18), h("span", { text: "Serviciul tău în această zi · " + [...svXS.map((x) => x.text + (x.nota ? " (" + x.nota + ")" : "")), ...svXP.map((g) => "pauza " + g.pauza + "–" + (g.pauza + 1) + " (" + g.note.join("; ") + ")")].join(" · ") })));
     if (active.length) hero.append(h("div", { class: "om-chips" }, sp("", oraS(active.length) + (eAzi ? " azi" : "")), sp("", "de la " + intervalOra(active[0].ora).split("–")[0]), sp("", "până la " + intervalOra(active[active.length - 1].ora).split("–")[1])));
     contin.push(hero);
     const av = aviz(info, true); if (av) contin.push(av);
@@ -187,8 +192,10 @@ export async function randeaza(zona) {
     if (date.eroareCal) probleme.push("Calendarul școlii nu s-a putut încărca: zilele libere, vacanțele și practica pot lipsi din afișare.");
     if (date.eroareSv) probleme.push("Serviciul pe școală nu s-a putut încărca.");
     if ((eroriSurse.get(iso(luS)) || new Set()).size) probleme.push("Absențele, suplinirile sau serviciul preluat nu s-au putut încărca pentru această săptămână: programul afișat poate fi neactualizat.");
-    if (S.vechi) probleme.push("Ultima reîmprospătare a eșuat: se afișează ultimele date cunoscute.");
-    if (probleme.length) principal.push(h("div", { class: "om-aviz t-eroare", role: "status" }, h("b", { text: "Date incomplete" }), ...probleme.map((t) => sp("", t)), h("button", { class: "btn text mic", type: "button", text: "Reîncearcă", onclick: () => { planT.clear(); eroriSurse.clear(); porneste(false); } })));
+    if (S.vechi) probleme.push("Ultima reîmprospătare a eșuat (sau a eșuat parțial): se afișează ultimele date cunoscute.");
+    const eroriLuna = eroriSurse.get(iso(luS)) || new Set();
+    if (!probleme.length && (incarcate.get(iso(luS)) || new Set()).size < 3 && !eroriLuna.size) principal.push(h("div", { class: "om-aviz", role: "status" }, sp("", "Se verifică absențele, suplinirile și serviciul preluat pentru această săptămână…")));
+    if (probleme.length) principal.push(h("div", { class: "om-aviz t-eroare", role: "status" }, h("b", { text: "Date incomplete" }), ...probleme.map((t) => sp("", t)), h("button", { class: "btn text mic", type: "button", text: "Reîncearcă", onclick: async () => { planT.clear(); eroriSurse.clear(); incarcate.clear(); reluari.forEach((t) => clearTimeout(t)); reluari.clear(); await porneste(false); if (vii && date && date.data.length) deseneaza(); } })));
     const { ore } = S.mod === "zile" ? ziua(principal) : saptamana(principal);
     principal.push(h("p", { class: "om-mic2", text: "Ore de 50 de minute, cu pauze de 10 minute, începând cu 8:00." }));
     const nrc = new Map(); ore.forEach((x) => nrc.set(x.clasa, (nrc.get(x.clasa) || 0) + 1));
@@ -215,9 +222,13 @@ export async function randeaza(zona) {
       return;
     }
     const eraVechi = S.vechi; S.vechi = false;
-    arataMesaj(msg, ""); ultima = Date.now();
+    // o parte căzută (calendar, serviciu) nu înlocuiește ultimele date bune cu „nimic”
+    if (date && !date.eroareCal && d.eroareCal) { d.cal = date.cal; d.eroareCal = false; S.vechi = true; }
+    if (date && !date.eroareSv && d.eroareSv) { d.sv = date.sv; d.eroareSv = false; S.vechi = true; }
+    if (!S.vechi) arataMesaj(msg, "");
+    ultima = Date.now();
     const sem = (x) => JSON.stringify([x.data, x.sv, x.cal, x.numeProf, x.eroareSv, x.eroareCal]);
-    if (date && !eraVechi && sem(date) === sem(d)) return;
+    if (date && !eraVechi && !S.vechi && sem(date) === sem(d)) return;
     date = d;
     if (!d.data.length) { // fără ore: doar serviciul, dacă există
       const cs = cardServiciu(d.sv, "Serviciul meu pe școală");
@@ -234,5 +245,5 @@ export async function randeaza(zona) {
   const mare = setInterval(() => { if (!document.hidden && vii) porneste(true); }, 300000);
   document.addEventListener("visibilitychange", reimprospata); window.addEventListener("focus", reimprospata);
   await porneste(false);
-  return () => { vii = false; clearInterval(ceas); clearInterval(mare); document.removeEventListener("visibilitychange", reimprospata); window.removeEventListener("focus", reimprospata); };
+  return () => { vii = false; reluari.forEach((t) => clearTimeout(t)); reluari.clear(); clearInterval(ceas); clearInterval(mare); document.removeEventListener("visibilitychange", reimprospata); window.removeEventListener("focus", reimprospata); };
 }
