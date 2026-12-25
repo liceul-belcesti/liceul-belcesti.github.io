@@ -8530,6 +8530,7 @@
         const k = nrm(nume), gasiti = dupaNume.get(k) || [];
         const activi = gasiti.filter((p) => !p.sters_la);
           if (activi.length > 1) { probleme.push("Rândul " + nr + " (" + nume + "): numele corespunde la mai mulți angajați activi; importul după nume nu poate alege, rândul nu se importă."); continue; }
+          if (activi.length === 1) { probleme.push("Rândul " + nr + " (" + nume + "): angajatul există deja. Această pagină veche nu mai actualizează angajați existenți; folosește aplicația nouă (exportă fișierul din platformă și importă-l cu coloana „Cod persoană”)."); continue; }
           const activ = activi[0];
         if (activ) {
           const ex = (activ.norme || []).find((n) => n.loc === loc && n.categorie === cat);
