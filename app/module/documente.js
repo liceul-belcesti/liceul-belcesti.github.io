@@ -1,9 +1,9 @@
 // Documentele mele: documentele din registru repartizate contului curent
-import { db, h, umple, fmtData, actualizeazaNotificari } from "../core.js?v=20261226d";
-import { capPagina, fereastra, mesaj, arataMesaj } from "../ui.js?v=20261226d";
-import { DIR_REG, dataOra, linie, butoaneFisiere } from "./registru-comun.js?v=20261226d";
-import { tiparesteAdeverinta } from "./adeverinta.js?v=20261226d";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261226d";
+import { db, h, umple, fmtData, actualizeazaNotificari } from "../core.js?v=20261226e";
+import { capPagina, fereastra, mesaj, arataMesaj } from "../ui.js?v=20261226e";
+import { DIR_REG, dataOra, linie, butoaneFisiere } from "./registru-comun.js?v=20261226e";
+import { tiparesteAdeverinta } from "./adeverinta.js?v=20261226e";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261226e";
 
 export async function randeaza(zona) {
   const msg = mesaj("", "");
