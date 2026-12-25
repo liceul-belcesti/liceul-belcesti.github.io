@@ -1,8 +1,8 @@
 // Orarul meu: ziua (cu ora curentă și linia timpului) și săptămâna, serviciul pe școală, practica, suplinirile, tipărirea.
-import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225r";
-import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225r";
-import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225r";
-import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225r";
+import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225s";
+import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225s";
+import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225s";
+import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225s";
 
 const ZL = ZL7.slice(0, 5);
 const el = (cls, ...copii) => h("div", { class: cls }, ...copii);
@@ -11,14 +11,16 @@ const textData = (d) => ZL7[ziSapt(d)] + ", " + fmtData(iso(d));
 const aziD = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 
 async function incarca() {
-  const [r1, r2, r3, r4] = await Promise.all([db.rpc("orar_propriu_disc"), db.rpc("serviciu_al_meu"), db.rpc("orar_calendar"), db.rpc("nume_angajat_propriu")]);
+  const sigur = (p) => Promise.resolve(p).catch((e) => ({ error: e || true }));
+  const [r1, r2, r3, r4] = await Promise.all([sigur(db.rpc("orar_propriu_disc")), sigur(db.rpc("serviciu_al_meu")), sigur(db.rpc("orar_calendar")), sigur(db.rpc("nume_angajat_propriu"))]);
   if (r1.error) return { eroare: true };
   const data = r1.data || [];
+  const eroareSv = !r2 || !!r2.error, eroareCal = !r3 || !!r3.error || !r3.data || !r3.data.structura;
   let sv = r2 && !r2.error && r2.data ? r2.data : [];
   const idAn = (sv.find((x) => x.denumire === anulScolarZilei()) || sv[0] || {}).an_id; sv = sv.filter((x) => x.an_id === idAn);
-  const cal = r3 && !r3.error && r3.data && r3.data.structura ? r3.data : { structura: [], libere: [], practica: [] };
+  const cal = eroareCal ? { structura: [], libere: [], practica: [], indisponibil: true } : r3.data;
   const ani = []; data.forEach((r) => { if (!ani.find((x) => x.id === r.an_id)) ani.push({ id: r.an_id, den: r.denumire }); });
-  return { data, sv, cal, ani, numeProf: r4 && r4.data };
+  return { data, sv, cal, ani, numeProf: r4 && r4.data, eroareSv, eroareCal };
 }
 
 // Serviciul pe școală, în cuvinte, pe zile. Pauza 1 este dintre ora 1 și ora 2.
@@ -49,23 +51,27 @@ export async function randeaza(zona) {
   umple(zona, capPagina("Orarul meu", "", [actiuni]), msg, corp);
   let vii = true, date = null, ultima = 0;
   const S = { mod: "zile", sel: aziD() };
-  const planC = new Map(), planT = new Map(), preC = new Map(), prgC = new Map();
+  const planC = new Map(), planT = new Map(), preC = new Map(), prgC = new Map(), eroriSurse = new Map(); // eroriSurse: începutul săptămânii -> sursele care nu s-au putut încărca
   let cartePrincipal = null, undeDeseneaza = null;
 
   const scrieSub = () => { const sub = zona.querySelector(".cap-pagina .sub"); if (!date) return; const t = [date.numeProf, (date.ani[0] || {}).den].filter(Boolean).join(" · "); if (sub) sub.textContent = t; else if (t) zona.querySelector(".cap-pagina h1").after(h("p", { class: "sub", text: t })); };
 
   function incarcaPlan(lu) {
-    const k = iso(lu), t = planT.get(k); if (t && Date.now() - t < 90000) return;
-    planT.set(k, Date.now());
-    const zileS = Array.from({ length: 5 }, (_, i) => iso(adauga(lu, i)));
-    // trei surse independente, fiecare se reîmprospătează pe săptămâna afișată; ecranul se redesenează doar dacă s-a schimbat ceva
+    const k = iso(lu), zileS = Array.from({ length: 5 }, (_, i) => iso(adauga(lu, i)));
+    // trei surse independente, fiecare se reîmprospătează pe săptămâna afișată (la 90 s; după o eroare se reia la 15 s);
+    // la eroare rămân ultimele date cunoscute și apare un avertisment local; ecranul se redesenează doar dacă s-a schimbat ceva
     [["plan_propriu", planC], ["serviciu_preluat_propriu", preC], ["program_propriu", prgC]].forEach(([rpc, harta]) => {
-      db.rpc(rpc, { p_de: k, p_pana: zileS[4] }).then(({ data: rez, error }) => {
-        if (error || !Array.isArray(rez) || !vii) return;
+      const cheie = rpc + "|" + k, t = planT.get(cheie); if (t && Date.now() - t < 90000) return;
+      planT.set(cheie, Date.now());
+      Promise.resolve(db.rpc(rpc, { p_de: k, p_pana: zileS[4] })).catch((e) => ({ error: e || true })).then(({ data: rez, error }) => {
+        if (!vii) return;
+        const er = eroriSurse.get(k) || new Set(), aveaEroare = er.has(rpc);
+        if (error || !Array.isArray(rez)) { planT.set(cheie, Date.now() - 75000); er.add(rpc); eroriSurse.set(k, er); if (!aveaEroare && undeDeseneaza) undeDeseneaza(); return; }
+        er.delete(rpc);
         const inainte = JSON.stringify(zileS.map((f) => harta.get(f) || []));
         zileS.forEach((f) => harta.set(f, rez.filter((x) => x.data === f)));
-        if (JSON.stringify(zileS.map((f) => harta.get(f) || [])) !== inainte && undeDeseneaza) undeDeseneaza();
-      }).catch(() => {});
+        if ((aveaEroare || JSON.stringify(zileS.map((f) => harta.get(f) || [])) !== inainte) && undeDeseneaza) undeDeseneaza();
+      });
     });
   }
   const rez = (d) => {
@@ -176,6 +182,13 @@ export async function randeaza(zona) {
     const nav = el("om-nav", h("button", { class: "buton-icon", type: "button", "aria-label": S.mod === "zile" ? "Ziua precedentă" : "Săptămâna precedentă", onclick: () => { S.sel = S.mod === "zile" ? adauga(S.sel, -1) : adauga(luS, -7); deseneaza(); } }, svgIcon("stanga")),
       inp, h("button", { class: "buton-icon", type: "button", "aria-label": S.mod === "zile" ? "Ziua următoare" : "Săptămâna următoare", onclick: () => { S.sel = S.mod === "zile" ? adauga(S.sel, 1) : adauga(luS, 7); deseneaza(); } }, svgIcon("dreapta")));
     const principal = [el("om-sus", comut, bAzi, nav)];
+    // surse care nu s-au încărcat: avertisment local, nu orar prezentat ca normal sau zi liberă
+    const probleme = [];
+    if (date.eroareCal) probleme.push("Calendarul școlii nu s-a putut încărca: zilele libere, vacanțele și practica pot lipsi din afișare.");
+    if (date.eroareSv) probleme.push("Serviciul pe școală nu s-a putut încărca.");
+    if ((eroriSurse.get(iso(luS)) || new Set()).size) probleme.push("Absențele, suplinirile sau serviciul preluat nu s-au putut încărca pentru această săptămână: programul afișat poate fi neactualizat.");
+    if (S.vechi) probleme.push("Ultima reîmprospătare a eșuat: se afișează ultimele date cunoscute.");
+    if (probleme.length) principal.push(h("div", { class: "om-aviz t-eroare", role: "status" }, h("b", { text: "Date incomplete" }), ...probleme.map((t) => sp("", t)), h("button", { class: "btn text mic", type: "button", text: "Reîncearcă", onclick: () => { planT.clear(); eroriSurse.clear(); porneste(false); } })));
     const { ore } = S.mod === "zile" ? ziua(principal) : saptamana(principal);
     principal.push(h("p", { class: "om-mic2", text: "Ore de 50 de minute, cu pauze de 10 minute, începând cu 8:00." }));
     const nrc = new Map(); ore.forEach((x) => nrc.set(x.clasa, (nrc.get(x.clasa) || 0) + 1));
@@ -192,11 +205,19 @@ export async function randeaza(zona) {
   undeDeseneaza = deseneaza;
 
   async function porneste(tacut) {
-    const d = await incarca(); if (!vii) return;
-    if (d.eroare) { if (!tacut) arataMesaj(msg, "Orarul nu a putut fi încărcat. Încearcă din nou."); return; }
+    let d;
+    try { d = await incarca(); } catch (e) { d = { eroare: true }; }
+    if (!vii) return;
+    if (d.eroare) {
+      if (date) { S.vechi = true; deseneaza(); return; } // rămân ultimele date cunoscute, cu avertisment
+      umple(corp, h("div", { class: "card gol-stare" }, h("b", { text: "Orarul nu a putut fi încărcat" }), "Verifică conexiunea și încearcă din nou.", h("button", { class: "btn mic", type: "button", text: "Reîncearcă", onclick: () => porneste(false) })));
+      if (!tacut) arataMesaj(msg, "Orarul nu a putut fi încărcat. Încearcă din nou.");
+      return;
+    }
+    const eraVechi = S.vechi; S.vechi = false;
     arataMesaj(msg, ""); ultima = Date.now();
-    const sem = (x) => JSON.stringify([x.data, x.sv, x.cal]);
-    if (date && sem(date) === sem(d)) return;
+    const sem = (x) => JSON.stringify([x.data, x.sv, x.cal, x.numeProf, x.eroareSv, x.eroareCal]);
+    if (date && !eraVechi && sem(date) === sem(d)) return;
     date = d;
     if (!d.data.length) { // fără ore: doar serviciul, dacă există
       const cs = cardServiciu(d.sv, "Serviciul meu pe școală");

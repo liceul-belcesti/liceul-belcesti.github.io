@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225r";
+import { db, iso, dinIso } from "./core.js?v=20261225s";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -12,15 +12,18 @@ const TIP_LIBER = { legala: "Zi liberă legală", men: "Zi liberă stabilită de
 export const ordClasa = (x, y) => { const f = (c) => { const m = /^(\d+)(.*)$/.exec(c); return m ? [Number(m[1]), m[2]] : [99, c]; }; const p = f(x), q = f(y); return p[0] - q[0] || p[1].localeCompare(q[1], "ro", { numeric: true }); };
 export const anulScolarZilei = () => { const d = new Date(); const y = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; return y + "–" + (y + 1); };
 
+// o cerere care eșuează (inclusiv eroare de rețea) nu strică restul: întoarce {error}
+const sigur = (p) => Promise.resolve(p).catch((e) => ({ error: e || true }));
 export async function incarcaDateOrar() {
-  const [r1, r2, r3, r4] = await Promise.all([db.rpc("orar_propriu_disc"), db.rpc("serviciu_al_meu"), db.rpc("orar_calendar"), db.rpc("nume_angajat_propriu")]);
+  const [r1, r2, r3, r4] = await Promise.all([sigur(db.rpc("orar_propriu_disc")), sigur(db.rpc("serviciu_al_meu")), sigur(db.rpc("orar_calendar")), sigur(db.rpc("nume_angajat_propriu"))]);
   if (r1.error || !r1.data || !r1.data.length) return null;
   const data = r1.data;
+  const eroareSv = !r2 || !!r2.error, eroareCal = !r3 || !!r3.error || !r3.data || !r3.data.structura;
   let sv = r2 && !r2.error && r2.data ? r2.data : [];
   const idAn = (sv.find((x) => x.denumire === anulScolarZilei()) || sv[0] || {}).an_id; sv = sv.filter((x) => x.an_id === idAn);
-  const cal = r3 && !r3.error && r3.data && r3.data.structura ? r3.data : { structura: [], libere: [], practica: [] };
+  const cal = eroareCal ? { structura: [], libere: [], practica: [], indisponibil: true } : r3.data;
   const ani = []; data.forEach((r) => { if (!ani.find((x) => x.id === r.an_id)) ani.push({ id: r.an_id, den: r.denumire }); });
-  return { data, sv, cal, ani, numeProf: r4 && r4.data };
+  return { data, sv, cal, ani, numeProf: r4 && r4.data, eroareSv, eroareCal };
 }
 // serviciul preluat și absențele/înlocuirile din pontaj pentru o zi (pentru pagina Acasă)
 export async function incarcaExtraZi(f) {
@@ -46,12 +49,12 @@ export function infoZi(d, cal, claseMele) {
   const cur = per.find((x) => x.tip === "cursuri");
   const prim = cal.structura.length ? cal.structura.reduce((m, x) => (x.de_la < m ? x.de_la : m), "9999") : "0000";
   const practica = [...new Map(cal.practica.filter((x) => x.de_la <= f && f <= x.pana_la && (claseMele.has(x.clasa) || x.al_meu)).map((x) => [x.clasa, x])).values()].sort((x, y) => ordClasa(x.clasa, y.clasa));
-  const i = { f, w, modul: cur ? cur.denumire : "", practica, suspendat: false, tip: "cursuri", titlu: "", sub: "" };
+  const i = { f, w, modul: cur ? cur.denumire : "", practica, suspendat: false, tip: "cursuri", titlu: "", sub: "", calIndisponibil: !!cal.indisponibil }; // calendar indisponibil: nu se declară „în afara anului”, ziua rămâne cu orele ei
   if (lib) Object.assign(i, { suspendat: true, tip: "liber", titlu: lib.motiv || "Zi liberă", sub: TIP_LIBER[lib.tip] || "Zi liberă" });
   else if (w > 4) Object.assign(i, { suspendat: true, tip: "weekend", titlu: ZL7[w], sub: "Weekend" });
   else if (vac) Object.assign(i, { suspendat: true, tip: "vacanta", titlu: vac.denumire, sub: "Nu se țin ore" });
   else if (alt) Object.assign(i, { suspendat: true, tip: "program", titlu: alt.denumire, sub: "Program special – orele nu se țin după orar" });
-  else if (!per.length) Object.assign(i, { suspendat: true, tip: "afara", titlu: f < prim ? "Înainte de începutul anului școlar" : "În afara anului școlar", sub: "Nu se țin ore" });
+  else if (!per.length && !cal.indisponibil) Object.assign(i, { suspendat: true, tip: "afara", titlu: f < prim ? "Înainte de începutul anului școlar" : "În afara anului școlar", sub: "Nu se țin ore" });
   return i;
 };
 const locSv = (x) => [x.sediu && x.sediu !== "Centru" ? x.sediu : "", x.corp && x.corp !== "Corp unic" && x.corp !== x.zona ? x.corp : "", x.zona].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");

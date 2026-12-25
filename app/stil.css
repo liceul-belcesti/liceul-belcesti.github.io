@@ -1421,3 +1421,5 @@ details.co-vac>summary .co-antet{padding:0;background:transparent;width:100%}
 .co-gol.nel{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:46px;font-size:1.05rem;font-weight:700;line-height:1.1}
 .co-gol.nel .co-et-zi{font-size:.56rem;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;text-align:center;word-break:break-word}
 .om-sr.preluat { opacity:.65; }
+.om-aviz.t-eroare { border:1.5px dashed var(--warn); background:transparent; box-shadow:none; gap:4px; margin-top:12px; align-items:flex-start; }
+.om-aviz.t-eroare .btn { margin-top:6px; }
