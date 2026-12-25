@@ -1,7 +1,7 @@
 // Ecranele de intrare: autentificare, creare cont, completarea datelor, parola uitată, parola nouă.
-import { db, h, $ } from "./core.js?v=20261226h";
-import { camp, arataMesaj, mesaj } from "./ui.js?v=20261226h";
-import { butonInstalare } from "./instalare.js?v=20261226h";
+import { db, h, $ } from "./core.js?v=20261226i";
+import { camp, arataMesaj, mesaj } from "./ui.js?v=20261226i";
+import { butonInstalare } from "./instalare.js?v=20261226i";
 
 export const MESAJ_ASTEPTARE = "Contul tău a fost creat și așteaptă aprobarea administratorului. Vei putea intra după aprobare.";
 export const MESAJ_FARA_ACCES = "Contul tău nu are acces la platformă. Contactează administratorul.";
