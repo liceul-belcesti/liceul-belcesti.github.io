@@ -1,15 +1,15 @@
 // Pagina Acasă: salut, cardul „Azi”, orele zilei, calendarul de azi, anunțuri noi, notificările pe telefon și casetele modulelor (telefon).
-import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261225p";
-import { svgIcon } from "./ui.js?v=20261225p";
-import { esteIntunecat, comutaTema } from "./tema.js?v=20261225p";
-import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261225p";
-import { incarcaDateOrar, incarcaPlanZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261225p";
-import { cardNotificariTelefon } from "./notif-tel.js?v=20261225p";
+import { db, h, umple, stare, azi, iso, fmtData, ZILE, p2, modulePentruVedere, rolurileVazute, MODULE, titluModul, descriereModul, poate, actualizeazaNotificari, cuIntarziere } from "./core.js?v=20261225q";
+import { svgIcon } from "./ui.js?v=20261225q";
+import { esteIntunecat, comutaTema } from "./tema.js?v=20261225q";
+import { naviga, deschideContul, deschideClopot } from "./shell.js?v=20261225q";
+import { incarcaDateOrar, incarcaPlanZi, incarcaExtraZi, rezumatZi, hm, stOra, intervalOra, stPauza, textPlan, detOra } from "./orar-logic.js?v=20261225q";
+import { cardNotificariTelefon } from "./notif-tel.js?v=20261225q";
 
 const salutZi = () => { const o = new Date().getHours(); return o >= 5 && o < 12 ? "Bună dimineața" : o >= 12 && o < 18 ? "Bună ziua" : "Bună seara"; };
 
 export async function randeaza(zona) {
-  let orar = null, plan = [], gataOrar = false, vii = true;
+  let orar = null, plan = [], extra = { pre: [], prg: [] }, gataOrar = false, vii = true;
   const sectiuni = { erou: h("section", { class: "erou ascuns", role: "button", tabindex: 0 }),
     cal: h("section", { class: "card ascuns", "aria-label": "În calendarul tău azi" }), anunt: h("section", { class: "card ascuns", "aria-label": "Anunțuri" }) };
 
@@ -52,11 +52,12 @@ export async function randeaza(zona) {
   function deseneazaOrar() {
     const { erou } = sectiuni;
     if (!orar) { erou.classList.add("ascuns"); return; }
-    const acum = new Date(), r = rezumatZi(orar, new Date(acum.getFullYear(), acum.getMonth(), acum.getDate()), plan, acum);
-    const { info, lista, active, prac, cur, urm, mN, svP, svS } = r;
+    const acum = new Date(), r = rezumatZi(orar, new Date(acum.getFullYear(), acum.getMonth(), acum.getDate()), plan, acum, extra.pre, extra.prg);
+    const { info, lista, active, prac, cur, urm, mN, svP, svS, absentMotiv } = r;
     const facute = info.suspendat ? 0 : active.filter((x) => stOra(x.ora) + 50 <= mN).length;
     let et = "AZI", dr = "", mare = "", sub = "", text = false;
     if (info.suspendat) { mare = info.titlu; sub = info.sub; text = true; }
+    else if (absentMotiv) { mare = "Ești absent"; sub = absentMotiv; text = true; }
     else if (!active.length) { mare = "Nicio oră de predat"; text = true; }
     else if (cur) { et = "ORA CURENTĂ"; dr = "până la " + hm(stOra(cur.ora) + 50); mare = hm(stOra(cur.ora)); sub = "Ora " + cur.ora + " · " + detOra(cur); }
     else if (urm) { et = "URMĂTOAREA ORĂ"; const m = stOra(urm.ora) - mN; dr = "peste " + (m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "")); mare = hm(stOra(urm.ora)); sub = "Ora " + urm.ora + " · " + detOra(urm); }
@@ -122,7 +123,7 @@ export async function randeaza(zona) {
     if (!stare.angajat) return;
     try {
       const d = await incarcaDateOrar(); if (!vii) return;
-      orar = d; plan = d ? await incarcaPlanZi(azi()) : []; gataOrar = true; deseneazaOrar();
+      orar = d; plan = d ? await incarcaPlanZi(azi()) : []; extra = d ? await incarcaExtraZi(azi()) : { pre: [], prg: [] }; gataOrar = true; deseneazaOrar();
     } catch (_) { /* rămâne ce se vedea */ }
   }
   let ultima = 0;

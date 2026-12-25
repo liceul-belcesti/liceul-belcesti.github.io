@@ -1,8 +1,8 @@
 // Orarul meu: ziua (cu ora curentă și linia timpului) și săptămâna, serviciul pe școală, practica, suplinirile, tipărirea.
-import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225p";
-import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225p";
-import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225p";
-import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225p";
+import { db, h, umple, iso, dinIso, fmtData, LUNI, cuIntarziere } from "../core.js?v=20261225q";
+import { capPagina, svgIcon, mesaj, arataMesaj } from "../ui.js?v=20261225q";
+import { ZL7, ziSapt, hm, stOra, intervalOra, stPauza, intervalPauza, textPlan, detOra, textSv, textSvX, rezumatZi, adauga, luSapt, oraS, durata, ordClasa, anulScolarZilei, locSv } from "../orar-logic.js?v=20261225q";
+import { barTiparOrar, tiparesteOrar, paginaProfesor } from "../orar-tipar.js?v=20261225q";
 
 const ZL = ZL7.slice(0, 5);
 const el = (cls, ...copii) => h("div", { class: cls }, ...copii);
@@ -49,7 +49,7 @@ export async function randeaza(zona) {
   umple(zona, capPagina("Orarul meu", "", [actiuni]), msg, corp);
   let vii = true, date = null, ultima = 0;
   const S = { mod: "zile", sel: aziD() };
-  const planC = new Map(), planT = new Map(), preC = new Map();
+  const planC = new Map(), planT = new Map(), preC = new Map(), prgC = new Map();
   let cartePrincipal = null, undeDeseneaza = null;
 
   const scrieSub = () => { const sub = zona.querySelector(".cap-pagina .sub"); if (!date) return; const t = [date.numeProf, (date.ani[0] || {}).den].filter(Boolean).join(" · "); if (sub) sub.textContent = t; else if (t) zona.querySelector(".cap-pagina h1").after(h("p", { class: "sub", text: t })); };
@@ -58,22 +58,19 @@ export async function randeaza(zona) {
     const k = iso(lu), t = planT.get(k); if (t && Date.now() - t < 90000) return;
     planT.set(k, Date.now());
     const zileS = Array.from({ length: 5 }, (_, i) => iso(adauga(lu, i)));
-    db.rpc("plan_propriu", { p_de: k, p_pana: zileS[4] }).then(({ data: rez, error }) => {
-      if (error || !Array.isArray(rez) || !vii) return;
-      const inainte = JSON.stringify(zileS.map((f) => planC.get(f) || []));
-      zileS.forEach((f) => planC.set(f, rez.filter((x) => x.data === f)));
-      if (JSON.stringify(zileS.map((f) => planC.get(f) || [])) !== inainte && undeDeseneaza) undeDeseneaza();
-    }).catch(() => {});
-    db.rpc("serviciu_preluat_propriu", { p_de: k, p_pana: zileS[4] }).then(({ data: rez, error }) => {
-      if (error || !Array.isArray(rez) || !vii) return;
-      const inainte = JSON.stringify(zileS.map((f) => preC.get(f) || []));
-      zileS.forEach((f) => preC.set(f, rez.filter((x) => x.data === f)));
-      if (JSON.stringify(zileS.map((f) => preC.get(f) || [])) !== inainte && undeDeseneaza) undeDeseneaza();
-    }).catch(() => {});
+    // trei surse independente, fiecare se reîmprospătează pe săptămâna afișată; ecranul se redesenează doar dacă s-a schimbat ceva
+    [["plan_propriu", planC], ["serviciu_preluat_propriu", preC], ["program_propriu", prgC]].forEach(([rpc, harta]) => {
+      db.rpc(rpc, { p_de: k, p_pana: zileS[4] }).then(({ data: rez, error }) => {
+        if (error || !Array.isArray(rez) || !vii) return;
+        const inainte = JSON.stringify(zileS.map((f) => harta.get(f) || []));
+        zileS.forEach((f) => harta.set(f, rez.filter((x) => x.data === f)));
+        if (JSON.stringify(zileS.map((f) => harta.get(f) || [])) !== inainte && undeDeseneaza) undeDeseneaza();
+      }).catch(() => {});
+    });
   }
   const rez = (d) => {
     const acum = new Date(), eAzi = iso(d) === iso(aziD());
-    const r = rezumatZi(date, d, planC.get(iso(d)) || [], acum, preC.get(iso(d)) || []);
+    const r = rezumatZi(date, d, planC.get(iso(d)) || [], acum, preC.get(iso(d)) || [], prgC.get(iso(d)) || []);
     if (!eAzi) { r.cur = null; r.urm = null; }
     return { ...r, eAzi };
   };
@@ -88,11 +85,11 @@ export async function randeaza(zona) {
 
   // ---------------- Ziua
   function ziua(contin) {
-    const r = rez(S.sel), { info, lista, active, prac, cur, urm, mN, svR, svP, svS, svXP, svXS, eAzi, ore } = r;
+    const r = rez(S.sel), { info, lista, active, prac, cur, urm, mN, svR, svP, svS, svXP, svXS, eAzi, ore, absentMotiv } = r;
     const svPm = [...svP, ...svXP].sort((a, b) => a.pauza - b.pauza), svSm = [...svS, ...svXS];
     const claseMele = new Set(ore.map((x) => x.clasa));
     const hero = h("section", { class: "erou om-hero" + (info.suspendat ? " sus t-" + info.tip : ""), "aria-label": "Rezumatul zilei" });
-    const top = h("div", { class: "cap" }, sp("et", cur ? "ACUM" : urm ? "URMEAZĂ" : info.suspendat ? info.sub.toUpperCase() : "ORARUL ZILEI"), sp("dr", textData(S.sel) + (info.modul ? " · " + info.modul : "")));
+    const top = h("div", { class: "cap" }, sp("et", cur ? "ACUM" : urm ? "URMEAZĂ" : info.suspendat ? info.sub.toUpperCase() : absentMotiv ? "ABSENȚĂ" : "ORARUL ZILEI"), sp("dr", textData(S.sel) + (info.modul ? " · " + info.modul : "")));
     hero.append(top);
     if (cur || urm) {
       const x = cur || urm;
@@ -101,6 +98,7 @@ export async function randeaza(zona) {
       if (cur) hero.append(h("div", { class: "om-bar", role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 50, "aria-valuenow": mN - stOra(cur.ora) }, h("i", { style: "width:" + Math.round(((mN - stOra(cur.ora)) / 50) * 100) + "%" })), h("div", { class: "om-mic", text: "Mai sunt " + (stOra(cur.ora) + 50 - mN) + " min din oră" }));
       else hero.append(h("div", { class: "om-mic", text: "Începe peste " + durata(stOra(urm.ora) - mN) }));
     } else if (info.suspendat) hero.append(h("div", { class: "mare text", text: info.titlu }));
+    else if (absentMotiv) hero.append(h("div", { class: "mare text", text: "Ești absent" }), h("div", { class: "sub", text: absentMotiv }));
     else if (!lista.length) hero.append(h("div", { class: "mare text", text: "Nicio oră în această zi" }));
     else if (eAzi && active.length) hero.append(h("div", { class: "mare text", text: "Orele de azi s-au încheiat" }));
     else hero.append(h("div", { class: "mare text", text: active.length ? oraS(active.length) : "Nicio oră de predat" }), active.length ? h("div", { class: "sub", text: "de la " + intervalOra(active[0].ora).split("–")[0] + " până la " + intervalOra(active[active.length - 1].ora).split("–")[1] }) : null);
@@ -113,11 +111,11 @@ export async function randeaza(zona) {
     // zilele săptămânii (pastile)
     const lu = luSapt(S.sel), azi = aziD();
     contin.push(h("div", { class: "om-zile", role: "group", "aria-label": "Zilele săptămânii" }, [0, 1, 2, 3, 4].map((k) => {
-      const d = adauga(lu, k), rz = rez(d), inf = rz.info, n = inf.suspendat ? 0 : rz.lista.length;
+      const d = adauga(lu, k), rz = rez(d), inf = rz.info, n = inf.suspendat || rz.absentMotiv ? 0 : rz.lista.length;
       const pct = h("span", { class: "om-pct" });
       if (inf.suspendat) pct.append(h("i", { class: "x" })); else for (let q = 0; q < n; q++) pct.append(h("i"));
       return h("button", { class: "om-zi" + (iso(d) === iso(azi) ? " azi" : "") + (inf.suspendat ? " sus" : ""), type: "button", "aria-pressed": String(iso(d) === iso(S.sel)),
-        "aria-label": ZL[k] + " " + d.getDate() + ", " + (inf.suspendat ? inf.titlu : oraS(n)), onclick: () => { S.sel = d; deseneaza(); } }, h("b", { text: ZL[k] }), sp("nr", String(d.getDate())), pct);
+        "aria-label": ZL[k] + " " + d.getDate() + ", " + (inf.suspendat ? inf.titlu : rz.absentMotiv ? "absent" : oraS(n)), onclick: () => { S.sel = d; deseneaza(); } }, h("b", { text: ZL[k] }), sp("nr", String(d.getDate())), pct);
     })));
 
     // linia timpului
@@ -135,7 +133,7 @@ export async function randeaza(zona) {
       const lp = prac.has(x.clasa) || !!x.plan, eCur = x === cur, eUrm = x === urm, eTrecut = eAzi && !lp && !eCur && stOra(x.ora) + 50 <= mN;
       const iv = intervalOra(x.ora).split("–");
       tl.append(h("div", { class: "om-ora" + (eCur ? " acum" : "") + (eUrm ? " urm" : "") + (eTrecut ? " trecut" : "") + (lp ? " lapr" : "") }, el("om-t", h("b", { text: iv[0] }), sp("", iv[1])),
-        el("om-card", el("rd", clasaDisc(x)), el("om-meta", sp("", "ora " + x.ora), lp ? sp("om-nota", x.plan ? textPlan(x.plan) : "clasa este la practică") : eCur ? sp("om-tag", "acum") : eUrm ? sp("om-tag", "urmează") : null, x.sup ? sp("om-nota", "suplinire") : null))));
+        el("om-card", el("rd", clasaDisc(x)), el("om-meta", sp("", "ora " + x.ora), lp ? sp("om-nota", x.plan ? textPlan(x.plan) : "clasa este la practică") : eCur ? sp("om-tag", "acum") : eUrm ? sp("om-tag", "urmează") : null, x.sup ? sp("om-nota", "suplinire") : null, x.suprapus ? sp("om-nota", "în același timp cu altă oră") : null))));
     });
     verso(99);
     contin.push(tl);
@@ -152,13 +150,13 @@ export async function randeaza(zona) {
       const { info, lista, prac, svR, svP, svS, svXP, svXS } = r, esteAzi = iso(d) === iso(azi);
       const infoR = { ...info, practica: info.practica.filter((p) => lista.some((x) => x.clasa === p.clasa) || p.al_meu) };
       const card = h("section", { class: "om-zc" + (esteAzi ? " azi" : "") + (info.suspendat ? " sus" : "") },
-        el("om-zc-cap", el("om-zc-t", h("b", { text: ZL[k] }), sp("", fmtData(iso(d)))), el("om-zc-r", esteAzi ? sp("om-tag", "azi") : null, sp("om-zc-n", info.suspendat ? info.titlu : (lista.length ? oraS(lista.length) : (svR.length ? "fără ore" : "liber"))))));
+        el("om-zc-cap", el("om-zc-t", h("b", { text: ZL[k] }), sp("", fmtData(iso(d)))), el("om-zc-r", esteAzi ? sp("om-tag", "azi") : null, sp("om-zc-n", info.suspendat ? info.titlu : r.absentMotiv ? "absent · " + r.absentMotiv : (lista.length ? oraS(lista.length) : (svR.length ? "fără ore" : "liber"))))));
       const av = aviz(infoR, false); if (av) card.append(av);
       [...svS, ...svXS].forEach((x) => card.append(el("om-sr sv" + (x.x ? " preluat" : ""), sp("t", ""), sp("om-disc", "Serviciu pe școală · " + [x.loc, x.text, x.x ? x.nota : ""].filter(Boolean).join(" · ")))));
       [...lista.map((x) => ({ t: stOra(x.ora), x })), ...[...svP, ...svXP].map((g) => ({ t: stPauza(g.pauza) - 1, g }))].sort((a, b) => a.t - b.t).forEach(({ x, g }) => {
         if (g) { card.append(el("om-sr sv" + (g.x ? " preluat" : ""), sp("t", intervalPauza(g.pauza).split("–")[0]), sp("om-disc", (g.x ? textSvX(g) : textSv(g)) + " · pauza " + g.pauza + "–" + (g.pauza + 1)))); return; }
         const lp = prac.has(x.clasa) || !!x.plan;
-        card.append(el("om-sr" + (lp ? " lapr" : ""), sp("t", intervalOra(x.ora).split("–")[0]), sp("om-clasa mic", x.eticheta || x.clasa), sp("om-disc", lp ? (x.plan ? textPlan(x.plan) : "este la practică") : (x.text || x.complet || "Ora " + x.ora))));
+        card.append(el("om-sr" + (lp ? " lapr" : ""), sp("t", intervalOra(x.ora).split("–")[0]), sp("om-clasa mic", x.eticheta || x.clasa), sp("om-disc", lp ? (x.plan ? textPlan(x.plan) : "este la practică") : (x.text || x.complet || "Ora " + x.ora) + (x.suprapus ? " · în același timp cu altă oră" : ""))));
       });
       card.append(h("button", { class: "btn text om-vezi", type: "button", text: "Deschide ziua ›", onclick: () => { S.sel = d; S.mod = "zile"; deseneaza(); window.scrollTo({ top: 0, behavior: "smooth" }); } }));
       contin.push(card);
