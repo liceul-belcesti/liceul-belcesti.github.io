@@ -3077,8 +3077,7 @@
         const [{ data: ang }, { data: coduri }] = await Promise.all([db.from("angajati").select("nume, persoana_id").is("sters_la", null), db.from("persoane").select("id, cod")]);
         const codDe = new Map((coduri || []).map((x) => [x.id, x.cod]));
         persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume, cod: codDe.get(x.persoana_id) || "" }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
-        const nrNume = new Map(); persoaneAng.forEach((pe) => nrNume.set(pe.nume, (nrNume.get(pe.nume) || 0) + 1));
-        persoaneAng.forEach((pe) => { pe.eticheta = pe.nume + (nrNume.get(pe.nume) > 1 && pe.cod ? " · " + pe.cod : ""); }); // codul intern apare doar la omonime
+        persoaneAng.forEach((pe) => { pe.eticheta = pe.nume + (pe.cod ? " · " + pe.cod : ""); }); // codul intern apare mereu, ca legarea să fie fără dubii
         const luate = new Map(data.filter((x) => x.persoana_id && !(x.roluri || []).includes("administrator")).map((x) => [x.persoana_id, x.id]));
         data.forEach((u) => lista.appendChild(randUtilizator(u, luate)));
       }
