@@ -2041,3 +2041,7 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
   .vz #azi .orm .oz-zi { flex: 1 1 0; min-width: 0; padding: 10px 3px 9px; border-radius: 16px; gap: 4px; font-size: .78rem; }
   .vz #azi .orm .oz-zi .nr { font-size: 1.2rem; }
 }
+
+/* butonul „Cine ar putea suplini” nu mai iese din cartonaș (ocupa toată lățimea + margine) */
+.vz .orm .az-sug-b { width: auto; max-width: 100%; min-height: 40px; display: inline-block; margin: 4px 0 8px 0; padding: 6px 16px; }
+.vz .orm .az-sug { margin-left: 0; }

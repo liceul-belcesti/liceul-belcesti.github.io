@@ -1,7 +1,7 @@
 // Utilizatori: conturi, roluri, aprobări, conturi șterse, istoric și copia de siguranță (administrator și director; regulile din baza de date decid efectiv)
-import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225f";
-import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225f";
-import { dataOra } from "./registru-comun.js?v=20261225f";
+import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225g";
+import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225g";
+import { dataOra } from "./registru-comun.js?v=20261225g";
 
 const colator = new Intl.Collator("ro");
 const ROLURI_MESAJ = /^(Trebuie|Doar|Nu |Contul|Mută|Dezactivează)/;
