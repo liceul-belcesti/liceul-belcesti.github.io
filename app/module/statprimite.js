@@ -1,9 +1,9 @@
 // Statistici primite: ce a trimis conducerea dirigintelui sau profesorului de specialitate (Evaluarea Națională / Bacalaureat).
 // Pagină doar de citit: rezumat pe clasă, notele elevilor și fișele A4 (fiecare elev pe o pagină, tipărite pe rând sau toate).
-import { db, h, umple, fmtData } from "../core.js?v=20261225l";
-import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261225l";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise, tipareste, esc, nz } from "./stat-fise.js?v=20261225l";
-import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261225l";
+import { db, h, umple, fmtData } from "../core.js?v=20261225m";
+import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261225m";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise, tipareste, esc, nz } from "./stat-fise.js?v=20261225m";
+import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261225m";
 
 const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
 const TIP = { en: "Evaluarea Națională", bac: "Bacalaureat" };
