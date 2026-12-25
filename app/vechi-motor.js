@@ -1,6 +1,6 @@
 // Codul modulelor Azi, Orar, Pontaj, Administrare, Structura, Școala Altfel, Serviciu și Cereri (formular/panou), mutat o singură dată
 // din versiunea veche. De acum se întreține direct aici. Se montează în pagină prin vechi-gazda.js; stilurile sunt în stil-vechi.css.
-import { db, stare, rolurileVazute, ETICHETE_ROL, actualizeazaNotificari as _notif } from "./core.js?v=20261226c";
+import { db, stare, rolurileVazute, ETICHETE_ROL, actualizeazaNotificari as _notif } from "./core.js?v=20261226d";
 export const HTML = {"azi":"    <main id=\"azi\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Azi în școală</h1>\n      <div id=\"azi-msg\" class=\"panel-msg\" role=\"alert\"></div>\n      <div id=\"azi-corp\"></div>\n    </main>\n","orar":"    <main id=\"orar\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Orar</h1>\n      <div id=\"orar-msg\" class=\"panel-msg\" role=\"alert\"></div>\n      <div id=\"orar-corp\"></div>\n    </main>\n","pontaj":"    <main id=\"pontaj\" class=\"wrap hidden\">\n      <div class=\"tit-rand\">\n        <h1 class=\"hello\">Pontaj</h1>\n      </div>\n      <div id=\"bar-pontaj\" class=\"bar-pontaj\"><button id=\"btn-pco\" class=\"secondary\" type=\"button\" aria-label=\"Plata cu ora\" title=\"Plata cu ora\">Plata cu ora</button><button id=\"btn-co-pag\" class=\"secondary\" type=\"button\" aria-label=\"Concediu de odihnă\" title=\"Concediu de odihnă\">Concediu de odihnă</button></div>\n      <div class=\"an-bara\" id=\"rand-an-luna\">\n        <label for=\"an-select\" class=\"an-et\">Anul școlar</label>\n        <select id=\"an-select\"></select>\n        <div class=\"luna-bara\">\n          <button id=\"luna-prev\" class=\"secondary\" type=\"button\" aria-label=\"Luna anterioară\">‹</button>\n          <select id=\"luna-select\" aria-label=\"Luna\"></select>\n          <button id=\"luna-next\" class=\"secondary\" type=\"button\" aria-label=\"Luna următoare\">›</button>\n        </div>\n        <div class=\"inreg-bara\">\n          <label for=\"inreg-nr\" class=\"an-et\">Nr. înregistrare</label>\n          <input id=\"inreg-nr\" maxlength=\"20\" autocomplete=\"off\" inputmode=\"numeric\" placeholder=\"…………\">\n          <label for=\"inreg-data\" class=\"an-et\">din</label>\n          <input id=\"inreg-data\" type=\"date\">\n        </div>\n      </div>\n      <div id=\"pontaj-msg\" class=\"panel-msg\" role=\"alert\"></div>\n      <div id=\"pont-principal\">\n        <p id=\"luna-info\" class=\"who\"></p>\n        <div id=\"luna-stare\" class=\"stare-bara\"></div>\n        <div id=\"luna-modificari\" class=\"modif-inchisa\"></div>\n        <div id=\"luna-tiparit\" class=\"tiparit-info\"></div>\n        <p id=\"info-profesor\" class=\"who hidden\">Pontajul tău apare aici după ce secretariatul închide luna. O cifră dintr-o căsuță înseamnă orele lucrate în ziua respectivă. Dacă în loc de cifră apare un cod: <b>CO</b> concediu de odihnă · <b>CM</b> concediu medical · <b>BP</b> boală profesională · <b>AM</b> accident de muncă · <b>M</b> maternitate · <b>CCC</b> concediu pentru creșterea copilului · <b>PRM</b> program redus maternitate · <b>PRB</b> program redus boală · <b>I</b> învoire sau concediu fără plată · <b>O</b> obligații cetățenești · <b>N</b> absență nemotivată · <b>L</b> zi liberă stabilită de minister. În dreapta foii sunt totalurile tale (ore lucrate, zile lucrate și, la plata cu ora, DT și PIP). Dacă ceva nu este corect, anunță secretariatul.</p>\n        <details class=\"legenda\"><summary>Explicații pentru coduri și calcul</summary>\n          <p>O cifră înseamnă ore lucrate (număr întreg). În celule apar codurile: <b>CO</b> concediu de odihnă · <b>CM</b> concediu medical · <b>BP</b> boală profesională · <b>AM</b> accident de muncă · <b>M</b> maternitate · <b>CCC</b> concediu pentru creșterea copilului · <b>PRM</b> program redus maternitate · <b>PRB</b> program redus boală · <b>I</b> învoiri sau concediu fără plată · <b>O</b> obligații cetățenești · <b>N</b> absențe nemotivate · <b>L</b> liber stabilit de minister · <b>PCO</b> plata cu ora.</p>\n          <p>Pentru cei care au doar plata cu ora: <b>Total ore lucrate</b> = suma orelor din foaie, <b>Zile lucrate</b> = zilele cu cel puțin o oră, iar DT și PIP = ore pe săptămână × (0,2 × zilele lucrătoare din lună), rotunjit; plata cu ora = DT + PIP.</p>\n          <p>Zilele cu linii fine gri, fără cifre, sunt în afara perioadei de angajare a persoanei: nu se numără. Perioada se trece la fișa angajatului, la fiecare normă. Concediul pentru creșterea copilului se adaugă din butonul de deasupra foii; înlocuitorul preia automat orele (toate sau doar ale claselor alese), iar ele apar în Anexa 1.</p>\n          <p>Zilele cu fundal bej sunt vacanță școlară (după structura anului școlar): sunt doar informative, nu schimbă calculul. Numărul lor apare în antet.</p>\n          <p>Celulele cu chenar colorat sunt completate de tine; cele roșii sunt ore sau zile tăiate (nu se numără, iar o zi tăiată complet nu intră la zile lucrate); orele scrise îngroșat, cu portocaliu, sunt ajustate automat din cauza practicii comasate; celelalte vin automat din program și calendar. Apasă pe o celulă ca s-o modifici.</p>\n          <p>Plata cu ora, DT (teorie) și PIP (instruire practică) = ore pe săptămână × (zile lucrate × 0,2), rotunjit. Zile lucrate = zilele lucrătoare, fără sărbători legale și fără zilele cu concediu sau absență. Coloanele din dreapta sunt aceleași în toate locațiile și apar doar dacă au valori undeva în foaie.</p>\n        </details>\n        <p id=\"foaie-libere\" class=\"who libere\"></p>\n        <p id=\"foaie-vacante\" class=\"who libere vacante\"></p>\n        <h2 id=\"print-titlu\" class=\"doar-tipar\"></h2>\n        <div id=\"bara-foaie\">\n          <div id=\"inloc-btns\" class=\"tit-btn hidden\">\n            <button type=\"button\" id=\"btn-cm\">+ Adaugă concediu medical</button>\n            <button type=\"button\" id=\"btn-inv\">+ Adaugă învoire</button>\n            <button type=\"button\" id=\"btn-ccc\">+ Adaugă concediu creștere copil</button>\n            <button type=\"button\" id=\"btn-co-toti\">+ Concediu de odihnă pentru mai mulți</button>\n          </div>\n          <div id=\"export-btns\" class=\"tit-btn\">\n            <button type=\"button\" id=\"btn-xls\" class=\"secondary\">⬇ Exportă Excel</button>\n            <button type=\"button\" id=\"btn-pdf\" class=\"secondary\">🖨 Exportă PDF</button>\n          </div>\n        </div>\n        <details id=\"ccc-lista\" class=\"legenda hidden\"><summary id=\"ccc-titlu\"></summary><div id=\"ccc-corp\"></div></details>\n        <p id=\"foaie-numar\" class=\"who\"></p>\n        <div id=\"foaie\"></div>\n      </div>\n      <div id=\"plata-ora\" class=\"hidden\">\n        <button id=\"inapoi-pco\" class=\"back\" type=\"button\">← Pontaj</button>\n        <h3 class=\"sect\">Plata cu ora</h3>\n        <div class=\"an-bara\">\n          <label for=\"pco-tabel\" class=\"an-et\">Tabel</label>\n          <select id=\"pco-tabel\"></select>\n        </div>\n        <div id=\"pco-info\" class=\"verif hidden\"></div>\n        <div id=\"pco-actiuni\" class=\"an-actiuni\">\n          <button id=\"pco-nou\" class=\"secondary\" type=\"button\">+ Tabel nou de la…</button>\n          <button id=\"pco-sterge\" class=\"secondary hidden\" type=\"button\">Șterge tabelul</button>\n        </div>\n        <div id=\"pco-form-loc\"></div>\n        <input id=\"pco-cauta\" type=\"search\" placeholder=\"Caută după nume\" autocomplete=\"off\">\n        <p id=\"pco-numar\" class=\"who\"></p>\n        <div id=\"pco-lista\"></div>\n      </div>\n      <div id=\"administrare\" class=\"hidden\">\n      <button id=\"inapoi-admin\" class=\"back\" type=\"button\">← Înapoi</button>\n      <div id=\"an-actiuni\" class=\"an-actiuni hidden\">\n        <button id=\"an-nou\" class=\"secondary\" type=\"button\">+ Anul școlar nou</button>\n        <button id=\"an-inchide\" class=\"secondary\" type=\"button\">Închide anul</button>\n      </div>\n      <div id=\"an-nou-form\" class=\"ang-form hidden\">\n        <h3>Anul școlar nou</h3>\n        <label for=\"an-nou-nume\">Denumire (ex. 2027–2028)</label>\n        <input id=\"an-nou-nume\" maxlength=\"9\" autocomplete=\"off\">\n        <label class=\"ang-inactivi\"><input id=\"an-nou-copie\" type=\"checkbox\" checked> <span id=\"an-nou-copie-et\">Copiază lista de angajați din anul curent</span></label>\n        <div class=\"ctl\"><button id=\"an-nou-salveaza\" type=\"button\">Creează</button><button id=\"an-nou-renunta\" class=\"secondary\" type=\"button\">Renunță</button></div>\n      </div>\n      <div id=\"an-inchis\" class=\"verif hidden\">Anul școlar este închis: se poate doar consulta.</div>\n      <div class=\"tabs t4\" role=\"tablist\" id=\"tab-pontaj\">\n        <button type=\"button\" role=\"tab\" data-v=\"angajati\" aria-selected=\"true\">👥 Angajați</button>\n        <button type=\"button\" role=\"tab\" data-v=\"sterse\" aria-selected=\"false\">🗑 Șterși</button>\n        <button type=\"button\" role=\"tab\" data-v=\"istoric\" aria-selected=\"false\">🕘 Istoric</button>\n        <button type=\"button\" role=\"tab\" data-v=\"diriginti\" aria-selected=\"false\">🎓 Diriginți</button>\n      </div>\n      <div id=\"ang-filtre\" class=\"ang-filtre\">\n        <input id=\"ang-cauta\" type=\"search\" placeholder=\"Caută după nume\" autocomplete=\"off\">\n        <select id=\"ang-loc\"><option value=\"\">Toate locurile</option><option>Centru</option><option>Tansa</option><option>Munteni</option></select>\n      </div>\n      <button id=\"ang-adauga\" class=\"hidden\" type=\"button\">+ Adaugă angajat</button>\n      <div id=\"ang-excel\" class=\"ang-excel hidden\">\n        <a id=\"ang-sablon\" class=\"mic\" href=\"sablon-angajati.xlsx\" download>⬇ Șablon gol</a>\n        <button id=\"ang-export\" class=\"mic\" type=\"button\">⬇ Lista curentă</button>\n        <button id=\"ang-tipar\" class=\"mic\" type=\"button\">🖨 Tipărește lista</button>\n        <button id=\"ang-import\" class=\"mic\" type=\"button\">⬆ Importă din Excel</button>\n        <input id=\"ang-fisier\" type=\"file\" accept=\".xlsx\" hidden>\n      </div>\n      <div id=\"ang-tipar-alege\" class=\"ang-tipar-alege hidden\"></div>\n      <div id=\"ang-previzualizare\"></div>\n      <div id=\"ang-form-loc\"></div>\n      <p id=\"ang-numar\" class=\"who\"></p>\n      <div id=\"ang-lista\"></div>\n      </div>\n      <div id=\"cel-editor\" class=\"cel-editor hidden\" role=\"dialog\" aria-modal=\"true\"></div>\n    </main>\n","structura":"    <main id=\"structura\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Structura anului școlar</h1>\n      <div class=\"an-bara\">\n        <label for=\"str-an\" class=\"an-et\">Anul școlar</label>\n        <select id=\"str-an\"></select>\n      </div>\n      <div class=\"tabs t6\" role=\"tablist\" id=\"tab-str\">\n        <button type=\"button\" role=\"tab\" data-v=\"structura\" aria-selected=\"true\">📆 Structura anului școlar</button>\n        <button type=\"button\" role=\"tab\" data-v=\"altfel\" aria-selected=\"false\">🎨 Școala Altfel</button>\n        <button type=\"button\" role=\"tab\" data-v=\"verde\" aria-selected=\"false\">🌿 Săptămâna Verde</button>\n        <button type=\"button\" role=\"tab\" data-v=\"practica\" aria-selected=\"false\">🛠 Practică comasată</button>\n        <button type=\"button\" role=\"tab\" data-v=\"orar\" aria-selected=\"false\">🗓 Orar profesori</button>\n        <button type=\"button\" role=\"tab\" data-v=\"libere\" aria-selected=\"false\">🏖 Zile libere</button>\n      </div>\n      <div id=\"str-msg\" class=\"panel-msg\" role=\"status\"></div>\n      <div id=\"str-form-loc\"></div>\n      <p id=\"str-numar\" class=\"who\"></p>\n      <div id=\"str-lista\"></div>\n    </main>\n","altfel":"    <main id=\"altfel\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Școala Altfel și Săptămâna Verde</h1>\n      <div class=\"an-bara\">\n        <label for=\"altfel-an\" class=\"an-et\">Anul școlar</label>\n        <select id=\"altfel-an\"></select>\n      </div>\n      <div class=\"tabs\" role=\"tablist\" id=\"altfel-tab\">\n        <button type=\"button\" role=\"tab\" data-v=\"scoala_altfel\" aria-selected=\"true\">🎨 Școala Altfel</button>\n        <button type=\"button\" role=\"tab\" data-v=\"saptamana_verde\" aria-selected=\"false\">🌿 Săptămâna Verde</button>\n      </div>\n      <div id=\"altfel-msg\" class=\"panel-msg\" role=\"status\"></div>\n      <div id=\"altfel-antet\"></div>\n      <div id=\"altfel-form\"></div>\n      <div id=\"altfel-lista\"></div>\n    </main>\n","serviciu":"    <main id=\"serviciu\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Serviciu pe școală</h1>\n      <div class=\"an-bara\">\n        <label for=\"serviciu-an\" class=\"an-et\">Anul școlar</label>\n        <select id=\"serviciu-an\"></select>\n      </div>\n      <div class=\"tabs\" role=\"tablist\" id=\"serviciu-tab\">\n        <button type=\"button\" role=\"tab\" data-v=\"grafic\" aria-selected=\"true\">🗓️ Grafic pe zone</button>\n        <button type=\"button\" role=\"tab\" data-v=\"profesori\" aria-selected=\"false\">👤 Grafic pe profesori</button>\n        <button type=\"button\" role=\"tab\" data-v=\"raport\" aria-selected=\"false\">📊 Raport</button>\n        <button type=\"button\" role=\"tab\" data-v=\"zone\" aria-selected=\"false\" class=\"hidden\">🏢 Zone și clase</button>\n        <button type=\"button\" role=\"tab\" data-v=\"scutiri\" aria-selected=\"false\" class=\"hidden\">🚫 Scutiri</button>\n        <button type=\"button\" role=\"tab\" data-v=\"generare\" aria-selected=\"false\" class=\"hidden\">⚙️ Generare grafic</button>\n      </div>\n      <div class=\"ctl\"><button id=\"serviciu-admin\" class=\"secondary\" type=\"button\">⚙ Administrare serviciu pe școală</button></div>\n      <div id=\"serviciu-msg\" class=\"panel-msg\" role=\"status\"></div>\n      <div id=\"serviciu-antet\"></div>\n      <div id=\"serviciu-form\"></div>\n      <div id=\"serviciu-lista\"></div>\n    </main>\n","cereri":"    <main id=\"cereri\" class=\"wrap hidden\">\n      <h1 class=\"hello\">Cereri de învoire</h1>\n      <div id=\"cereri-msg\" class=\"panel-msg\" role=\"alert\"></div>\n      <div id=\"cereri-corp\"></div>\n    </main>\n"};
 export function porneste(radacina, ctx) {
   const __curat = [];
@@ -198,7 +198,7 @@ export function porneste(radacina, ctx) {
               toate(() => db.from("serviciu_grafic").select("id, angajat_id, zi, pauza, schimb, zona_id, nota").eq("an_id", a.id).order("id")).catch(() => []),
               toate(() => db.from("serviciu_zone").select("id, denumire, sediu, corp, tip, pauza_max").eq("an_id", a.id).order("id")).catch(() => [])]);
             const dm = new Map(disc.map((x) => [x.id, x]));
-            const nume = new Map(ang.map((x) => [x.id, x.nume]));
+            const nume = new Map(ang.map((x) => [x.id, x.eticheta || x.nume]));
             const pe = new Map(); rows.forEach((r) => { if (!pe.has(r.angajat_id)) pe.set(r.angajat_id, []); pe.get(r.angajat_id).push(r); });
             const profesori = ang.filter((x) => pe.has(x.id)).sort((x, y) => x.nume.localeCompare(y.nume, "ro"));
             const clase = [...new Set(rows.map((r) => r.clasa))].sort(ordClasaOrar);
@@ -219,7 +219,7 @@ export function porneste(radacina, ctx) {
         function umple() {
           bP.setAttribute("aria-pressed", String(mod === "profesori")); bC.setAttribute("aria-pressed", String(mod === "clase"));
           selX.replaceChildren(); selTip.classList.toggle("hidden", mod !== "profesori");
-          if (mod === "profesori") { selX.add(new Option("Alege profesorul", "")); date.profesori.forEach((x) => selX.add(new Option(x.nume + " (" + date.pe.get(x.id).length + " ore)" + (areSv(x) ? " · serviciu" : ""), x.id))); etichetaToti(); }
+          if (mod === "profesori") { selX.add(new Option("Alege profesorul", "")); date.profesori.forEach((x) => selX.add(new Option((x.eticheta || x.nume) + " (" + date.pe.get(x.id).length + " ore)" + (areSv(x) ? " · serviciu" : ""), x.id))); etichetaToti(); }
           else { selX.add(new Option("Alege clasa", "")); date.clase.forEach((c) => selX.add(new Option("Clasa " + c, c))); bToti.textContent = "🖨 Tipărește toate clasele (" + date.clase.length + ")"; }
           arata();
         }
@@ -571,12 +571,13 @@ export function porneste(radacina, ctx) {
           const ce = bazaAni.get(anId); if (ce && Date.now() - ce.t < 600000) return ce.b; // orarul și graficul se citesc din nou la cel mult 10 minute
           const erori = [];
           const [ang, orar, svGrafic, svZone] = await Promise.all([
-            toate(() => db.from("angajati").select("id, nume, norme(id)").eq("an_id", anId).is("sters_la", null).order("nume")),
+            toate(() => db.from("angajati").select("id, nume, persoana_id, persoane(cod), norme(id)").eq("an_id", anId).is("sters_la", null).order("nume")),
             toate(() => db.from("orar_profesori").select("angajat_id, zi, ora, clasa, disciplina_id").eq("an_id", anId).order("angajat_id").order("zi").order("ora")),
             toate(() => db.from("serviciu_grafic").select("zona_id, zi, pauza, schimb, angajat_id").eq("an_id", anId).order("id")).catch(() => { if (!erori.includes("sv")) erori.push("sv"); return []; }),
             toate(() => db.from("serviciu_zone").select("id, sediu, corp, denumire, tip, ordine, pauza_max").eq("an_id", anId).order("id")).catch(() => { if (!erori.includes("sv")) erori.push("sv"); return []; })
           ]);
-          const b = { ang, orar, svGrafic, svZone, erori, nume: new Map(ang.map((x) => [x.id, x.nume])), dePeNorma: new Map(ang.flatMap((x) => (x.norme || []).map((n) => [n.id, x.id]))) };
+          eticheteOmonime(ang);
+          const b = { ang, orar, svGrafic, svZone, erori, nume: new Map(ang.map((x) => [x.id, x.eticheta || x.nume])), dePeNorma: new Map(ang.flatMap((x) => (x.norme || []).map((n) => [n.id, x.id]))) };
           if (!erori.length) bazaAni.set(anId, { b, t: Date.now() }); // o încărcare eșuată nu se păstrează: la următoarea deschidere se încearcă din nou
           return b;
         };
@@ -2247,6 +2248,8 @@ export function porneste(radacina, ctx) {
   const anCurent = () => aniScolari.find((x) => x.id === anId) || null;
   const poateEdita = () => poateModificaAng() && anCurent() && !anCurent().inchis;
   const colator = new Intl.Collator("ro");
+  // La omonime (același nume, persoane diferite) lista arată și codul intern; altfel numele rămâne neschimbat. Necesită persoana_id și persoane(cod) în interogare.
+  const eticheteOmonime = (l) => { const n = new Map(); l.forEach((x) => n.set(x.nume, (n.get(x.nume) || 0) + 1)); l.forEach((x) => { const cod = x.persoane && x.persoane.cod; x.eticheta = x.nume + (n.get(x.nume) > 1 && cod ? " · " + cod : ""); }); return l; };
   const ZILE = ["lu", "ma", "mi", "jo", "vi"], ETZ = ["Lu", "Ma", "Mi", "Jo", "Vi"], NUME_ZILE = ["luni", "marti", "miercuri", "joi", "vineri"];
   const oreDin = (n) => ZILE.map((z) => n["ore_" + z]);
   const arePrograma = (n) => oreDin(n).some((v) => v !== null && v !== undefined);
@@ -2348,7 +2351,7 @@ export function porneste(radacina, ctx) {
         const [orar, rd, ra] = await Promise.all([
           orarAn({ id: anCer }),
           db.from("diriginti").select("id, clasa, angajat_id").eq("an_id", anCer),
-          db.from("angajati").select("id, nume").eq("an_id", anCer).is("sters_la", null).order("nume")
+          db.from("angajati").select("id, nume, persoana_id, persoane(cod)").eq("an_id", anCer).is("sters_la", null).order("nume")
         ]);
         if (tabP !== "diriginti" || anCer !== anId) return;
         lista.replaceChildren();
@@ -2356,8 +2359,10 @@ export function porneste(radacina, ctx) {
         const dirDe = new Map((rd.data || []).map((x) => [x.clasa, x]));
         // Fiecare persoană apare o singură dată (aceeași persoană poate avea mai multe fișe), în ordine alfabetică.
         const peNume = new Map();
-        (ra.data || []).forEach((x) => { const k = x.nume.trim().toLowerCase(); if (!peNume.has(k)) peNume.set(k, { nume: x.nume, ids: [] }); peNume.get(k).ids.push(x.id); });
+        (ra.data || []).forEach((x) => { const k = x.persoana_id || ("nume:" + x.nume.trim().toLowerCase()); if (!peNume.has(k)) peNume.set(k, { nume: x.nume, cod: x.persoane && x.persoane.cod, ids: [] }); peNume.get(k).ids.push(x.id); });
         const persoane = [...peNume.values()].sort((p, q) => colator.compare(p.nume, q.nume));
+        const nrNumeD = new Map(); persoane.forEach((pe) => nrNumeD.set(pe.nume, (nrNumeD.get(pe.nume) || 0) + 1));
+        persoane.forEach((pe) => { pe.eticheta = pe.nume + (nrNumeD.get(pe.nume) > 1 && pe.cod ? " · " + pe.cod : ""); });
         const persDe = new Map(); persoane.forEach((pe) => pe.ids.forEach((i) => persDe.set(i, pe)));
         const ore = new Map();
         orar.forEach((r) => { const m = ore.get(r.clasa) || ore.set(r.clasa, new Map()).get(r.clasa); m.set(r.angajat_id, (m.get(r.angajat_id) || 0) + 1); });
@@ -2374,7 +2379,7 @@ export function porneste(radacina, ctx) {
           const valoare = (pe) => pe.ids.slice().sort((a, b) => (oreCl.get(b) || 0) - (oreCl.get(a) || 0))[0];
           const gr1 = document.createElement("optgroup"); gr1.label = "Au ore la clasă";
           const gr2 = document.createElement("optgroup"); gr2.label = "Alți angajați";
-          persoane.forEach((pe) => (pe.ids.some((i) => oreCl.has(i)) ? gr1 : gr2).appendChild(new Option(pe.nume, valoare(pe))));
+          persoane.forEach((pe) => (pe.ids.some((i) => oreCl.has(i)) ? gr1 : gr2).appendChild(new Option(pe.eticheta, valoare(pe))));
           if (gr1.children.length) sel.appendChild(gr1); sel.appendChild(gr2);
           const setVal = () => { const c = dirDe.get(cl), pc = c && persDe.get(c.angajat_id); sel.value = pc ? valoare(pc) : ""; r.classList.toggle("are", !!pc); };
           setVal();
@@ -2820,7 +2825,7 @@ export function porneste(radacina, ctx) {
       }
   const dataScurtaPr = (t) => Number(t.slice(8, 10)) + " " + LUNI_RO[Number(t.slice(5, 7)) - 1] + (t.slice(0, 4) !== "" ? " " + t.slice(0, 4) : "");
   async function angajatiAn(a) {
-        return await toate(() => db.from("angajati").select("id, nume").eq("an_id", a.id).is("sters_la", null).order("nume"));
+        return eticheteOmonime(await toate(() => db.from("angajati").select("id, nume, persoana_id, persoane(cod)").eq("an_id", a.id).is("sters_la", null).order("nume")));
       }
   async function incarcaPracticaClase(a, poate) {
         const lista = $("str-lista"); lista.replaceChildren();
@@ -2834,7 +2839,7 @@ export function porneste(radacina, ctx) {
           ]);
         } catch (e) { return mesajStr("Practica comasată nu a putut fi încărcată."); }
         let vedere = "lista";
-        const nume = new Map(ang.map((x) => [x.id, x.nume]));
+        const nume = new Map(ang.map((x) => [x.id, x.eticheta || x.nume]));
         const ordClasa = (c) => { const m = /^(\d+)(.*)$/.exec(c); return m ? [Number(m[1]), m[2]] : [99, c]; };
         const clase = [...new Set(rows.map((r) => r.clasa))].sort((x, y) => { const p = ordClasa(x), q = ordClasa(y); return p[0] - q[0] || p[1].localeCompare(q[1]); });
         const filtru = document.createElement("select"); filtru.setAttribute("aria-label", "Clasa");
@@ -3000,7 +3005,7 @@ export function porneste(radacina, ctx) {
         const clasa = camp("Clasa (ex. 10D)", document.createElement("input")); clasa.maxLength = 30; clasa.autocomplete = "off"; clasa.setAttribute("list", "lista-clase");
         const dl = document.createElement("datalist"); dl.id = "lista-clase"; [...new Set(rows.map((r) => r.clasa))].forEach((c) => dl.appendChild(new Option(c))); box.appendChild(dl);
         const prof = camp("Profesor de practică", document.createElement("select"));
-        prof.add(new Option("— alege —", "")); ang.forEach((x) => prof.add(new Option(x.nume, x.id)));
+        prof.add(new Option("— alege —", "")); ang.forEach((x) => prof.add(new Option(x.eticheta || x.nume, x.id)));
         const min = y1 + "-09-01", max = y2 + "-08-31";
         const de = camp("De la", document.createElement("input")); de.type = "date"; de.min = min; de.max = max;
         const pana = camp("Până la (inclusiv)", document.createElement("input")); pana.type = "date"; pana.min = min; pana.max = max;
@@ -3046,7 +3051,7 @@ export function porneste(radacina, ctx) {
         $("str-numar").textContent = cu.length + " profesori cu orar · " + rows.length + " ore pe săptămână · " + a.denumire;
         const bara = el("div", "ang-filtre");
         const sel = document.createElement("select"); sel.setAttribute("aria-label", "Profesor");
-        sel.add(new Option("Alege profesorul", "")); cu.forEach((x) => sel.add(new Option(x.nume + " (" + pe.get(x.id).length + " ore)", x.id)));
+        sel.add(new Option("Alege profesorul", "")); cu.forEach((x) => sel.add(new Option((x.eticheta || x.nume) + " (" + pe.get(x.id).length + " ore)", x.id)));
         bara.appendChild(sel); lista.appendChild(bara);
         const zona = el("div", ""); lista.appendChild(zona);
         const deseneaza = () => {
@@ -3304,7 +3309,7 @@ export function porneste(radacina, ctx) {
             D = { ang: rp.ang, manual: rp.manual, libere: rp.libere, inloc: rp.inloc, pco: rp.pco, faraPco: !!rp.faraPco, orar: rp.orar, pract: rp.pract, vac: rp.vac, ccc: rp.ccc, fp: rp.fp };
           } else {
           const [ang, manual, libere, tabele, luniRand, inloc, orarRows, practRows, vacRows, cccRows, fpRows] = await Promise.all([
-            toate(() => db.from("angajati").select("id, nume, norme(id, loc, categorie, functie, ordine, doar_pco, angajat_de_la, angajat_pana_la, ore_lu, ore_ma, ore_mi, ore_jo, ore_vi)").eq("an_id", anId).is("sters_la", null).order("nume")),
+            toate(() => db.from("angajati").select("id, nume, persoana_id, persoane(cod), norme(id, loc, categorie, functie, ordine, doar_pco, angajat_de_la, angajat_pana_la, ore_lu, ore_ma, ore_mi, ore_jo, ore_vi)").eq("an_id", anId).is("sters_la", null).order("nume")),
             toate(() => db.from("pontaj_manual").select("norma_id, zi, valoare, ore_n").gte("zi", start).lte("zi", sfarsit).order("norma_id").order("zi")),
             toate(() => db.from("zile_libere").select("data, motiv, tip").gte("data", start).lte("data", sfarsit).order("data")),
             db.from("pco_tabele").select("id, valabil_de").eq("an_id", anId).lte("valabil_de", start).order("valabil_de", { ascending: false }).limit(1),
@@ -3317,6 +3322,7 @@ export function porneste(radacina, ctx) {
             toate(() => db.from("pontaj_fara_pco").select("norma_id, zi").gte("zi", start).lte("zi", sfarsit).order("norma_id").order("zi"))
           ]);
           if (tabele.error || luniRand.error) throw (tabele.error || luniRand.error);
+          eticheteOmonime(ang);
           const tab = tabele.data && tabele.data[0];
           const pcoVal = tab ? await toate(() => db.from("pco_valori").select("angajat_id, loc, pco, dt, pip").eq("tabel_id", tab.id).order("angajat_id")) : [];
           if (cerere !== cerereFoaie) return;
@@ -3683,7 +3689,7 @@ export function porneste(radacina, ctx) {
         randuri.forEach((r) => r.celule.forEach((c) => { if (c.taiat) { const a = taieri.get(r.p.id) || { p: r.p, zile: [] }; a.zile.push({ z: c.z.t, auto: c.auto, v: c.v, oreN: c.oreN }); taieri.set(r.p.id, a); } }));
         const normeDupa = new Map(randuri.map((r) => [r.n.id, r]));
         const dd = (t) => Number(t.slice(8, 10)) + " " + LUNI_RO[Number(t.slice(5, 7)) - 1];
-        const nume = new Map(foaie.ang.map((p) => [p.id, p.nume]));
+        const nume = new Map(foaie.ang.map((p) => [p.id, p.eticheta || p.nume]));
         const start = foaie.start, sf = start.slice(0, 8) + String(foaie.nz).padStart(2, "0");
         const perioade = (foaie.pract || []).filter((x) => x.pana_la >= start && x.de_la <= sf).sort((a, b) => (a.de_la < b.de_la ? -1 : 1));
         const pe = new Map();
@@ -3699,7 +3705,7 @@ export function porneste(radacina, ctx) {
           const k = q.norma_id + "|" + q.tip + "|" + q.de_la + "|" + q.pana_la;
           const g = grupe.get(k) || { r, tip: q.tip, de: q.de_la < start ? start : q.de_la, pana: q.pana_la > sf ? sf : q.pana_la, qs: [] }; g.qs.push(q); grupe.set(k, g);
         });
-        const persN = new Map(foaie.ang.map((p) => [p.id, p.nume]));
+        const persN = new Map(foaie.ang.map((p) => [p.id, p.eticheta || p.nume]));
         const blocInloc = [...grupe.values()].sort((x, y) => (x.r.p.nume || "").localeCompare(y.r.p.nume || "", "ro") || (x.de < y.de ? -1 : 1)).map((g) => {
           const d = el("div", "det-pers"); d.appendChild(el("b", "", g.r.p.nume + " – " + NUME_TIP[g.tip] + ", " + perDe(g.de, g.pana)));
           const orarAbs = (foaie.orar || []).filter((o) => o.angajat_id === g.r.p.id);
@@ -3977,7 +3983,7 @@ export function porneste(radacina, ctx) {
         const adaugaInl = () => {
           const bloc = el("div", "inloc-bloc"); const w = el("div", "inloc-rand");
           const sel = document.createElement("select"); sel.add(new Option("Alege…", ""));
-          pers.forEach((p) => sel.add(new Option(p.nume, "a:" + p.id)));
+          pers.forEach((p) => sel.add(new Option(p.eticheta || p.nume, "a:" + p.id)));
           sel.add(new Option("Altă persoană (nu este angajat în listă)", "x"));
           const nm = document.createElement("input"); nm.maxLength = 80; nm.autocomplete = "off"; nm.placeholder = "Nume și prenume"; nm.className = "nm-x hidden";
           const oo = document.createElement("input"); oo.inputMode = "numeric"; oo.maxLength = 2; oo.autocomplete = "off"; oo.placeholder = "Ore pe zi";
@@ -4082,11 +4088,11 @@ export function porneste(radacina, ctx) {
         const camp = (et, nod) => { cutie.appendChild(el("label", "", et)); cutie.appendChild(nod); return nod; };
         const pers = foaie.ang.slice().sort((a, b) => a.nume.localeCompare(b.nume, "ro"));
         const cine = camp("Cine intră în concediu", document.createElement("select"));
-        cine.add(new Option("Alege…", "")); pers.forEach((p) => cine.add(new Option(p.nume, p.id)));
+        cine.add(new Option("Alege…", "")); pers.forEach((p) => cine.add(new Option(p.eticheta || p.nume, p.id)));
         const de = camp("De la data", document.createElement("input")); de.type = "date"; de.value = foaie.start;
         const pana = camp("Până la data (gol = până la sfârșitul anului școlar)", document.createElement("input")); pana.type = "date";
         const inl = camp("Înlocuitor", document.createElement("select"));
-        const refa = () => { inl.replaceChildren(); inl.add(new Option("Fără înlocuitor", "")); pers.filter((p) => p.id !== cine.value).forEach((p) => inl.add(new Option(p.nume, p.id))); };
+        const refa = () => { inl.replaceChildren(); inl.add(new Option("Fără înlocuitor", "")); pers.filter((p) => p.id !== cine.value).forEach((p) => inl.add(new Option(p.eticheta || p.nume, p.id))); };
         refa();
         const cb = el("label", "ccc-bifa"); const toate = document.createElement("input"); toate.type = "checkbox"; toate.checked = true;
         cb.append(toate, document.createTextNode(" Înlocuitorul preia toate orele"));
@@ -4135,7 +4141,7 @@ export function porneste(radacina, ctx) {
         if (!anId || !poatePontaj()) { det.classList.add("hidden"); return; }
         const { data, error } = await db.from("concedii_lungi").select("id, angajat_id, de_la, pana_la, inlocuitor_angajat_id, toate_orele, clase").eq("an_id", anId).is("sters_la", null).order("de_la");
         if (error || !data || !data.length) { det.classList.add("hidden"); return; }
-        const nume = new Map((foaie ? foaie.ang : []).map((p) => [p.id, p.nume]));
+        const nume = new Map((foaie ? foaie.ang : []).map((p) => [p.id, p.eticheta || p.nume]));
         const dt = (t) => t.slice(8, 10) + "/" + t.slice(5, 7) + "/" + t.slice(0, 4);
         $("ccc-titlu").textContent = "Concedii pentru creșterea copilului (" + data.length + ")";
         const corp = $("ccc-corp"); corp.replaceChildren();
@@ -4652,11 +4658,11 @@ export function porneste(radacina, ctx) {
         if (!anId) return;
         const [t, p] = await Promise.all([
           db.from("pco_tabele").select("id, valabil_de").eq("an_id", anId).order("valabil_de"),
-          db.from("angajati").select("id, nume, norme(loc, categorie, ordine)").eq("an_id", anId).is("sters_la", null).order("nume")
+          db.from("angajati").select("id, nume, persoana_id, persoane(cod), norme(loc, categorie, ordine)").eq("an_id", anId).is("sters_la", null).order("nume")
         ]);
         if (t.error || p.error) return mesajPontaj("Nu s-au putut încărca datele. Încearcă din nou.");
         pcoTabele = t.data;
-        pcoPersoane = p.data.sort((a, b) => colator.compare(a.nume, b.nume));
+        pcoPersoane = eticheteOmonime(p.data.sort((a, b) => colator.compare(a.nume, b.nume)));
         const azi = iso(new Date());
         const inVigoare = [...pcoTabele].reverse().find((x) => x.valabil_de <= azi);
         pcoTabelId = (pcoTabele.find((x) => x.id === alege) || pcoTabele.find((x) => x.id === pcoTabelId) || inVigoare || pcoTabele[0] || {}).id || null;
@@ -4701,7 +4707,7 @@ export function porneste(radacina, ctx) {
             const tehnic = (p.norme || []).some((n) => n.loc === loc && n.categorie === DISC_TEHNICE);
             const r = el("div", "pco-rand" + (areVal(v) ? " activ" : ""));
             const st = el("div", "");
-            st.appendChild(el("div", "pn", p.nume));
+            st.appendChild(el("div", "pn", p.eticheta || p.nume));
             st.appendChild(el("div", "pl", loc));
             r.appendChild(st);
             const vb = el("div", "pco-val");
@@ -5057,8 +5063,9 @@ export function porneste(radacina, ctx) {
         const ctx = progCtx(rz.data || [], ri.data || [], rs.data || []);
         antet.appendChild(ghidAltfel(numeTab, per, ctx, rez));
         antet.appendChild(panouProgram(a, per, ctx, poate, () => desenezAltfel(), claseA));
-        const { data: angs } = await db.from("angajati").select("id, nume").eq("an_id", a.id).is("sters_la", null).order("nume");
-        const nume = new Map((angs || []).map((x) => [x.id, x.nume]));
+        const { data: angs0 } = await db.from("angajati").select("id, nume, persoana_id, persoane(cod)").eq("an_id", a.id).is("sters_la", null).order("nume");
+        const angs = angs0 ? eticheteOmonime(angs0) : angs0;
+        const nume = new Map((angs || []).map((x) => [x.id, x.eticheta || x.nume]));
         const reincarca = () => desenezAltfel();
         if (poate) {
           const b = el("button", "", "+ Adaugă activitate"); b.type = "button";
@@ -5403,7 +5410,7 @@ export function porneste(radacina, ctx) {
         }
         box.replaceChildren(el("h3", "", "Preia orarul normal"));
         if (!orar.length) { box.appendChild(el("p", "who", "Nu există orar introdus pentru " + a.denumire + ".")); return; }
-        const nume = new Map(angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(angs.map((x) => [x.id, x.eticheta || x.nume]));
         const iso = (d) => d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate());
         const zileData = { 1: [], 2: [], 3: [], 4: [], 5: [] };
         for (let d = new Date(per.de_la + "T00:00:00Z"); iso(d) <= per.pana_la; d.setUTCDate(d.getUTCDate() + 1)) { const w = d.getUTCDay(); if (zileData[w]) zileData[w].push(iso(d)); }
@@ -5504,7 +5511,7 @@ export function porneste(radacina, ctx) {
         const obi = camp("Obiective", document.createElement("textarea")); obi.rows = 3; obi.maxLength = 1000;
         const resp = camp("Responsabil", document.createElement("select"));
         resp.add(new Option("— nealocat —", ""));
-        angs.forEach((p) => resp.add(new Option(p.nume, p.id)));
+        angs.forEach((p) => resp.add(new Option(p.eticheta || p.nume, p.id)));
         const loc = camp("Locul (sală, curte, în afara școlii)", document.createElement("input")); loc.maxLength = 100; loc.autocomplete = "off";
         if (x) { zi.value = x.data; de.value = oraScurta(x.de_la); pana.value = oraScurta(x.pana_la); cl.value = x.clasa; titlu.value = x.titlu || ""; descr.value = x.descriere || ""; obi.value = x.obiective || ""; resp.value = x.responsabil_id || ""; loc.value = x.locul || ""; }
         const ctl = el("div", "ctl");
@@ -5593,7 +5600,7 @@ export function porneste(radacina, ctx) {
           db.from("serviciu_zone").select("id, sediu, corp, grupa_corp, denumire, tip, nr_supraveghetori, nr_dupa_amiaza, ordine, zile, pauza_max").eq("an_id", a.id).order("sediu").order("ordine").order("corp").order("denumire"),
           db.from("serviciu_zona_clase").select("id, zona_id, clasa").eq("an_id", a.id),
           db.from("serviciu_scutiti").select("id, angajat_id, motiv").eq("an_id", a.id),
-          db.from("angajati").select("id, nume, functie, persoana_id").eq("an_id", a.id).is("sters_la", null).order("nume"),
+          db.from("angajati").select("id, nume, functie, persoana_id, persoane(cod)").eq("an_id", a.id).is("sters_la", null).order("nume"),
           claseAn(a),
           db.from("serviciu_persoane").select("id, zona_id, angajat_id, tip, zi, pana_la").eq("an_id", a.id),
           db.from("serviciu_grafic").select("id, zona_id, zi, pauza, schimb, angajat_id, manual, nota").eq("an_id", a.id),
@@ -5603,7 +5610,7 @@ export function porneste(radacina, ctx) {
         lista.replaceChildren();
         if (rz.error || rc.error || rs.error || ra.error || rp.error || rg.error || rdir.error) return mesajServ("Datele nu au putut fi încărcate. Încearcă din nou.");
         const poate = poateModificaAng() && !a.inchis;
-        const ctx = { a, poate, zone: rz.data || [], clase: rc.data || [], scutiti: rs.data || [], angs: ra.data || [], claseA, persoane: rp.data || [], grafic: rg.data || [], diriginti: rdir.data || [] };
+        const ctx = { a, poate, zone: rz.data || [], clase: rc.data || [], scutiti: rs.data || [], angs: eticheteOmonime(ra.data || []), claseA, persoane: rp.data || [], grafic: rg.data || [], diriginti: rdir.data || [] };
         antet.appendChild(ghidServiciu(ctx));
         if (a.inchis) antet.appendChild(el("p", "who", "An școlar închis: doar consultare."));
         if (tabServ === "zone") desenezZone(ctx); else if (tabServ === "scutiri") desenezScutiri(ctx); else if (tabServ === "generare") desenezGenerare(ctx); else if (tabServ === "profesori") desenezPeProfesori(ctx); else if (tabServ === "raport") desenezRaport(ctx, tabCurent); else desenezGrafic(ctx);
@@ -5767,7 +5774,7 @@ export function porneste(radacina, ctx) {
       }
   function desenezScutiri(c) {
         const lista = $("serviciu-lista");
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         if (c.poate) {
           const ctl = el("div", "ctl");
           const add = el("button", "", "+ Adaugă scutire"); add.type = "button"; add.addEventListener("click", () => formScutire(c));
@@ -5795,7 +5802,7 @@ export function porneste(radacina, ctx) {
         const deja = new Set(c.scutiti.map((x) => x.angajat_id));
         box.appendChild(el("label", "", "Persoana"));
         const sp = document.createElement("select"); sp.add(new Option("Alege…", ""));
-        c.angs.filter((x) => !deja.has(x.id)).forEach((x) => sp.add(new Option(x.nume, x.id))); box.appendChild(sp);
+        c.angs.filter((x) => !deja.has(x.id)).forEach((x) => sp.add(new Option(x.eticheta || x.nume, x.id))); box.appendChild(sp);
         box.appendChild(el("label", "", "Motivul (opțional)"));
         const im = document.createElement("input"); im.maxLength = 200; im.placeholder = "De exemplu conducerea școlii"; box.appendChild(im);
         const ctl = el("div", "ctl");
@@ -5912,7 +5919,7 @@ export function porneste(radacina, ctx) {
         return r2;
       }
   function genereazaNucleu(d, opt) {
-        const nume = new Map(d.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(d.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const numeDe = (t) => nume.get(t) || "";
         const scutiti = new Set(d.scutiti.map((x) => x.angajat_id));
         const fixe = d.fixe || [];
@@ -6325,8 +6332,8 @@ export function porneste(radacina, ctx) {
         const zona = $("serviciu-form"); zona.replaceChildren();
         const box = el("div", "ang-form"); zona.appendChild(box);
         box.appendChild(el("h3", "", "Persoane stabilite · " + z.corp + (z.denumire !== z.corp ? " · " + z.denumire : "")));
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
-        const optiuni = (sel, gol) => { sel.add(new Option(gol, "")); c.angs.forEach((x) => sel.add(new Option(x.nume, x.id))); };
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
+        const optiuni = (sel, gol) => { sel.add(new Option(gol, "")); c.angs.forEach((x) => sel.add(new Option(x.eticheta || x.nume, x.id))); };
         const salveaza = async (rows, mesaj) => {
           const { error } = await db.from("serviciu_persoane").insert(rows);
           if (error) return mesajServ(error.code === "23505" ? "Persoana este deja trecută." : "Nu am putut salva.");
@@ -6389,7 +6396,7 @@ export function porneste(radacina, ctx) {
         box.scrollIntoView({ block: "nearest" });
       }
   function celulaGrafic(c, z, zi, pauza, schimb) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const rows = c.grafic.filter((g) => g.zona_id === z.id && g.zi === zi && (g.pauza || null) === pauza && (g.schimb || null) === schimb);
         return { rows, nume };
       }
@@ -6525,7 +6532,7 @@ export function porneste(radacina, ctx) {
       }
   function deschideTiparServ(c, titlu, sub, noduri) { deschideTiparServPagini(c, titlu, [{ titlu, sub, noduri }]); }
   function paginaCorp(c, sediu, corp, zone) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const noduri = unitatiCorp(c.zone, zone).map((u) => { const s = el("div", "ts-zona"); if (u.z.denumire !== u.z.corp) s.appendChild(el("p", "ts-zet", u.z.denumire)); s.appendChild(tabelZona(c, u.z, nume, false, u.inv)); return s; });
         return { titlu: corp.toUpperCase(), sub: sediu !== corp ? sediu : "", noduri };
       }
@@ -6551,7 +6558,7 @@ export function porneste(radacina, ctx) {
         return td;
       }
   function paginaZiScoala(c, zi) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const N = Math.max(5, ...c.zone.map((z) => pauzeZona(z)));
         const w = el("div", "gr-w"); const t = el("table", "gr-t sc"); w.appendChild(t);
         const tr0 = el("tr"); tr0.appendChild(el("th", "", "Zona"));
@@ -6581,7 +6588,7 @@ export function porneste(radacina, ctx) {
       }
   function arataZiScoala(c, zi) { const p = paginaZiScoala(c, zi); deschideTiparServ(c, p.titlu, p.sub, p.noduri); }
   function arataPauzaScoala(c, k) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const w = el("div", "gr-w"); const t = el("table", "gr-t sc"); w.appendChild(t);
         const tr0 = el("tr"); tr0.appendChild(el("th", "", "Zona"));
         for (let zi = 1; zi <= 5; zi++) tr0.appendChild(el("th", "", ZILE_SC[zi]));
@@ -6600,7 +6607,7 @@ export function porneste(radacina, ctx) {
         deschideTiparServ(c, "PAUZA " + PAUZE_ET[k], textPauza(k) + " · toată școala · toate zilele", [nod]);
       }
   function paginaPersoana(c, id) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume])), zonaDe = new Map(c.zone.map((z) => [z.id, z]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume])), zonaDe = new Map(c.zone.map((z) => [z.id, z]));
         const rows = c.grafic.filter((g) => g.angajat_id === id && zonaDe.has(g.zona_id));
         const pz = rows.filter((g) => g.pauza), sch = rows.filter((g) => !g.pauza);
         const noduri = []; const pl = (n, o, m) => n + " " + (n === 1 ? o : m);
@@ -6638,7 +6645,7 @@ export function porneste(radacina, ctx) {
   const faLinkPersoana = (n, c, id) => { n.classList.add("lnk-pers"); n.tabIndex = 0; n.title = "Apasă ca să vezi serviciul acestei persoane"; n.addEventListener("click", () => arataPersoana(c, id)); n.addEventListener("keydown", (ev) => { if (ev.key === "Enter") arataPersoana(c, id); }); };
   async function tiparesteOrareServ(c, ce) {
         const [rows, disc] = await Promise.all([toate(() => db.from("orar_profesori").select("angajat_id, zi, ora, clasa, disciplina_id").eq("an_id", c.a.id).order("angajat_id").order("zi").order("ora")), toate(() => db.from("discipline").select("id, scurt, complet").order("id"))]);
-        const dm = new Map(disc.map((x) => [x.id, x])), zn = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const dm = new Map(disc.map((x) => [x.id, x])), zn = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const pe = new Map(); rows.forEach((r) => { if (!pe.has(r.angajat_id)) pe.set(r.angajat_id, []); pe.get(r.angajat_id).push(r); });
         const svDe = (id) => c.grafic.filter((g) => g.angajat_id === id && zn.has(g.zona_id)).map((g) => { const z = zn.get(g.zona_id); return { angajat_id: g.angajat_id, zi: g.zi, pauza: g.pauza, schimb: g.schimb, nota: g.nota, zona: z.denumire, sediu: z.sediu, corp: z.corp, ore_interval: g.schimb ? intervalSchimbZ(c.zone, z, g.schimb) : "" }; });
         const cuSv = new Set(c.grafic.filter((g) => zn.has(g.zona_id)).map((g) => g.angajat_id));
@@ -6656,7 +6663,7 @@ export function porneste(radacina, ctx) {
         return true;
       }
   function barTiparServ(c) {
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume])), zid = new Set(c.zone.map((z) => z.id));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume])), zid = new Set(c.zone.map((z) => z.id));
         const cuServ = [...new Set(c.grafic.filter((g) => zid.has(g.zona_id)).map((g) => g.angajat_id))].filter((id) => nume.has(id)).sort((x, y) => nume.get(x).localeCompare(nume.get(y), "ro"));
         const sedii = SEDII_SERV.filter((s) => c.zone.some((z) => z.sediu === s));
         const det = document.createElement("details"); det.className = "ts-meniu";
@@ -6734,7 +6741,7 @@ export function porneste(radacina, ctx) {
       }
   function desenezGrafic(c) {
         const lista = $("serviciu-lista");
-        const nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         if (!c.zone.length) return lista.appendChild(el("p", "who", "Mai întâi definește zonele, la „Administrare serviciu pe școală”, fila „Zone și clase”."));
         if (!c.grafic.length) return lista.appendChild(el("p", "who", "Graficul nu a fost încă generat pentru " + c.a.denumire + (c.poate ? ". Se generează din „Administrare serviciu pe școală”, fila „Generare grafic”." : ".")));
         const azi = bannerAzi(c, nume); if (azi) lista.appendChild(azi);
@@ -6780,7 +6787,7 @@ export function porneste(radacina, ctx) {
         if (!c.zone.length) return lista.appendChild(el("p", "who", "Mai întâi definește zonele, la „Administrare serviciu pe școală”, fila „Zone și clase”."));
         if (!c.grafic.length) return lista.appendChild(el("p", "who", "Graficul nu a fost încă generat pentru " + c.a.denumire + "."));
         lista.appendChild(barTiparServ(c));
-        const zonaDe = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+        const zonaDe = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
         const etZona = (z) => [z.sediu !== "Centru" ? z.sediu : "", z.corp !== "Corp unic" ? z.corp : "", z.denumire].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");
         const per = new Map();
         c.grafic.forEach((g) => { if (!zonaDe.has(g.zona_id)) return; (per.get(g.angajat_id) || per.set(g.angajat_id, []).get(g.angajat_id)).push(g); });
@@ -6822,7 +6829,7 @@ export function porneste(radacina, ctx) {
           if (tabServ !== tabCurent || $("serviciu-an").value !== c.a.id) return;
           lista.replaceChildren();
           const ore = new Map(); (orar || []).forEach((r) => ore.set(r.angajat_id, (ore.get(r.angajat_id) || 0) + 1));
-          const zonaDe = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.nume]));
+          const zonaDe = new Map(c.zone.map((z) => [z.id, z])), nume = new Map(c.angs.map((x) => [x.id, x.eticheta || x.nume]));
           const etZona = (z) => [z.sediu !== "Centru" ? z.sediu : "", z.corp !== "Corp unic" ? z.corp : "", z.denumire].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");
           const scutiti = new Set(c.scutiti.map((x) => x.angajat_id)), peste = new Set(c.persoane.filter((p) => p.tip === "peste_maxim").map((p) => p.angajat_id));
           const rows = c.grafic.filter((g) => zonaDe.has(g.zona_id));
@@ -6874,7 +6881,7 @@ export function porneste(radacina, ctx) {
           const antetCsv = ["Nr. crt.", "Persoana", "Ore în orar", "Pauze de serviciu", "Zile cu serviciu pe întreaga zi", "Zile cu serviciu", "Unde face serviciu", "Cel mai lung bloc de pauze", "Observații"];
           const csv = [antetCsv];
           date.forEach((x, i) => {
-            const tr = document.createElement("tr"); const th = document.createElement("th"); th.textContent = x.nume; faLinkPersoana(th, c, x.id);
+            const tr = document.createElement("tr"); const th = document.createElement("th"); th.textContent = x.eticheta || x.nume; faLinkPersoana(th, c, x.id);
             const cel = (t, cl) => { const td = document.createElement("td"); td.textContent = t; if (cl) td.className = cl; return td; };
             tr.appendChild(cel(String(i + 1), "n")); tr.appendChild(th); tr.appendChild(cel(String(x.ore), "n"));
             tr.appendChild(cel([x.n ? String(x.n) : "", x.nz ? pl(x.nz, "zi", "zile") + " întregi" : ""].filter(Boolean).join("\n") || "0", "n"));
@@ -6918,7 +6925,7 @@ export function porneste(radacina, ctx) {
         (async () => {
           const orar = await orarAnMem(c.a);
           s.replaceChildren(new Option("Alege…", ""));
-          if (!orar || !orar.length) { c.angs.forEach((x) => { if (!aici.has(x.id)) s.add(new Option(x.nume, x.id)); }); info.textContent = "Orarul nu a putut fi citit, de aceea sunt afișate toate persoanele."; return; }
+          if (!orar || !orar.length) { c.angs.forEach((x) => { if (!aici.has(x.id)) s.add(new Option(x.eticheta || x.nume, x.id)); }); info.textContent = "Orarul nu a putut fi citit, de aceea sunt afișate toate persoanele."; return; }
           const lista = candidatiCelula(c, orar, z, zi, pauza).filter((x) => !aici.has(x.t));
           const buni = lista.filter((x) => x.tr >= 0 && !x.ocupat).sort((p, q) => p.tr - q.tr || p.incar - q.incar || p.nume.localeCompare(q.nume, "ro"));
           const alti = lista.filter((x) => x.tr < 0 && !x.ocupat).sort((p, q) => p.nume.localeCompare(q.nume, "ro"));
