@@ -8572,27 +8572,27 @@
       if (!noiArr.length && !peExistenti.length && !programNou.length) { ok.disabled = true; box.appendChild(el("p", "who", "Nu e nimic de importat.")); }
       ok.addEventListener("click", async () => {
         ok.disabled = true; nu.disabled = true;
+        let eRpc = null;
         try {
           const ordinePe = (p) => (p.norme || []).reduce((m, n) => Math.max(m, n.ordine || 0), 0);
           const normeDeAdaugat = [];
           const cuOre = (o) => ({ ore_lu: o[0], ore_ma: o[1], ore_mi: o[2], ore_jo: o[3], ore_vi: o[4] });
           peExistenti.forEach((x, i) => normeDeAdaugat.push(Object.assign({ angajat_id: x.p.id, loc: x.loc, categorie: x.categorie, functie: x.functie, ordine: ordinePe(x.p) + 1 + i, doar_pco: !!x.doar }, cuOre(x.ore))));
-          for (const x of programNou) { const { error } = await db.from("norme").update(cuOre(x.ore)).eq("id", x.n.id); if (error) throw error; }
-          for (let i = 0; i < noiArr.length; i += 100) {
-            const bucata = noiArr.slice(i, i + 100);
-            const { data, error } = await db.from("angajati").insert(bucata.map((x) => ({ nume: x.nume, an_id: anId }))).select("id, nume");
-            if (error || !data || data.length !== bucata.length) throw error || new Error("ins");
-            data.forEach((rd, j) => { if (rd.nume !== bucata[j].nume) throw new Error("ordine"); bucata[j].norme.forEach((n, q) => normeDeAdaugat.push(Object.assign({ angajat_id: rd.id, loc: n.loc, categorie: n.categorie, functie: n.functie, ordine: q + 1, doar_pco: !!n.doar }, cuOre(n.ore)))); });
+          // angajații noi se creează într-o singură operație controlată din baza de date (totul sau nimic); dacă e respinsă, nu s-a schimbat nimic
+          if (noiArr.length) {
+            const r = await db.rpc("angajati_import_creeaza", { p_an: anId, p_noi: noiArr.map((x) => ({ nume: x.nume, norme: x.norme.map((n) => ({ loc: n.loc, categorie: n.categorie, functie: n.functie, ore: n.ore && n.ore[0] !== null ? n.ore : null, doar: !!n.doar })) })) });
+            if (r.error) { eRpc = r.error.message || ""; throw r.error; }
           }
+          for (const x of programNou) { const { error } = await db.from("norme").update(cuOre(x.ore)).eq("id", x.n.id); if (error) throw error; }
           for (let i = 0; i < normeDeAdaugat.length; i += 100) {
             const { error } = await db.from("norme").insert(normeDeAdaugat.slice(i, i + 100)); if (error) throw error;
           }
           zona.replaceChildren();
-          mesajPontaj("Import terminat: " + noiArr.length + " angajați noi, " + normeDeAdaugat.length + " norme adăugate și " + programNou.length + " programe completate.", true);
+          mesajPontaj("Import terminat: " + noiArr.length + " angajați noi, " + (normeDeAdaugat.length + noiArr.reduce((t, x) => t + x.norme.length, 0)) + " norme adăugate și " + programNou.length + " programe completate.", true);
           incarcaAngajati();
         } catch (e) {
           ok.disabled = false; nu.disabled = false;
-          mesajPontaj("Importul nu a reușit complet. Reîncarcă lista și verifică ce s-a adăugat.");
+          mesajPontaj(eRpc !== null ? (/^(Nu ai|Anul|Există|Numele|Angajatul|Prea|Date|Nu există)/.test(eRpc) ? "Importul nu s-a făcut, nu s-a salvat nimic. " + eRpc : "Importul nu s-a făcut, nu s-a salvat nimic. Încearcă din nou.") : "Importul nu a reușit complet. Reîncarcă lista și verifică ce s-a adăugat.");
           incarcaAngajati();
         }
       });
