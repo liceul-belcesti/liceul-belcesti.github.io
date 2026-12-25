@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225q";
+import { db, iso, dinIso } from "./core.js?v=20261225r";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -68,7 +68,8 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   const { data, cal, ani, sv } = date;
   const w = ziSapt(dataZi), f = iso(dataZi), mN = acum.getHours() * 60 + acum.getMinutes();
   const id = anPentru(f, cal, ani);
-  const ore = data.filter((r) => r.an_id === id);
+  const valid = (r) => (!r.de_la || f >= r.de_la) && (!r.pana_la || f <= r.pana_la); // orele preluate în norma proprie pe perioada unui concediu pentru creșterea copilului
+  const ore = data.filter((r) => r.an_id === id && valid(r));
   const claseMele = new Set(ore.map((r) => r.clasa));
   const info = infoZi(dataZi, cal, claseMele);
   const prac = new Set(info.practica.map((x) => x.clasa));
@@ -77,8 +78,9 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
   const prgZi = info.suspendat ? [] : (prg || []).filter((x) => x.data === f);
   const motive = [...new Set(prgZi.filter((x) => x.tip === "absent").map((x) => x.motiv))];
   const absentMotiv = motive.length ? motive.map(motivAbs).join(", ") : "";
+  const doarCcc = motive.length > 0 && motive.every((m) => m === "CCC"); // titularul în concediu pentru creșterea copilului: orele nu mai sunt ale lui
   if (!info.suspendat && w <= 4) {
-    const baza = ore.filter((r) => r.zi === w + 1).map((r) => { const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa); return absentMotiv ? { ...r, plan: { ...(p || { mod: "absent" }), motiv: absentMotiv } } : p ? { ...r, plan: p } : r; });
+    const baza = (doarCcc ? [] : ore).filter((r) => r.zi === w + 1).map((r) => { const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa); return absentMotiv ? { ...r, plan: { ...(p || { mod: "absent" }), motiv: absentMotiv } } : p ? { ...r, plan: p } : r; });
     const dePlan = new Set(plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor").map((x) => x.ora + "|" + x.clasa)); // aceeași oră din plan și din pontaj se numără o dată
     const sup = absentMotiv ? [] : [
       ...plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor" && x.acceptare !== "refuzat").map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent + (x.acceptare === "in_asteptare" ? " · încă neacceptată" : ""), sup: true })),
