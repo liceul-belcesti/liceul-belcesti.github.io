@@ -1,8 +1,8 @@
 // Dirigenție: pentru diriginți și învățători. Prima versiune: „Elevii clasei”.
 // Dirigintele (sau învățătorul) vede doar clasa lui, din fila Diriginți din Administrare; conducerea și administratorul văd toate clasele.
 // Lista elevilor este aceeași cu cea din „Evaluare clase” (tabela evaluare_elevi), ca elevii să fie introduși o singură dată.
-import { db, h, umple } from "../core.js?v=20261225j";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261225j";
+import { db, h, umple } from "../core.js?v=20261225k";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261225k";
 
 const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
 const nrElevi = (n) => n + (n === 1 ? " elev" : " elevi");
