@@ -3074,8 +3074,11 @@
         data.forEach((u) => lista.appendChild(randSters(u, nume)));
       } else {
         // Lista angajaților (fără dubluri), pentru a lega fiecare cont de o persoană.
-        const { data: ang } = await db.from("angajati").select("nume, persoana_id").is("sters_la", null);
-        persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+        const [{ data: ang }, { data: coduri }] = await Promise.all([db.from("angajati").select("nume, persoana_id").is("sters_la", null), db.from("persoane").select("id, cod")]);
+        const codDe = new Map((coduri || []).map((x) => [x.id, x.cod]));
+        persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume, cod: codDe.get(x.persoana_id) || "" }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+        const nrNume = new Map(); persoaneAng.forEach((pe) => nrNume.set(pe.nume, (nrNume.get(pe.nume) || 0) + 1));
+        persoaneAng.forEach((pe) => { pe.eticheta = pe.nume + (nrNume.get(pe.nume) > 1 && pe.cod ? " · " + pe.cod : ""); }); // codul intern apare doar la omonime
         const luate = new Map(data.filter((x) => x.persoana_id && !(x.roluri || []).includes("administrator")).map((x) => [x.persoana_id, x.id]));
         data.forEach((u) => lista.appendChild(randUtilizator(u, luate)));
       }
@@ -3204,7 +3207,7 @@
       persoaneAng.forEach((pe) => {
         const idLuat = luate && luate.get(pe.id);
         if (idLuat && idLuat !== u.id && !(u.roluri || []).includes("administrator")) return; // deja alocată altui cont (conturile de administrator pot împărți aceeași persoană)
-        const o = document.createElement("option"); o.value = pe.id; o.textContent = pe.nume; selAng.appendChild(o);
+        const o = document.createElement("option"); o.value = pe.id; o.textContent = pe.eticheta; selAng.appendChild(o);
       });
       if (u.persoana_id && !persoaneAng.some((pe) => pe.id === u.persoana_id)) {
         const o = document.createElement("option"); o.value = u.persoana_id; o.textContent = u.angajat_nume || "(persoană fără fișă activă)"; selAng.appendChild(o);
@@ -6159,14 +6162,15 @@
         const oNou = el("option", "", "Persoană nouă"); oNou.value = ""; selP.appendChild(oNou);
         selP.addEventListener("change", () => {
           persSel = selP.value;
-          if (persSel) { nume.value = selP.options[selP.selectedIndex].textContent; nume.disabled = true; } else { nume.disabled = false; }
+          if (persSel) { nume.value = selP.options[selP.selectedIndex].dataset.nume; nume.disabled = true; } else { nume.disabled = false; }
         });
         f.insertBefore(labP, lab); f.insertBefore(selP, lab);
         (async () => { // persoanele care nu au nicio fișă în acest an (cele din „Șterși” se restaurează de acolo)
-          const [pe, ac] = await Promise.all([db.from("persoane").select("id, nume"), db.from("angajati").select("persoana_id").eq("an_id", anId)]);
+          const [pe, ac] = await Promise.all([db.from("persoane").select("id, nume, cod"), db.from("angajati").select("persoana_id").eq("an_id", anId)]);
           if (pe.error || ac.error) return;
           const ocupate = new Set((ac.data || []).map((x) => x.persoana_id));
-          (pe.data || []).filter((x) => !ocupate.has(x.id)).sort((x, y) => x.nume.localeCompare(y.nume, "ro")).forEach((x) => { const o = el("option", "", x.nume); o.value = x.id; selP.appendChild(o); });
+          const nrNume = new Map(); (pe.data || []).forEach((x) => nrNume.set(x.nume, (nrNume.get(x.nume) || 0) + 1));
+    (pe.data || []).filter((x) => !ocupate.has(x.id)).sort((x, y) => x.nume.localeCompare(y.nume, "ro")).forEach((x) => { const o = el("option", "", x.nume + (nrNume.get(x.nume) > 1 ? " · " + x.cod : "")); o.value = x.id; o.dataset.nume = x.nume; selP.appendChild(o); }); // codul intern apare doar la omonime
         })();
       }
       f.appendChild(el("label", "", "Norme (loc · categorie · funcția, dacă e cazul)"));

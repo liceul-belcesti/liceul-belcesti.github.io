@@ -1,7 +1,7 @@
 // Utilizatori: conturi, roluri, aprobări, conturi șterse, istoric și copia de siguranță (administrator și director; regulile din baza de date decid efectiv)
-import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225y";
-import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225y";
-import { dataOra } from "./registru-comun.js?v=20261225y";
+import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225z";
+import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225z";
+import { dataOra } from "./registru-comun.js?v=20261225z";
 
 const colator = new Intl.Collator("ro");
 const ROLURI_MESAJ = /^(Trebuie|Doar|Nu |Contul|Mută|Dezactivează)/;
@@ -73,8 +73,11 @@ export async function randeaza(zona) {
       umple(corp, data.length ? data.map(randSters) : h("p", { class: "mic", text: "Nu există conturi șterse." }));
     } else {
       // Lista angajaților (fără dubluri), ca să legăm fiecare cont de o persoană
-      const { data: ang } = await db.from("angajati").select("nume, persoana_id").is("sters_la", null);
-      persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+      const [{ data: ang }, { data: coduri }] = await Promise.all([db.from("angajati").select("nume, persoana_id").is("sters_la", null), db.from("persoane").select("id, cod")]);
+      const codDe = new Map((coduri || []).map((x) => [x.id, x.cod]));
+      persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume, cod: codDe.get(x.persoana_id) || "" }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+      const nrNume = new Map(); persoaneAng.forEach((pe) => nrNume.set(pe.nume, (nrNume.get(pe.nume) || 0) + 1));
+      persoaneAng.forEach((pe) => { pe.eticheta = pe.nume + (nrNume.get(pe.nume) > 1 && pe.cod ? " · " + pe.cod : ""); }); // codul intern apare doar la omonime
       const luate = new Map(data.filter((x) => x.persoana_id && !(x.roluri || []).includes("administrator")).map((x) => [x.persoana_id, x.id]));
       umple(corp, data.map((u) => randUtilizator(u, luate)));
     }
@@ -155,7 +158,7 @@ export async function randeaza(zona) {
       return cb;
     });
     const selAng = h("select", { disabled: blocat }, h("option", { value: "", text: "— nealocat —" }),
-      persoaneAng.filter((pe) => { const idLuat = luate && luate.get(pe.id); return !(idLuat && idLuat !== u.id && !roluriU.includes("administrator")); }).map((pe) => h("option", { value: pe.id, text: pe.nume })));
+      persoaneAng.filter((pe) => { const idLuat = luate && luate.get(pe.id); return !(idLuat && idLuat !== u.id && !roluriU.includes("administrator")); }).map((pe) => h("option", { value: pe.id, text: pe.eticheta })));
     if (u.persoana_id && !persoaneAng.some((pe) => pe.id === u.persoana_id)) selAng.append(h("option", { value: u.persoana_id, text: u.angajat_nume || "(persoană fără fișă activă)" }));
     selAng.value = u.persoana_id || "";
 

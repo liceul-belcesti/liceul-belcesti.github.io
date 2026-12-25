@@ -1,7 +1,7 @@
 // Borderoul final pe disciplină: elevii pe clase, nota fiecărui evaluator, nota finală și semnăturile evaluatorilor.
 // Tabel aerisit: fără linii între elevi, doar spațiu; cu previzualizare, tipărire și Excel. Doar conducerea, după aprobarea rezultatelor.
-import { db, h, fmtData } from "../core.js?v=20261225y";
-import { previzualizeazaDoc, esc, nz } from "./stat-fise.js?v=20261225y";
+import { db, h, fmtData } from "../core.js?v=20261225z";
+import { previzualizeazaDoc, esc, nz } from "./stat-fise.js?v=20261225z";
 
 const ro = (x, y) => x.localeCompare(y, "ro", { numeric: true });
 const TIP = { en: "Evaluarea Națională", bac: "Bacalaureat" };
