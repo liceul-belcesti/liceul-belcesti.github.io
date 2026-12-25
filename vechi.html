@@ -8529,7 +8529,9 @@
         if (proasta >= 0) { probleme.push("Rândul " + nr + " (" + nume + "): orele de " + NUME_ZILE[proasta] + " trebuie să fie un număr întreg între 0 și 24."); continue; }
         const ore = brute.some((v) => v !== "") ? brute.map((v) => (v === "" ? 0 : Number(v))) : [null, null, null, null, null];
         const k = nrm(nume), gasiti = dupaNume.get(k) || [];
-        const activ = gasiti.find((p) => !p.sters_la);
+        const activi = gasiti.filter((p) => !p.sters_la);
+          if (activi.length > 1) { probleme.push("Rândul " + nr + " (" + nume + "): numele corespunde la mai mulți angajați activi; importul după nume nu poate alege, rândul nu se importă."); continue; }
+          const activ = activi[0];
         if (activ) {
           const ex = (activ.norme || []).find((n) => n.loc === loc && n.categorie === cat);
           if (ex) {
