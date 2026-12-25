@@ -2034,3 +2034,14 @@ body.tipar-raport #raport-tipar .gr-t { min-width:0; font-size:8pt; }
 .vz .az-sug-b { margin:2px 0 6px 10px; padding:4px 10px; border:1px solid currentColor; border-radius:999px; background:transparent; color:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
 .vz .az-sug { margin:0 0 8px 10px; padding:8px 10px; border-left:3px solid currentColor; font-size:.86rem; }
 .vz .az-sug-r { padding:2px 0; font-weight:600; }
+
+/* „Azi în școală” pe telefon: cartonașul zilei și cifrele puțin mai mici, ca să încapă mai mult pe ecran */
+@media (max-width: 600px) {
+  .vz #azi .orm .oz-hero { padding: 15px 18px 13px; border-radius: 24px; }
+  .vz #azi .orm .oz-hero .oz-pill { margin-top: 9px; }
+  .vz #azi .orm .oz-hero h2 { margin: 7px 0 2px; font-size: 2.05rem; }
+  .vz #azi .orm .az-stats { gap: 8px; }
+  .vz #azi .orm .az-stat, .vz #azi .orm button.az-stat { padding: 9px 12px; border-radius: 16px; }
+  .vz #azi .orm .az-stat b { font-size: 1.6rem; }
+  .vz #azi .orm .az-stat.acum b { font-size: 1.35rem; }
+}
