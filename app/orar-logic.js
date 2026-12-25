@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225u";
+import { db, iso, dinIso } from "./core.js?v=20261225v";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -49,7 +49,13 @@ export function infoZi(d, cal, claseMele) {
   const alt = per.find((x) => x.tip === "scoala_altfel" || x.tip === "saptamana_verde");
   const cur = per.find((x) => x.tip === "cursuri");
   const prim = cal.structura.length ? cal.structura.reduce((m, x) => (x.de_la < m ? x.de_la : m), "9999") : "0000";
-  const practica = [...new Map(cal.practica.filter((x) => x.de_la <= f && f <= x.pana_la && (claseMele.has(x.clasa) || x.al_meu)).map((x) => [x.clasa, x])).values()].sort((x, y) => ordClasa(x.clasa, y.clasa));
+  // o clasă poate avea mai multe rânduri de practică în aceeași zi: coordonarea (al_meu) se păstrează dacă oricare rând o are
+  const practicaPeClasa = new Map();
+  for (const x of cal.practica.filter((x) => x.de_la <= f && f <= x.pana_la && (claseMele.has(x.clasa) || x.al_meu))) {
+    const e = practicaPeClasa.get(x.clasa);
+    practicaPeClasa.set(x.clasa, e ? { ...x, al_meu: !!(e.al_meu || x.al_meu) } : x);
+  }
+  const practica = [...practicaPeClasa.values()].sort((x, y) => ordClasa(x.clasa, y.clasa));
   const i = { f, w, modul: cur ? cur.denumire : "", practica, suspendat: false, tip: "cursuri", titlu: "", sub: "", calIndisponibil: !!cal.indisponibil }; // calendar indisponibil: nu se declară „în afara anului”, ziua rămâne cu orele ei
   if (lib) Object.assign(i, { suspendat: true, tip: "liber", titlu: lib.motiv || "Zi liberă", sub: TIP_LIBER[lib.tip] || "Zi liberă" });
   else if (w > 4) Object.assign(i, { suspendat: true, tip: "weekend", titlu: ZL7[w], sub: "Weekend" });
