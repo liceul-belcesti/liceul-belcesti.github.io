@@ -1,16 +1,16 @@
 // Evaluarea Națională și Bacalaureat: probe cu doi evaluatori și profesori asistenți.
 // Asistentul alege elevul din lista din sală, încarcă PDF-ul din scanner (prima pagină, cu numele, se elimină aici,
 // înainte de trimitere) și platforma dă codul anonim. Evaluatorii văd doar coduri.
-import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261226a";
-import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261226a";
-import { baremSablon, editorBarem } from "./evaluare.js?v=20261226a";
-import { FISIERE_URL } from "../fisiere-config.js?v=20261226a";
-import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261226a";
-import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261226a";
-import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261226a";
-import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261226a";
-import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261226a";
-import { deschideBorderouFinal } from "./borderou-final.js?v=20261226a";
+import { db, h, umple, azi, fmtData, poate, stare, actualizeazaNotificari } from "../core.js?v=20261226b";
+import { capPagina, svgIcon, fereastra, inchideFereastra, confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261226b";
+import { baremSablon, editorBarem } from "./evaluare.js?v=20261226b";
+import { FISIERE_URL } from "../fisiere-config.js?v=20261226b";
+import { tipareste as tipareste2, tiparesteAdeverinta } from "./adeverinta.js?v=20261226b";
+import { instructiuni, instructiuniHtml } from "./examen-instructiuni.js?v=20261226b";
+import { construiesteRaport, tiparesteRaport } from "./raport-note.js?v=20261226b";
+import { CSS_FISA, fiseProba, grupeazaPeElev, previzualizeazaFise } from "./stat-fise.js?v=20261226b";
+import { CSS_RAPORT, rapoarteProba } from "./stat-raport.js?v=20261226b";
+import { deschideBorderouFinal } from "./borderou-final.js?v=20261226b";
 
 const DISC = { en: ["Matematică", "Limba și literatura română"], bac: ["Matematică", "Limba și literatura română", "Geografie"] };
 const TITLURI = { en: "Evaluarea Națională", bac: "Bacalaureat" };
@@ -470,7 +470,7 @@ export async function randeazaExamen(zona, tip) {
       // persoanele din orar / diriginți (cu cont) și cele fără cont
       const initiale = new Map(), faraCont = new Map();
       r.forEach((x) => {
-        if (!x.user_id) { if (!faraCont.has(x.angajat_nume)) faraCont.set(x.angajat_nume, new Set()); faraCont.get(x.angajat_nume).add(x.clasa); return; }
+        if (!x.user_id) { const k = x.persoana_id || x.angajat_nume; if (!faraCont.has(k)) faraCont.set(k, { nume: x.angajat_nume, cod: x.persoana_cod, clase: new Set() }); faraCont.get(k).clase.add(x.clasa); return; } // grupat după persoană, nu după nume
         if (!initiale.has(x.user_id)) initiale.set(x.user_id, { user_id: x.user_id, nume: x.angajat_nume, preset: new Set(), dir: new Set(), prof: new Set() });
         const o = initiale.get(x.user_id);
         o.preset.add(x.proba_id + "|" + x.clasa);
@@ -574,7 +574,7 @@ export async function randeazaExamen(zona, tip) {
         h("div", { class: "card st-adauga-pers" }, h("b", { text: "Adaugă o persoană" }), sel),
         h("div", { class: "rand-btn" }, h("button", { class: "btn neutru mic", type: "button", text: "Bifează tot, la toți", onclick: () => toateBife(true) }), h("button", { class: "btn neutru mic", type: "button", text: "Debifează tot", onclick: () => toateBife(false) })),
         zonaAdaugati, zonaPersoane,
-        faraCont.size ? h("div", { class: "card" }, h("b", { text: "Fără cont în platformă (nu pot primi nimic)" }), h("p", { class: "mic", text: [...faraCont.entries()].sort((a, b) => ro(a[0], b[0])).map(([n, c]) => n + " (" + liste(c) + ")").join("; ") + ". Contul se creează din Utilizatori și se leagă de angajat." })) : null,
+        faraCont.size ? h("div", { class: "card" }, h("b", { text: "Fără cont în platformă (nu pot primi nimic)" }), h("p", { class: "mic", text: (() => { const v = [...faraCont.values()]; const nr = new Map(); v.forEach((e) => nr.set(e.nume, (nr.get(e.nume) || 0) + 1)); return v.sort((a, b) => ro(a.nume, b.nume)).map((e) => e.nume + (nr.get(e.nume) > 1 && e.cod ? " · " + e.cod : "") + " (" + liste(e.clase) + ")").join("; "); })() + ". Contul se creează din Utilizatori și se leagă de angajat." })) : null,
         h("p", { class: "mic", text: "Dacă trimiți din nou, fiecare destinatar primește o notificare nouă, fără duplicate, iar drepturile bifate se înlocuiesc cu ce vezi aici. Rândurile nebifate nu modifică ce a primit deja cineva." }),
         h("div", { class: "st-bara-jos" }, bt, h("button", { class: "btn neutru", type: "button", text: "Înapoi la statistici", onclick: () => statistici() })));
       sync();

@@ -1,9 +1,9 @@
 // Naveta: pagina navetiștilor, cu trei butoane: Datele tale, Cerere CA navetă, Referat navetă.
 // Apare doar celor marcați navetiști de administrator (administratorul o vede mereu).
-import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261226a";
-import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261226a";
-import { umpleDate } from "./datelemele.js?v=20261226a";
-import { tipareste } from "./naveta-tipar.js?v=20261226a";
+import { db, h, umple, poate, azi, iso, dinIso, fmtData, LUNI, ZILE, cap1 } from "../core.js?v=20261226b";
+import { capPagina, camp, mesaj, arataMesaj } from "../ui.js?v=20261226b";
+import { umpleDate } from "./datelemele.js?v=20261226b";
+import { tipareste } from "./naveta-tipar.js?v=20261226b";
 
 const FILE = [
   { cod: "date", titlu: "Datele tale" },
