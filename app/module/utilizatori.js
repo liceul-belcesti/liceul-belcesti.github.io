@@ -1,7 +1,7 @@
 // Utilizatori: conturi, roluri, aprobări, conturi șterse, istoric și copia de siguranță (administrator și director; regulile din baza de date decid efectiv)
-import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225v";
-import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225v";
-import { dataOra } from "./registru-comun.js?v=20261225v";
+import { db, h, umple, poate, stare, ETICHETE_ROL, actualizeazaNotificari } from "../core.js?v=20261225w";
+import { capPagina, fereastra, inchideFereastra, confirma, mesaj, arataMesaj } from "../ui.js?v=20261225w";
+import { dataOra } from "./registru-comun.js?v=20261225w";
 
 const colator = new Intl.Collator("ro");
 const ROLURI_MESAJ = /^(Trebuie|Doar|Nu |Contul|Mută|Dezactivează)/;
@@ -45,7 +45,7 @@ export async function randeaza(zona) {
   const corp = h("div", { class: "ut-lista" });
   const tab = h("div", { class: "segment", role: "tablist", "aria-label": "Utilizatori" });
   const adm = poate("administrator");
-  let vedere = "conturi", numeAngajati = [];
+  let vedere = "conturi", persoaneAng = [];
   umple(zona, capPagina("Utilizatori", "Aprobă conturi și atribuie roluri"), msg, tab, corp);
   const ok = (t) => arataMesaj(msg, t, "ok");
   const eroare = (t) => arataMesaj(msg, t);
@@ -63,7 +63,7 @@ export async function randeaza(zona) {
     umple(corp, h("p", { class: "mic", text: "Se încarcă…" }));
     if (vedere === "copie") return copie();
     if (vedere === "istoric") return istoric();
-    const campuri = "id, nume, roluri, activ, creat_la, email, calitate, detalii, completat, protejat, sters_la, sters_de, angajat_nume";
+    const campuri = "id, nume, roluri, activ, creat_la, email, calitate, detalii, completat, protejat, sters_la, sters_de, angajat_nume, persoana_id";
     let q = db.from("profiluri").select(campuri);
     q = vedere === "sterse" ? q.not("sters_la", "is", null).order("sters_la", { ascending: false })
       : q.is("sters_la", null).order("activ", { ascending: true }).order("creat_la", { ascending: false });
@@ -73,9 +73,9 @@ export async function randeaza(zona) {
       umple(corp, data.length ? data.map(randSters) : h("p", { class: "mic", text: "Nu există conturi șterse." }));
     } else {
       // Lista angajaților (fără dubluri), ca să legăm fiecare cont de o persoană
-      const { data: ang } = await db.from("angajati").select("nume").is("sters_la", null);
-      numeAngajati = [...new Set((ang || []).map((x) => x.nume))].sort((a, b) => colator.compare(a, b));
-      const luate = new Map(data.filter((x) => x.angajat_nume && !(x.roluri || []).includes("administrator")).map((x) => [x.angajat_nume.toLowerCase(), x.id]));
+      const { data: ang } = await db.from("angajati").select("nume, persoana_id").is("sters_la", null);
+      persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+      const luate = new Map(data.filter((x) => x.persoana_id && !(x.roluri || []).includes("administrator")).map((x) => [x.persoana_id, x.id]));
       umple(corp, data.map((u) => randUtilizator(u, luate)));
     }
     actualizeazaNotificari();
@@ -155,19 +155,27 @@ export async function randeaza(zona) {
       return cb;
     });
     const selAng = h("select", { disabled: blocat }, h("option", { value: "", text: "— nealocat —" }),
-      numeAngajati.filter((n) => { const idLuat = luate && luate.get(n.toLowerCase()); return !(idLuat && idLuat !== u.id && !roluriU.includes("administrator")); }).map((n) => h("option", { value: n, text: n })));
-    if (u.angajat_nume && !numeAngajati.includes(u.angajat_nume)) selAng.append(h("option", { value: u.angajat_nume, text: u.angajat_nume }));
-    selAng.value = u.angajat_nume || "";
+      persoaneAng.filter((pe) => { const idLuat = luate && luate.get(pe.id); return !(idLuat && idLuat !== u.id && !roluriU.includes("administrator")); }).map((pe) => h("option", { value: pe.id, text: pe.nume })));
+    if (u.persoana_id && !persoaneAng.some((pe) => pe.id === u.persoana_id)) selAng.append(h("option", { value: u.persoana_id, text: u.angajat_nume || "(persoană fără fișă activă)" }));
+    selAng.value = u.persoana_id || "";
 
     const salvare = h("button", { class: "btn mic", type: "button", text: u.activ ? "Salvează" : "Aprobă contul", disabled: blocat });
     const dezactiv = h("button", { class: "btn pericol mic", type: "button", text: "Dezactivează", disabled: blocat || eu || protejat });
     const sterge = h("button", { class: "btn pericol mic", type: "button", text: "Șterge contul", disabled: blocat || protejat });
-    async function salveaza(camp) {
+    // pers: undefined = legătura cu persoana nu se schimbă; altfel id-ul persoanei alese (sau null = nealocat)
+    async function salveaza(camp, pers) {
       casete.forEach((c) => { c.disabled = true; }); selAng.disabled = true; salvare.disabled = dezactiv.disabled = true;
       const { error } = await db.from("profiluri").update(camp).eq("id", u.id);
+      let eroareLeg = null;
+      if (!error && pers !== undefined && (pers || null) !== (u.persoana_id || null)) {
+        const r = await db.rpc("cont_seteaza_persoana", { p_cont: u.id, p_persoana: pers });
+        if (r.error) eroareLeg = r.error.message || "";
+      }
       if (error) {
         const m = error.message || "";
-        eroare(/^(Trebuie|Doar|Nu îți|Contul)/.test(m) ? m : /profiluri_angajat_nume_unic/.test(m) ? "Angajatul este deja alocat altui cont." : "Modificarea nu a reușit.");
+        eroare(/^(Trebuie|Doar|Nu îți|Contul)/.test(m) ? m : "Modificarea nu a reușit.");
+      } else if (eroareLeg !== null) {
+        eroare("Rolurile s-au salvat, dar legarea de persoană nu a reușit: " + (/^(Persoana|Doar|Contul)/.test(eroareLeg) ? eroareLeg : "încearcă din nou."));
       } else {
         ok("Salvat: " + u.nume);
         if (eu && camp.roluri) { stare.roluri = camp.roluri; setTimeout(() => location.reload(), 800); return; }
@@ -177,8 +185,8 @@ export async function randeaza(zona) {
     salvare.addEventListener("click", () => {
       const r = casete.filter((c) => c.checked).map((c) => c.value);
       if (!r.length) { eroare("Alege cel puțin un rol."); return; }
-      const ang = selAng.value || null;
-      salveaza(u.activ ? { roluri: r, angajat_nume: ang } : { activ: true, roluri: r, angajat_nume: ang });
+      const pers = selAng.value || null;
+      salveaza(u.activ ? { roluri: r } : { activ: true, roluri: r }, pers);
     });
     dezactiv.addEventListener("click", async () => {
       if (!(await confirma("Dezactivezi contul?", u.nume + " nu se va mai putea folosi platforma până când contul e activat din nou.", "Dezactivează", true))) return;

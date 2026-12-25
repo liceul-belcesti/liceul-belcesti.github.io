@@ -3035,7 +3035,7 @@
     async function incarcaUtilizatori() {
       if (vedere === "copie") return deseneazaCopie();
       const lista = $("lista");
-      const campuri = "id, nume, roluri, activ, creat_la, email, calitate, detalii, completat, protejat, sters_la, sters_de, angajat_nume";
+      const campuri = "id, nume, roluri, activ, creat_la, email, calitate, detalii, completat, protejat, sters_la, sters_de, angajat_nume, persoana_id";
       if (vedere === "istoric") {
         const { data, error } = await db.from("istoric_conturi")
           .select("id, la, cine_nume, cont_nume, cont_email, actiune, detalii").order("la", { ascending: false }).limit(150);
@@ -3074,9 +3074,9 @@
         data.forEach((u) => lista.appendChild(randSters(u, nume)));
       } else {
         // Lista angajaților (fără dubluri), pentru a lega fiecare cont de o persoană.
-        const { data: ang } = await db.from("angajati").select("nume").is("sters_la", null);
-        numeAngajati = [...new Set((ang || []).map((x) => x.nume))].sort((a, b) => colator.compare(a, b));
-        const luate = new Map(data.filter((x) => x.angajat_nume && !(x.roluri || []).includes("administrator")).map((x) => [x.angajat_nume.toLowerCase(), x.id]));
+        const { data: ang } = await db.from("angajati").select("nume, persoana_id").is("sters_la", null);
+        persoaneAng = [...new Map((ang || []).map((x) => [x.persoana_id, { id: x.persoana_id, nume: x.nume }])).values()].sort((a, b) => colator.compare(a.nume, b.nume));
+        const luate = new Map(data.filter((x) => x.persoana_id && !(x.roluri || []).includes("administrator")).map((x) => [x.persoana_id, x.id]));
         data.forEach((u) => lista.appendChild(randUtilizator(u, luate)));
       }
       actualizeazaNotificari();
@@ -3163,7 +3163,7 @@
       incarcaUtilizatori();
     });
 
-    let numeAngajati = [];
+    let persoaneAng = [];
     function randUtilizator(u, luate) {
       const eu = u.id === euId;
       const euAdmin = euRoluri.includes("administrator") || (euRoluri.includes("director") || euRoluri.includes("director_adjunct")); // directorul are aceleași drepturi asupra conturilor
@@ -3201,15 +3201,15 @@
       legAng.append(document.createTextNode("Cine este (angajat)"));
       const selAng = document.createElement("select");
       const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "— nealocat —"; selAng.appendChild(o0);
-      numeAngajati.forEach((n) => {
-        const idLuat = luate && luate.get(n.toLowerCase());
-        if (idLuat && idLuat !== u.id && !(u.roluri || []).includes("administrator")) return; // deja alocat altui cont (conturile de administrator pot împărți același nume)
-        const o = document.createElement("option"); o.value = n; o.textContent = n; selAng.appendChild(o);
+      persoaneAng.forEach((pe) => {
+        const idLuat = luate && luate.get(pe.id);
+        if (idLuat && idLuat !== u.id && !(u.roluri || []).includes("administrator")) return; // deja alocată altui cont (conturile de administrator pot împărți aceeași persoană)
+        const o = document.createElement("option"); o.value = pe.id; o.textContent = pe.nume; selAng.appendChild(o);
       });
-      if (u.angajat_nume && !numeAngajati.includes(u.angajat_nume)) {
-        const o = document.createElement("option"); o.value = u.angajat_nume; o.textContent = u.angajat_nume; selAng.appendChild(o);
+      if (u.persoana_id && !persoaneAng.some((pe) => pe.id === u.persoana_id)) {
+        const o = document.createElement("option"); o.value = u.persoana_id; o.textContent = u.angajat_nume || "(persoană fără fișă activă)"; selAng.appendChild(o);
       }
-      selAng.value = u.angajat_nume || "";
+      selAng.value = u.persoana_id || "";
       if (blocat) selAng.disabled = true;
       legAng.appendChild(selAng);
 
@@ -3221,12 +3221,20 @@
       if (blocat) { salvare.disabled = true; dezactiv.disabled = true; }
       if (eu || protejat) dezactiv.disabled = true; // conturile protejate și propriul cont nu se dezactivează
 
-      async function salveaza(camp) {
+      // pers: undefined = legătura cu persoana nu se schimbă; altfel id-ul persoanei alese (sau null = nealocat)
+      async function salveaza(camp, pers) {
         casete.forEach((c) => (c.disabled = true)); selAng.disabled = true; salvare.disabled = dezactiv.disabled = true;
         const { error } = await db.from("profiluri").update(camp).eq("id", u.id);
+        let eroareLeg = null;
+        if (!error && pers !== undefined && (pers || null) !== (u.persoana_id || null)) {
+          const r = await db.rpc("cont_seteaza_persoana", { p_cont: u.id, p_persoana: pers });
+          if (r.error) eroareLeg = r.error.message || "";
+        }
         if (error) {
           const m = error.message || "";
-          mesajPanou(/^(Trebuie|Doar|Nu îți|Contul)/.test(m) ? m : (/profiluri_angajat_nume_unic/.test(m) ? "Angajatul este deja alocat altui cont." : "Modificarea nu a reușit."));
+          mesajPanou(/^(Trebuie|Doar|Nu îți|Contul)/.test(m) ? m : "Modificarea nu a reușit.");
+        } else if (eroareLeg !== null) {
+          mesajPanou("Rolurile s-au salvat, dar legarea de persoană nu a reușit: " + (/^(Persoana|Doar|Contul)/.test(eroareLeg) ? eroareLeg : "încearcă din nou."));
         } else {
           mesajPanou("Salvat: " + u.nume, true);
           if (eu && camp.roluri) aplicaRoluri(camp.roluri);
@@ -3237,8 +3245,8 @@
       salvare.addEventListener("click", () => {
         const r = alese();
         if (!r.length) return mesajPanou("Alege cel puțin un rol.");
-        const ang = selAng.value || null;
-        salveaza(u.activ ? { roluri: r, angajat_nume: ang } : { activ: true, roluri: r, angajat_nume: ang });
+        const pers = selAng.value || null;
+        salveaza(u.activ ? { roluri: r } : { activ: true, roluri: r }, pers);
       });
       dezactiv.addEventListener("click", () => salveaza({ activ: false }));
 

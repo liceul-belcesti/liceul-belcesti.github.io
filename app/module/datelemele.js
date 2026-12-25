@@ -1,8 +1,8 @@
 // Datele mele: datele personale ale fiecărui angajat, introduse o singură dată și folosite automat pe documentele lui
 // (acum: cererea de navetă și referatul). Datele text stau într-o schemă separată a bazei de date, iar copiile după actul de identitate
 // și după actul mașinii într-un spațiu de stocare privat. Nu sunt expuse prin API, nu intră în copia de siguranță și le vede doar titularul.
-import { db, h, umple, poate, stare } from "../core.js?v=20261225v";
-import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261225v";
+import { db, h, umple, poate, stare } from "../core.js?v=20261225w";
+import { confirma, camp, mesaj, arataMesaj } from "../ui.js?v=20261225w";
 
 const BUCKET = "date-personale";
 const TIPURI = [
@@ -173,7 +173,7 @@ async function listaAngajati() {
   for (const p of data || []) {
     const complet = p.ci_serie && p.ci_numar && p.cnp && p.localitate && p.mod_transport;
     const bifa = h("input", { type: "checkbox", checked: !!p.navetist, "aria-label": "Face naveta: " + p.nume, onclick: (ev) => ev.stopPropagation(), onchange: async () => {
-      const r = await db.rpc("naveta_seteaza", { p_nume: p.nume, p_val: bifa.checked });
+      const r = await db.rpc("naveta_seteaza_persoana", { p_persoana: p.persoana_id, p_val: bifa.checked });
       if (r.error) { bifa.checked = !bifa.checked; arataMesaj(mCard, "Bifa nu a putut fi salvată. Încearcă din nou."); } else arataMesaj(mCard, "", "");
     } });
     const stareDate = !p.user_id ? " — fără cont încă" : complet ? "" : (p.cnp || p.ci_numar || p.localitate ? " — date incomplete" : " — nu a completat");
