@@ -6152,6 +6152,23 @@
       const lab = el("label", "", "Nume și prenume"); lab.setAttribute("for", "ang-nume");
       const nume = el("input"); nume.id = "ang-nume"; nume.maxLength = 100; nume.value = a ? a.nume : ""; nume.autocomplete = "off";
       f.append(lab, nume);
+      let persSel = ""; // id-ul persoanei existente alese (gol = persoană nouă)
+      if (!a) {
+        const labP = el("label", "", "Persoana"); labP.setAttribute("for", "ang-pers");
+        const selP = el("select"); selP.id = "ang-pers";
+        const oNou = el("option", "", "Persoană nouă"); oNou.value = ""; selP.appendChild(oNou);
+        selP.addEventListener("change", () => {
+          persSel = selP.value;
+          if (persSel) { nume.value = selP.options[selP.selectedIndex].textContent; nume.disabled = true; } else { nume.disabled = false; }
+        });
+        f.insertBefore(labP, lab); f.insertBefore(selP, lab);
+        (async () => { // persoanele care nu au nicio fișă în acest an (cele din „Șterși” se restaurează de acolo)
+          const [pe, ac] = await Promise.all([db.from("persoane").select("id, nume"), db.from("angajati").select("persoana_id").eq("an_id", anId)]);
+          if (pe.error || ac.error) return;
+          const ocupate = new Set((ac.data || []).map((x) => x.persoana_id));
+          (pe.data || []).filter((x) => !ocupate.has(x.id)).sort((x, y) => x.nume.localeCompare(y.nume, "ro")).forEach((x) => { const o = el("option", "", x.nume); o.value = x.id; selP.appendChild(o); });
+        })();
+      }
       f.appendChild(el("label", "", "Norme (loc · categorie · funcția, dacă e cazul)"));
       const norme = el("div"); f.appendChild(norme);
       const stare = [];
@@ -6223,9 +6240,9 @@
           if (a) {
             if (n !== a.nume) { const { error } = await db.from("angajati").update({ nume: n }).eq("id", id); if (error) throw error; }
           } else {
-            const { data, error } = await db.from("angajati").insert({ nume: n, an_id: anId }).select("id").single();
+            const { data, error } = await db.rpc("angajat_creeaza", { p_nume: n, p_an: anId, p_persoana: persSel || null });
             if (error) throw error;
-            id = data.id;
+            id = data;
           }
           const scoase = stare.filter((s) => s.elim && s.id).map((s) => s.id);
           if (scoase.length) { const { error } = await db.from("norme").delete().in("id", scoase); if (error) throw error; }
@@ -6242,7 +6259,7 @@
           incarcaAngajati();
         } catch (e) {
           salv.disabled = false;
-          msg.textContent = "Nu s-a putut salva. Încearcă din nou.";
+          msg.textContent = e && e.message && /^(Există|Persoana|Nu ai|Scrie|Anul)/.test(e.message) ? e.message : "Nu s-a putut salva. Încearcă din nou.";
         }
       });
       ctl.append(salv, anul);
@@ -8471,11 +8488,13 @@
         const X = await incarcaXLSX();
         const wb = X.read(await f.arrayBuffer(), { type: "array" });
         const ws = wb.Sheets["Angajați"] || wb.Sheets[wb.SheetNames.find((n) => nrm(n) !== "instructiuni" && nrm(n) !== "liste") || wb.SheetNames[0]];
-        previzualizeaza(X.utils.sheet_to_json(ws, { header: 1, defval: "" }));
+        const { data: per, error: ePer } = await db.from("persoane").select("nume");
+        if (ePer) { mesajPontaj("Nu s-a putut verifica lista de persoane. Încearcă din nou."); return; }
+        previzualizeaza(X.utils.sheet_to_json(ws, { header: 1, defval: "" }), new Set((per || []).map((x) => nrm(x.nume))));
       } catch (e) { mesajPontaj("Fișierul nu a putut fi citit. Folosește șablonul (.xlsx)."); }
     });
 
-    function previzualizeaza(randuri) {
+    function previzualizeaza(randuri, persoaneExistente) {
       const zona = $("ang-previzualizare"); zona.replaceChildren();
       const h = randuri.findIndex((r) => r.some((c) => nrm(c).startsWith("nume")));
       if (h < 0) return mesajPontaj("Nu găsesc coloanele din șablon (Nume și prenume, Loc, Categorie). Folosește șablonul.");
@@ -8518,6 +8537,7 @@
         } else if (gasiti.length) {
           sarite.push(nume + " (este în „Șterși”: restaureaz-o de acolo)"); continue;
         } else {
+          if (persoaneExistente && persoaneExistente.has(k)) { probleme.push("Rândul " + nr + " (" + nume + "): există deja o persoană cu acest nume (din alt an). Adaug-o din „Adaugă angajat”, alegând persoana existentă."); continue; }
           const n = noi.get(k) || { nume, norme: [] };
           if (n.norme.some((x) => x.loc === loc && x.categorie === cat)) { sarite.push(nume + " · " + loc + " · " + cat + " (dublură în fișier)"); continue; }
           n.norme.push({ loc, categorie: cat, functie: functie || null, ore, doar }); noi.set(k, n);
