@@ -1,14 +1,14 @@
 // Pornirea aplicației: verifică sesiunea, apoi arată intrarea sau cadrul aplicației.
-import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261225x";
-import * as auth from "./auth.js?v=20261225x";
-import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261225x";
-import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261225x";
-import { pornesteActualizarea } from "./versiune.js?v=20261225x";
+import { db, $, stare, prenumeSalut, hook } from "./core.js?v=20261225y";
+import * as auth from "./auth.js?v=20261225y";
+import { pornesteCadru, actualizeazaUtilizator } from "./shell.js?v=20261225y";
+import { actualizeazaNotificari, actualizeazaNotificariDacaVechi, cuIntarziere } from "./core.js?v=20261225y";
+import { pornesteActualizarea } from "./versiune.js?v=20261225y";
 
 let mesajRamas = "";
 async function verificaAcces(sesiune) {
   if (!sesiune) { stare.id = null; return auth.arataLogin(auth.intrare.mesajRamas); }
-  const { data, error } = await db.from("profiluri").select("nume, roluri, activ, completat, sters_la, angajat_nume").eq("id", sesiune.user.id).maybeSingle();
+  const { data, error } = await db.from("profiluri").select("nume, roluri, activ, completat, sters_la, angajat_nume, persoana_id").eq("id", sesiune.user.id).maybeSingle();
   if (data && data.sters_la) { auth.intrare.mesajRamas = "Contul tău a fost șters. Contactează administratorul."; await db.auth.signOut(); return auth.arataLogin(auth.intrare.mesajRamas); }
   if (error || !data) { auth.intrare.mesajRamas = error ? auth.MESAJ_EROARE_CONEXIUNE : auth.MESAJ_FARA_ACCES; await db.auth.signOut(); return auth.arataLogin(auth.intrare.mesajRamas); }
   if (!data.activ) {
@@ -17,7 +17,7 @@ async function verificaAcces(sesiune) {
   }
   auth.intrare.mesajRamas = "";
   const deja = stare.id === sesiune.user.id && $("continut");
-  stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.prenume = prenumeSalut(data.angajat_nume, data.nume); stare.roluri = data.roluri || []; stare.angajat = !!data.angajat_nume;
+  stare.id = sesiune.user.id; stare.email = sesiune.user.email || ""; stare.nume = (data.nume || "").trim(); stare.prenume = prenumeSalut(data.angajat_nume, data.nume); stare.roluri = data.roluri || []; stare.angajat = !!data.persoana_id;
   try { const { data: acces } = await db.rpc("examen_acces"); stare.examen = acces === true; } catch (_) { stare.examen = false; }
   try { const { data: ap } = await db.rpc("examen_acces_profesor"); stare.examenProf = ap === true; } catch (_) { stare.examenProf = false; }
   try { const { data: nv } = await db.rpc("naveta_acces"); stare.navetist = nv === true; } catch (_) { stare.navetist = false; }
@@ -28,7 +28,7 @@ async function verificaAcces(sesiune) {
   try { const r = localStorage.getItem("rolActiv"); stare.rolActiv = r && stare.roluri.includes(r) ? r : ""; } catch (_) { stare.rolActiv = ""; }
   if (deja) { actualizeazaUtilizator(); return; } // reverificare (revenire în filă): nu te mutăm din pagina curentă
   pornesteCadru($("radacina"));
-  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261225x").then((m) => m.popupCopie()).catch(() => {});
+  if (stare.roluri.includes("administrator")) import("./module/utilizatori.js?v=20261225y").then((m) => m.popupCopie()).catch(() => {});
   actualizeazaNotificari();
   setInterval(() => { if (!document.hidden && stare.id) actualizeazaNotificari(); }, 300000);
   document.addEventListener("visibilitychange", cuIntarziere(() => { if (!document.hidden && stare.id) actualizeazaNotificariDacaVechi(); }));

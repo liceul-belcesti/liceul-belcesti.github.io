@@ -1,6 +1,6 @@
 // Centrul de notificări (clopoțelul): tot ce e nou în platformă, într-o singură listă, cu file „Nevăzute” și „Văzute”.
-import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261225x";
-import { fereastra, inchideFereastra } from "./ui.js?v=20261225x";
+import { db, h, umple, stare, poate, moduleleMele, rolurileVazute, actualizeazaNotificari } from "./core.js?v=20261225y";
+import { fereastra, inchideFereastra } from "./ui.js?v=20261225y";
 
 const MODULE_ET = { anunturi: "Anunțuri", cereri: "Cereri de învoire", documente: "Documente", evnat: "Evaluarea Națională", bacalaureat: "Bacalaureat", statprimite: "Statistici primite", utilizatori: "Utilizatori", alteactivitati: "Alte activități", concediu: "Concediu de odihnă" };
 // Notificările de examen duc direct în fila unde se rezolvă.

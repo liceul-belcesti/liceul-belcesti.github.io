@@ -9212,7 +9212,7 @@
         db.from("serviciu_zone").select("id, sediu, corp, grupa_corp, denumire, tip, nr_supraveghetori, nr_dupa_amiaza, ordine, zile, pauza_max").eq("an_id", a.id).order("sediu").order("ordine").order("corp").order("denumire"),
         db.from("serviciu_zona_clase").select("id, zona_id, clasa").eq("an_id", a.id),
         db.from("serviciu_scutiti").select("id, angajat_id, motiv").eq("an_id", a.id),
-        db.from("angajati").select("id, nume, functie").eq("an_id", a.id).is("sters_la", null).order("nume"),
+        db.from("angajati").select("id, nume, functie, persoana_id").eq("an_id", a.id).is("sters_la", null).order("nume"),
         claseAn(a),
         db.from("serviciu_persoane").select("id, zona_id, angajat_id, tip, zi, pana_la").eq("an_id", a.id),
         db.from("serviciu_grafic").select("id, zona_id, zi, pauza, schimb, angajat_id, manual, nota").eq("an_id", a.id),
@@ -9445,11 +9445,11 @@
         if (data.length < 1000) break;
       }
       const dir = new Set();
-      const { data: pf } = await db.from("profiluri").select("angajat_nume, roluri").overlaps("roluri", ["director", "director_adjunct"]).is("sters_la", null);
-      (pf || []).forEach((x) => x.angajat_nume && dir.add(x.angajat_nume));
+      const { data: pf } = await db.from("profiluri").select("persoana_id, roluri").overlaps("roluri", ["director", "director_adjunct"]).is("sters_la", null);
+      (pf || []).forEach((x) => x.persoana_id && dir.add(x.persoana_id));
       const deja = new Set(c.scutiti.map((x) => x.angajat_id));
-      const prop = c.angs.filter((x) => !deja.has(x.id) && (dir.has(x.nume) || (ore.get(x.id) || 0) <= 4 && ore.has(x.id)))
-        .map((x) => ({ ...x, motiv: dir.has(x.nume) ? "Conducerea școlii" : "Foarte puține ore în orar (" + ore.get(x.id) + ")" }));
+      const prop = c.angs.filter((x) => !deja.has(x.id) && (dir.has(x.persoana_id) || (ore.get(x.id) || 0) <= 4 && ore.has(x.id)))
+        .map((x) => ({ ...x, motiv: dir.has(x.persoana_id) ? "Conducerea școlii" : "Foarte puține ore în orar (" + ore.get(x.id) + ")" }));
       box.replaceChildren(el("h3", "", "Propunere de scutiri"));
       if (!prop.length) { box.appendChild(el("p", "who", "Nu am găsit persoane de propus.")); return; }
       prop.forEach((x) => box.appendChild(el("div", "who", x.nume + " — " + x.motiv)));
@@ -11798,7 +11798,7 @@
       if (!sesiune) return arataLogin();
       const { data, error } = await db
         .from("profiluri")
-        .select("nume, roluri, activ, completat, sters_la, angajat_nume")
+        .select("nume, roluri, activ, completat, sters_la, angajat_nume, persoana_id")
         .eq("id", sesiune.user.id)
         .maybeSingle();
 
@@ -11835,8 +11835,8 @@
       $("rol").textContent = euRoluri.map((r) => ETICHETE[r] || r).join(" · ");
       $("bar-email").textContent = sesiune.user.email; $("bar-functie").textContent = $("rol").textContent;
       pregatesteComutator();
-      pregatesteZiuaMea(!!data.angajat_nume);
-      pregatesteNotifTelefon(!!data.angajat_nume);
+      pregatesteZiuaMea(!!data.persoana_id);
+      pregatesteNotifTelefon(!!data.persoana_id);
       let v = ""; try { v = sessionStorage.getItem("vedere") || ""; } catch (e) {}
       if (v === "administrare" && poatePontaj()) deschideAdministrare();
       else if (v && moduleleMele(euRoluri).includes(v) && MODULE[v] && MODULE[v].activ) deschideModul(v);
