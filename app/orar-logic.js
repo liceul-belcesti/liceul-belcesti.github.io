@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225o";
+import { db, iso, dinIso } from "./core.js?v=20261225p";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -52,11 +52,11 @@ export function infoZi(d, cal, claseMele) {
 const locSv = (x) => [x.sediu && x.sediu !== "Centru" ? x.sediu : "", x.corp && x.corp !== "Corp unic" && x.corp !== x.zona ? x.corp : "", x.zona].filter(Boolean).filter((v, i, a) => v !== a[i - 1]).join(" · ");
 const svPauze = (rows) => { const g = new Map(); rows.filter((x) => x.pauza).forEach((x) => { const o = g.get(x.pauza) || g.set(x.pauza, { pauza: x.pauza, locuri: [], note: [] }).get(x.pauza); const l = locSv(x); if (l && !o.locuri.includes(l)) o.locuri.push(l); if (x.nota) o.note.push(x.nota); }); return [...g.values()].sort((a, b) => a.pauza - b.pauza); };
 const svSchimburi = (rows) => rows.filter((x) => !x.pauza && x.schimb).map((x) => ({ loc: locSv(x), text: (x.schimb === "dimineata" ? "dimineața" : x.schimb === "dupa_amiaza" ? "după-amiaza" : x.schimb) + (x.ore_interval ? " · " + x.ore_interval : ""), nota: x.nota }));
-export const textPlan = (p) => p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
+export const textPlan = (p) => p.mod === "inlocuitor" && p.acceptare === "refuzat" ? p.inlocuitor + " a refuzat suplinirea · ora nu are încă suplinitor" : p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
 export const detOra = (r) => (r.eticheta || r.clasa) + (r.text || r.complet ? " · " + (r.text || r.complet) : "");
 
 // Rezumatul unei zile pentru pagina Acasă
-export function rezumatZi(date, dataZi, plan, acum) {
+export function rezumatZi(date, dataZi, plan, acum, pre) {
   const { data, cal, ani, sv } = date;
   const w = ziSapt(dataZi), f = iso(dataZi), mN = acum.getHours() * 60 + acum.getMinutes();
   const id = anPentru(f, cal, ani);
@@ -67,14 +67,20 @@ export function rezumatZi(date, dataZi, plan, acum) {
   let lista = [];
   if (!info.suspendat && w <= 4) {
     const baza = ore.filter((r) => r.zi === w + 1).map((r) => { const p = plan.find((x) => x.eu_absent && x.ora === r.ora && x.clasa === r.clasa); return p ? { ...r, plan: p } : r; });
-    const sup = plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor").map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent, sup: true }));
+    const sup = plan.filter((x) => x.eu_inlocuitor && x.mod === "inlocuitor" && x.acceptare !== "refuzat").map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent, sup: true }));
     lista = [...baza, ...sup].sort((x, y) => x.ora - y.ora || String(x.clasa).localeCompare(String(y.clasa), "ro"));
   }
   const active = lista.filter((r) => !prac.has(r.clasa) && !r.plan);
-  const svR = info.suspendat ? [] : (sv || []).filter((x) => x.zi === w + 1);
+  // serviciul preluat (din „serviciu_preluat_propriu”): al meu preluat de altcineva ies din „svR” și merg în „svX”; serviciul altora preluat de mine intră în „svR”
+  const svBaza = info.suspendat ? [] : (sv || []).filter((x) => x.zi === w + 1);
+  const preZi = info.suspendat ? [] : (pre || []).filter((x) => x.data === f);
+  const cheieSv = (x) => [x.zona, x.sediu, x.corp, x.pauza || "", x.schimb || ""].join("|");
+  const absente = preZi.filter((x) => x.eu_absent), cheiAbs = new Set(absente.map(cheieSv));
+  const svX = absente.map((x) => ({ ...x, nota: x.preia_nume ? "preluat de " + x.preia_nume : "nu este preluat de nimeni" }));
+  const svR = [...svBaza.filter((x) => !cheiAbs.has(cheieSv(x))), ...preZi.filter((x) => x.eu_preia).map((x) => ({ ...x, zi: w + 1, nota: "în locul lui " + x.de_nume }))];
   const cur = active.find((r) => mN >= stOra(r.ora) && mN < stOra(r.ora) + 50);
   const urm = cur ? null : active.find((r) => stOra(r.ora) > mN);
-  return { id, ore, info, lista, active, prac, cur, urm, mN, svR, svP: svPauze(svR), svS: svSchimburi(svR) };
+  return { id, ore, info, lista, active, prac, cur, urm, mN, svR, svP: svPauze(svR), svS: svSchimburi(svR), svXP: svPauze(svX).map((g) => ({ ...g, x: true })), svXS: svSchimburi(svX).map((g) => ({ ...g, x: true })) };
 }
 
 // ---------- Ajutoare pentru modulul „Orarul meu” ----------
@@ -85,4 +91,5 @@ export const oraS = (n) => n + (n === 1 ? " oră" : " ore");
 export const durata = (m) => { const o = Math.floor(m / 60), r = m % 60; return o ? o + (o === 1 ? " oră" : " ore") + (r ? " și " + r + " min" : "") : r + " min"; };
 export const intervalPauza = (k) => hm(stPauza(k)) + "–" + hm(stPauza(k) + 10);
 export const textSv = (g) => "Serviciu pe școală" + (g.locuri.length ? " · " + g.locuri.join(", ") : "") + (g.note.length ? " (" + g.note.join("; ") + ")" : "");
+export const textSvX = (g) => "Serviciu pe școală" + (g.locuri.length ? " · " + g.locuri.join(", ") : "") + (g.note.length ? " · " + g.note.join("; ") : "");
 export { anPentru, svPauze, svSchimburi, locSv };
