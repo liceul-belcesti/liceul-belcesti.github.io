@@ -1,6 +1,6 @@
 // Logica orarului propriu: ce se întâmplă într-o zi (ore, zile libere, vacanțe, practică, suplinire, serviciu).
 // Folosită de pagina Acasă și, mai târziu, de modulul „Orarul meu”.
-import { db, iso, dinIso } from "./core.js?v=20261225t";
+import { db, iso, dinIso } from "./core.js?v=20261225u";
 
 export const ZL7 = ["Luni", "Marți", "Miercuri", "Joi", "Vineri", "Sâmbătă", "Duminică"];
 export const ziSapt = (d) => (d.getDay() + 6) % 7; // 0 = luni … 6 = duminică
@@ -63,7 +63,7 @@ const svPauze = (rows) => { const g = new Map(); rows.filter((x) => x.pauza).for
 const svSchimburi = (rows) => rows.filter((x) => !x.pauza && x.schimb).map((x) => ({ loc: locSv(x), text: (x.schimb === "dimineata" ? "dimineața" : x.schimb === "dupa_amiaza" ? "după-amiaza" : x.schimb) + (x.ore_interval ? " · " + x.ore_interval : ""), nota: x.nota }));
 const MOTIV_ABS = { CO: "concediu de odihnă", CM: "concediu medical", CCC: "concediu pentru creșterea copilului", I: "învoire", BP: "bilet de trimitere", AM: "absență motivată", M: "absență motivată", O: "absență", N: "absență" };
 export const motivAbs = (c) => MOTIV_ABS[c] || c;
-const textPlanBaza = (p) => p.mod === "absent" ? "" : p.mod === "sup_refuzata" ? (p.mixt ? "Stări diferite pentru aceeași oră · de verificat" : "Ai refuzat suplinirea · de verificat") : p.mod === "inlocuitor" && p.acceptare === "refuzat" ? p.inlocuitor + " a refuzat suplinirea · de verificat" : p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor + (p.acceptare === "in_asteptare" ? " (încă neacceptat)" : "") : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
+const textPlanBaza = (p) => p.mod === "absent" ? "" : p.mod === "sup_coordonator" ? "Ești coordonator de practică în această zi · suplinire de verificat" : p.mod === "sup_refuzata" ? (p.mixt ? "Stări diferite pentru aceeași oră · de verificat" : "Ai refuzat suplinirea · de verificat") : p.mod === "inlocuitor" && p.acceptare === "refuzat" ? p.inlocuitor + " a refuzat suplinirea · de verificat" : p.mod === "inlocuitor" ? "Ora ta este preluată de " + p.inlocuitor + (p.acceptare === "in_asteptare" ? " (încă neacceptat)" : "") : p.mod === "neacoperita" ? "Ora ta nu are încă suplinitor" : p.mod === "pleaca" ? "Clasa pleacă acasă" + (p.de_la_ora ? " de la ora " + p.de_la_ora : "") : "Clasa vine" + (p.de_la_ora ? " de la ora " + p.de_la_ora : " mai târziu");
 export const textPlan = (p) => p.motiv ? "Ești absent · " + p.motiv + (textPlanBaza(p) ? " · " + textPlanBaza(p) : "") : textPlanBaza(p);
 export const detOra = (r) => (r.eticheta || r.clasa) + (r.text || r.complet ? " · " + (r.text || r.complet) : "");
 
@@ -108,7 +108,9 @@ export function rezumatZi(date, dataZi, plan, acum, pre, prg) {
     });
     const supPontaj = [...new Map(prgZi.filter((x) => x.tip === "inlocuiesc" && !dePlan.has(cheie(x.ora, x.clasa))).map((x) => [cheie(x.ora, x.clasa), x])).values()]
       .map((x) => ({ an_id: id, zi: w + 1, ora: x.ora, clasa: x.clasa, text: "Suplinire · în locul lui " + x.absent_nume, sup: true }));
-    const sup = absentMotiv ? [] : [...supPlan, ...supPontaj].filter((x) => !activeBaza.has(cheie(x.ora, x.clasa)));
+    // coordonatorul de practică face practica cu clasa toată ziua (aceeași regulă ca în „Azi în școală”): nu poate acoperi suplinirea, o ia „de verificat”; simpla practică a unei clase proprii nu schimbă nimic
+    const coordonator = info.practica.some((x) => x.al_meu);
+    const sup = (absentMotiv ? [] : [...supPlan, ...supPontaj].filter((x) => !activeBaza.has(cheie(x.ora, x.clasa)))).map((x) => coordonator && !x.plan ? { ...x, plan: { mod: "sup_coordonator" } } : x);
     lista = [...baza, ...sup].sort((x, y) => x.ora - y.ora || String(x.clasa).localeCompare(String(y.clasa), "ro"));
     // două ore diferite în același timp, doar între obligațiile active (aceeași clasă = clase reunite; practica și orele cu plan nu intră)
     const activa = (r) => !r.plan && !prac.has(r.clasa);
