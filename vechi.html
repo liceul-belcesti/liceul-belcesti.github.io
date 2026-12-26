@@ -8592,7 +8592,8 @@
           incarcaAngajati();
         } catch (e) {
           ok.disabled = false; nu.disabled = false;
-          mesajPontaj(eRpc !== null ? (/^(Nu ai|Anul|Există|Numele|Angajatul|Prea|Date|Nu există)/.test(eRpc) ? "Importul nu s-a făcut, nu s-a salvat nimic. " + eRpc : "Importul nu s-a făcut, nu s-a salvat nimic. Încearcă din nou.") : "Importul nu a reușit complet. Reîncarcă lista și verifică ce s-a adăugat.");
+          if (eRpc === null) zona.replaceChildren(); // import parțial: previzualizarea veche nu mai e valabilă, se reia din fișier (se calculează din nou față de datele salvate, fără dubluri)
+            mesajPontaj(eRpc !== null ? (/^(Nu ai|Anul|Există|Numele|Angajatul|Prea|Date|Nu există)/.test(eRpc) ? "Importul nu s-a făcut, nu s-a salvat nimic. " + eRpc : "Importul nu s-a făcut, nu s-a salvat nimic. Încearcă din nou.") : "Importul nu a reușit complet. Verifică în listă ce s-a adăugat, apoi încarcă din nou fișierul: previzualizarea se face din nou și nu dublează ce există deja.");
           incarcaAngajati();
         }
       });
