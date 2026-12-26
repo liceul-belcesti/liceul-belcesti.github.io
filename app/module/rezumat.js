@@ -1,7 +1,7 @@
 // Rezumatul săptămânii (doar conducerea): ce urmează în școală, calculat pentru orice săptămână, plus arhiva rezumatelor trimise luni dimineața.
 // Calculul se face pe server (funcția „rezumat_saptamanal_calculeaza”, cu drept doar pentru administrator, director și director adjunct).
-import { db, h, umple, iso, fmtData } from "../core.js?v=20261226m";
-import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261226m";
+import { db, h, umple, iso, fmtData } from "../core.js?v=20261226n";
+import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261226n";
 
 const LUNI = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
 const PRAG_NUME = 6; // peste atâtea persoane se arată doar numărul, cu buton pentru nume
