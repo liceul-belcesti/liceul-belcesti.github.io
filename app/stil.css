@@ -1423,3 +1423,16 @@ details.co-vac>summary .co-antet{padding:0;background:transparent;width:100%}
 .om-sr.preluat { opacity:.65; }
 .om-aviz.t-eroare { border:1.5px dashed var(--warn); background:transparent; box-shadow:none; gap:4px; margin-top:12px; align-items:flex-start; }
 .om-aviz.t-eroare .btn { margin-top:6px; }
+
+/* ---------- Culorile butoanelor, în aceeași funcție peste tot (rolul vine din app/culori-butoane.js) ---------- */
+:root { --rol-inainte:#1b6b3a; --rol-inapoi:#1d4ed8; --rol-pericol:#b42318; --rol-atentie:#b45309; --rol-pe-plin:#fff; }
+:root[data-tema="intunecat"] { --rol-inainte:#6ee7a0; --rol-inapoi:#8ab4ff; --rol-pericol:#f87171; --rol-atentie:#fbbf24; --rol-pe-plin:#0b0b0c; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="luminos"]) { --rol-inainte:#6ee7a0; --rol-inapoi:#8ab4ff; --rol-pericol:#f87171; --rol-atentie:#fbbf24; --rol-pe-plin:#0b0b0c; } }
+.btn.btn[data-rol="inainte"] { --rc:var(--rol-inainte); }
+.btn.btn[data-rol="inapoi"] { --rc:var(--rol-inapoi); }
+.btn.btn[data-rol="pericol"] { --rc:var(--rol-pericol); }
+.btn.btn[data-rol="atentie"] { --rc:var(--rol-atentie); }
+.btn.btn[data-rol="inainte"], .btn.btn[data-rol="inapoi"], .btn.btn[data-rol="pericol"], .btn.btn[data-rol="atentie"] { background:var(--rc); color:var(--rol-pe-plin); border:0; box-shadow:none; }
+.btn.btn.sec[data-rol]:not([data-rol="obisnuit"]), .btn.btn.neutru[data-rol]:not([data-rol="obisnuit"]) { background:transparent; color:var(--rc); border:1.5px solid var(--rc); }
+.btn.btn.text[data-rol]:not([data-rol="obisnuit"]) { background:transparent; color:var(--rc); border:0; }
+.btn.btn.neutru[data-rol="obisnuit"] { background:transparent; color:var(--accent-text); border:1.5px solid var(--accent); box-shadow:none; }
