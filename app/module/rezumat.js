@@ -1,7 +1,7 @@
 // Rezumatul săptămânii (doar conducerea): ce urmează în școală, calculat pentru orice săptămână, plus arhiva rezumatelor trimise luni dimineața.
 // Calculul se face pe server (funcția „rezumat_saptamanal_calculeaza”, cu drept doar pentru administrator, director și director adjunct).
-import { db, h, umple, iso, fmtData } from "../core.js?v=20261226k";
-import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261226k";
+import { db, h, umple, iso, fmtData } from "../core.js?v=20261226l";
+import { capPagina, mesaj, arataMesaj } from "../ui.js?v=20261226l";
 
 const LUNI = ["ianuarie", "februarie", "martie", "aprilie", "mai", "iunie", "iulie", "august", "septembrie", "octombrie", "noiembrie", "decembrie"];
 const PRAG_NUME = 6; // peste atâtea persoane se arată doar numărul, cu buton pentru nume
@@ -31,9 +31,9 @@ function absente(c) {
     const nume = (g.nume || []).join(", ");
     if (g.numar <= PRAG_NUME) return h("span", null, h("b", { text: eticheta }), nume);
     const lista_nume = h("div", { class: "mic", style: "margin-top:4px", text: nume, hidden: true });
-    const btn = h("button", { class: "btn sec", type: "button", style: "margin-left:8px", text: "Arată numele" });
+    const btn = h("button", { class: "btn sec", type: "button", style: "margin-top:6px", text: "Arată numele" });
     btn.addEventListener("click", () => { lista_nume.hidden = !lista_nume.hidden; btn.textContent = lista_nume.hidden ? "Arată numele" : "Ascunde numele"; });
-    return h("span", null, h("b", { text: eticheta }), g.numar + " persoane", btn, lista_nume);
+    return h("span", null, h("b", { text: eticheta }), g.numar + " persoane", h("div", null, btn), lista_nume);
   }));
 }
 
@@ -85,11 +85,11 @@ export async function randeaza(zona) {
 
   async function saptamana() {
     arataMesaj(msg, "");
-    const ant = h("button", { class: "btn sec", type: "button", text: "‹ Săptămâna anterioară", onclick: () => { luni = adauga(luni, -7); saptamana(); } });
-    const urm = h("button", { class: "btn sec", type: "button", text: "Săptămâna următoare ›", onclick: () => { luni = adauga(luni, 7); saptamana(); } });
-    const acum = h("button", { class: "btn sec", type: "button", text: "Săptămâna aceasta", onclick: () => { luni = lunaCurenta(); saptamana(); } });
+    const ant = h("button", { class: "btn sec", type: "button", style: "flex:1;min-width:0;padding-left:8px;padding-right:8px", text: "‹ Anterioară", onclick: () => { luni = adauga(luni, -7); saptamana(); } });
+    const urm = h("button", { class: "btn sec", type: "button", style: "flex:1;min-width:0;padding-left:8px;padding-right:8px", text: "Următoare ›", onclick: () => { luni = adauga(luni, 7); saptamana(); } });
+    const acum = h("button", { class: "btn sec", type: "button", style: "flex:1;min-width:0;padding-left:8px;padding-right:8px", text: "Aceasta", onclick: () => { luni = lunaCurenta(); saptamana(); } });
     const rezultat = h("div", null, h("p", { class: "mic", text: "Se calculează…" }));
-    umple(corp, h("div", { class: "rand-btn", style: "margin:10px 0" }, ant, acum, urm), rezultat);
+    umple(corp, h("div", { style: "display:flex;gap:8px;margin:10px 0" }, ant, acum, urm), rezultat);
     const { data, error } = await db.rpc("rezumat_saptamanal_calculeaza", { p_luni: luni });
     if (error || !data) { umple(rezultat); arataMesaj(msg, "Rezumatul nu a putut fi calculat. Încearcă din nou."); return; }
     umple(rezultat, rezumat(data));

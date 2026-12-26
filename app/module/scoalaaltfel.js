@@ -1,3 +1,3 @@
 // Școala Altfel: aceeași pagină din versiunea veche, doar fila Școala Altfel (vezi vechi-gazda.js).
-import { monteaza } from "../vechi-gazda.js?v=20261226k";
+import { monteaza } from "../vechi-gazda.js?v=20261226l";
 export const randeaza = (zona) => monteaza(zona, "altfel", "scoalaaltfel", { tab: "scoala_altfel" });
